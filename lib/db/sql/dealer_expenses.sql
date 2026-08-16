@@ -116,3 +116,17 @@ CREATE TABLE IF NOT EXISTS dealer_sale_documents (
   created_by integer,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Manual (direct) vehicle sales entered from the Comptes page
+CREATE TABLE IF NOT EXISTS dealer_manual_sales (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  vehicle text NOT NULL,
+  buyer_name text,
+  amount integer NOT NULL,
+  sale_date date NOT NULL,
+  note text,
+  stock_id integer REFERENCES dealer_stock(id) ON DELETE SET NULL,
+  created_by integer,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

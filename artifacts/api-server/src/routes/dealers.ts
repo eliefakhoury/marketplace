@@ -3,7 +3,7 @@ import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -3019,7 +3019,79 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     .from(listingsTable)
     .where(and(...conds))
     .orderBy(desc(listingsTable.soldAt));
-  res.json(rows);
+  // Manual (direct) sales entered from the Comptes page
+  const mConds = [eq(dealerManualSalesTable.dealerId, dealer.id)];
+  if (start) mConds.push(gte(dealerManualSalesTable.saleDate, start));
+  if (end)   mConds.push(lte(dealerManualSalesTable.saleDate, end));
+  const manual = await db.select().from(dealerManualSalesTable).where(and(...mConds)).orderBy(desc(dealerManualSalesTable.saleDate));
+  const merged = [
+    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null })),
+    ...manual.map(m => ({
+      id: m.id, title: m.vehicle, model: m.buyerName ?? "", vehicleType: "manual",
+      price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
+      soldAt: m.saleDate, source: "manual" as const, buyerName: m.buyerName, note: m.note,
+    })),
+  ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
+  res.json(merged);
+});
+
+// POST /dealers/:dealerId/accounting/manual-sales — record a direct sale (no listing)
+router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const { vehicle, buyerName, amount, date, note, stockId } = req.body ?? {};
+  if (typeof vehicle !== "string" || !vehicle.trim()) { res.status(400).json({ error: "vehicle is required" }); return; }
+  const amt = Number(amount);
+  if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: "Invalid date" }); return; }
+  let stockVal: number | null = null;
+  if (stockId !== undefined && stockId !== null && stockId !== "") {
+    const sid = Number(stockId);
+    if (!Number.isInteger(sid)) { res.status(400).json({ error: "Invalid stockId" }); return; }
+    const [st] = await db.select({ id: dealerStockTable.id }).from(dealerStockTable)
+      .where(and(eq(dealerStockTable.id, sid), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+    if (!st) { res.status(400).json({ error: "Ce véhicule n'appartient pas à votre stock" }); return; }
+    stockVal = sid;
+  }
+  const user = (req as AuthenticatedRequest).user;
+  const row = await db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(dealerManualSalesTable).values({
+      dealerId: dealer.id,
+      vehicle: vehicle.trim().slice(0, 200),
+      buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 200) : null,
+      amount: Math.round(amt),
+      saleDate: date,
+      note: typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null,
+      stockId: stockVal,
+      createdBy: user.id,
+    }).returning();
+    if (stockVal != null) {
+      await tx.update(dealerStockTable).set({ status: "sold", updatedAt: new Date() })
+        .where(and(eq(dealerStockTable.id, stockVal), eq(dealerStockTable.dealerId, dealer.id)));
+    }
+    await logFinanceAudit(tx, dealer.id, user, "created", "manualSale", inserted.id,
+      `Vente directe : ${inserted.vehicle} — ${inserted.amount} XOF (${inserted.saleDate})${stockVal != null ? ` — stock #${stockVal} marqué vendu` : ""}`);
+    return inserted;
+  });
+  res.status(201).json(row);
+});
+
+// DELETE /dealers/:dealerId/accounting/manual-sales/:saleId
+router.delete("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const saleId = Number(req.params.saleId);
+  if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const deleted = await db.transaction(async (tx) => {
+    const [row] = await tx.delete(dealerManualSalesTable)
+      .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id))).returning();
+    if (row) await logFinanceAudit(tx, dealer.id, user, "deleted", "manualSale", row.id,
+      `Vente directe supprimée : ${row.vehicle} — ${row.amount} XOF (${row.saleDate})`);
+    return row;
+  });
+  if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
+  res.json({ ok: true });
 });
 
 // ─── Sale document templates (invoice + consent form) ───────────────────────

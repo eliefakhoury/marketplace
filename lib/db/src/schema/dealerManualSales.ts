@@ -1,0 +1,19 @@
+import { pgTable, serial, integer, text, date, timestamp } from "drizzle-orm/pg-core";
+import { dealersTable } from "./dealers";
+import { dealerStockTable } from "./dealerStock";
+
+/** Direct vehicle sales entered manually (no marketplace listing involved). */
+export const dealerManualSalesTable = pgTable("dealer_manual_sales", {
+  id:        serial("id").primaryKey(),
+  dealerId:  integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
+  vehicle:   text("vehicle").notNull(),
+  buyerName: text("buyer_name"),
+  amount:    integer("amount").notNull(),
+  saleDate:  date("sale_date").notNull(),
+  note:      text("note"),
+  stockId:   integer("stock_id").references(() => dealerStockTable.id, { onDelete: "set null" }),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type DealerManualSale = typeof dealerManualSalesTable.$inferSelect;

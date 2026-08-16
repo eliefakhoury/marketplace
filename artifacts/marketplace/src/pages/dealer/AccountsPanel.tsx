@@ -28,6 +28,7 @@ interface Expense {
 }
 interface Sale {
   id: number; title: string; model: string; vehicleType: string; price: number; askingPrice: number; soldPrice: number | null; soldAt: string | null;
+  source: 'listing' | 'manual'; buyerName: string | null; note: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -95,7 +96,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const { data: stockOptions = [] } = useQuery<StockOption[]>({
     queryKey: ['dealer-stock-options', dealerId],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/stock/options`),
-    enabled: tab === 'expenses',
+    enabled: tab === 'expenses' || tab === 'sales',
     staleTime: 60_000,
   });
   const stockLabel = (o: StockOption) => [o.plate, [o.make, o.model].filter(Boolean).join(' '), o.year ?? ''].filter(Boolean).join(' — ');
@@ -174,6 +175,36 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       } catch { head = { logo: '', name: '', address: '' }; }
     }
     printDocs([{ content: doc.content }], head);
+  };
+
+  // ── Manual (direct) sale form ──
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '' });
+  const [showSaleForm, setShowSaleForm] = useState(false);
+  const [saleForm, setSaleForm] = useState(emptyManualSale());
+  const [saleSaving, setSaleSaving] = useState(false);
+  const saveManualSale = async () => {
+    if (!saleForm.vehicle.trim() || !Number(saleForm.amount)) { toast({ title: 'Véhicule et montant sont requis', variant: 'destructive' }); return; }
+    setSaleSaving(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales`, { method: 'POST', body: JSON.stringify({
+        vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
+        amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
+        stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
+      }) });
+      toast({ title: 'Vente enregistrée ✓' });
+      setShowSaleForm(false); setSaleForm(emptyManualSale());
+      qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+      qc.invalidateQueries({ queryKey: ['dealer-stock-options', dealerId] });
+    } catch { toast({ title: 'Échec de l\u2019enregistrement de la vente', variant: 'destructive' }); }
+    setSaleSaving(false);
+  };
+  const deleteManualSale = async (id: number) => {
+    if (!window.confirm('Supprimer cette vente directe ?')) return;
+    try {
+      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales/${id}`, { method: 'DELETE' });
+      toast({ title: 'Vente supprimée' });
+      qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+    } catch { toast({ title: 'Échec de la suppression', variant: 'destructive' }); }
   };
 
   const generateDocs = async () => {
@@ -463,6 +494,59 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       </div>
 
       {tab === 'sales' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            {!showSaleForm && (
+              <Button size="sm" onClick={() => setShowSaleForm(true)}><Plus className="w-4 h-4 mr-2" />Enregistrer une vente</Button>
+            )}
+            <p className="text-xs text-muted-foreground">Les véhicules marqués « vendus » sur vos annonces apparaissent automatiquement. Utilisez ce bouton pour une vente directe sans annonce.</p>
+          </div>
+          {showSaleForm && (
+            <form className="bg-card border border-border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
+              onSubmit={e => { e.preventDefault(); saveManualSale(); }}>
+              <div className="lg:col-span-3 text-sm font-semibold">Vente directe</div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Véhicule du stock (facultatif)</label>
+                <select value={saleForm.stockId}
+                  onChange={e => {
+                    const v = e.target.value;
+                    const o = v ? stockById.get(Number(v)) : undefined;
+                    setSaleForm(f => ({ ...f, stockId: v, vehicle: o ? stockLabel(o) : f.vehicle }));
+                  }}
+                  className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
+                  <option value="">— Hors stock —</option>
+                  {stockOptions.filter(o => o.status !== 'sold').map(o => <option key={o.id} value={String(o.id)}>{stockLabel(o)}</option>)}
+                </select>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Le véhicule sera marqué « vendu » dans le stock.</p>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Véhicule *</label>
+                <Input value={saleForm.vehicle} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
+                <Input value={saleForm.buyerName} onChange={e => setSaleForm(f => ({ ...f, buyerName: e.target.value }))} placeholder="Nom de l'acheteur" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Montant (FCFA) *</label>
+                <Input type="number" min={1} value={saleForm.amount} onChange={e => setSaleForm(f => ({ ...f, amount: e.target.value }))} className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Date</label>
+                <Input type="date" value={saleForm.date} onChange={e => setSaleForm(f => ({ ...f, date: e.target.value }))} className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
+                <Input value={saleForm.note} onChange={e => setSaleForm(f => ({ ...f, note: e.target.value }))} placeholder="Mode de paiement, détail…" className="mt-1" />
+              </div>
+              <div className="flex gap-2 lg:col-span-3">
+                <Button type="submit" size="sm" disabled={saleSaving || !saleForm.vehicle.trim() || !Number(saleForm.amount)}>
+                  {saleSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enregistrer'}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSaleForm(false); setSaleForm(emptyManualSale()); }}>Annuler</Button>
+              </div>
+            </form>
+          )}
         <div className="bg-card border border-border rounded-xl overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -478,10 +562,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               ) : filteredSales.length === 0 ? (
                 <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">Aucune vente sur cette période. Les véhicules marqués « vendus » apparaissent ici.</td></tr>
               ) : filteredSales.map(sl => (
-                <tr key={sl.id} className="border-b border-border/50 last:border-0">
+                <tr key={`${sl.source}-${sl.id}`} className="border-b border-border/50 last:border-0">
                   <td className="px-4 py-2.5 whitespace-nowrap">{sl.soldAt ? String(sl.soldAt).slice(0, 10) : '—'}</td>
-                  <td className="px-4 py-2.5">{sl.title}</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{sl.model}</td>
+                  <td className="px-4 py-2.5">
+                    {sl.title}
+                    {sl.source === 'manual' && <span className="ml-2 bg-muted rounded-full px-2 py-0.5 text-[10px] font-medium">vente directe</span>}
+                    {sl.source === 'manual' && (sl.buyerName || sl.note) && (
+                      <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.note].filter(Boolean).join(' — ')}</span>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{sl.source === 'manual' ? '' : sl.model}</td>
                   <td className="px-4 py-2.5 text-right whitespace-nowrap">
                     {sl.soldPrice != null && sl.soldPrice !== sl.askingPrice && (
                       <span className="block text-[11px] text-muted-foreground line-through">{fmtXof(sl.askingPrice)}</span>
@@ -489,16 +579,24 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
-                    <button onClick={() => openDocDialog(sl)}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                      title="Générer la facture de vente et la décharge">
-                      <FileText className="w-3.5 h-3.5" /> Documents
-                    </button>
+                    {sl.source === 'listing' ? (
+                      <button onClick={() => openDocDialog(sl)}
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                        title="Générer la facture de vente et la décharge">
+                        <FileText className="w-3.5 h-3.5" /> Documents
+                      </button>
+                    ) : (
+                      <button onClick={() => deleteManualSale(sl.id)}
+                        className="text-muted-foreground hover:text-destructive p-1" title="Supprimer cette vente directe">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
         </div>
       )}
 
