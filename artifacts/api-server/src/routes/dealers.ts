@@ -4294,9 +4294,20 @@ const STOCK_HEADER_MAP: Record<string, string> = {
   "prix": "price", "price": "price", "prix de vente": "price",
   "tarif journalier": "dailyRate", "tarif": "dailyRate", "prix/jour": "dailyRate", "daily rate": "dailyRate", "location/jour": "dailyRate",
   "note": "note", "notes": "note", "remarque": "note", "commentaire": "note",
+  "proprietaire": "ownership", "propriétaire": "ownership", "ownership": "ownership",
+  "client": "clientName", "nom du client": "clientName", "client name": "clientName",
 };
 
-type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null };
+function normOwnership(v: unknown): "dealer" | "client" | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim().toLowerCase();
+  if (!t) return null;
+  if (["client", "dépôt-vente", "depot-vente", "client (dépôt-vente)", "client (depot-vente)"].includes(t)) return "client";
+  if (["concession", "dealer", "concessionnaire"].includes(t)) return "dealer";
+  return null;
+}
+
+type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null };
 
 function parseStockRow(raw: Record<string, unknown>): StockRowInput {
   const mapped: Record<string, unknown> = {};
@@ -4316,6 +4327,9 @@ function parseStockRow(raw: Record<string, unknown>): StockRowInput {
     price: normInt(mapped.price, 0, 10_000_000_000),
     dailyRate: normInt(mapped.dailyRate, 0, 100_000_000),
     note: normStr(mapped.note, 500),
+    ownership: normOwnership(mapped.ownership),
+    ownershipRaw: typeof mapped.ownership === "string" && mapped.ownership.trim() ? mapped.ownership.trim() : null,
+    clientName: normStr(mapped.clientName, 120),
   };
 }
 
@@ -4412,11 +4426,11 @@ router.get("/dealers/:dealerId/stock/template", requireAuth, async (req, res): P
   if (!dealer) return;
   const purpose = stockPurposeParam(req) ?? "sale";
   const headers = purpose === "rental"
-    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Note"]
-    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Note"];
+    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Note"]
+    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Note"];
   const example = purpose === "rental"
-    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, ""]
-    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, ""];
+    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", ""]
+    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", ""];
   const ws = XLSX.utils.aoa_to_sheet([headers, example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, purpose === "rental" ? "Stock location" : "Stock vente");
@@ -4460,6 +4474,12 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
   if (body.price !== undefined) out.price = normInt(body.price, 0, 10_000_000_000);
   if (body.dailyRate !== undefined) out.dailyRate = normInt(body.dailyRate, 0, 100_000_000);
   if (body.note !== undefined) out.note = normStr(body.note, 500);
+  if (body.ownership !== undefined) {
+    if (!["dealer", "client"].includes(body.ownership as string)) return fail("ownership invalide (dealer|client)");
+    out.ownership = body.ownership;
+    if (body.ownership === "dealer") out.clientName = null;
+  }
+  if (body.clientName !== undefined && out.clientName === undefined) out.clientName = normStr(body.clientName, 120);
   if (body.status !== undefined) {
     if (!["in_stock", "listed", "sold"].includes(body.status as string)) return fail("Statut invalide");
     out.status = body.status;
@@ -4489,6 +4509,7 @@ router.post("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<v
   const body = validateStockBody(res, req.body ?? {}, false);
   if (!body) return;
   if (!body.make && !body.model && !body.plate && !body.vin) { res.status(400).json({ error: "Renseignez au moins la marque/modèle, la plaque ou le VIN" }); return; }
+  if (body.clientName != null && body.ownership !== "client") { res.status(400).json({ error: "Le nom du client n'est valable que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
   try {
     const [row] = await db.insert(dealerStockTable).values({
       dealerId: dealer.id,
@@ -4518,10 +4539,16 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
     if (!lst || lst.dealerId !== dealer.id) { res.status(400).json({ error: "Cette annonce n'appartient pas à votre concession" }); return; }
   }
   try {
-    const [current] = await db.select({ status: dealerStockTable.status, listingId: dealerStockTable.listingId })
+    const [current] = await db.select({ status: dealerStockTable.status, listingId: dealerStockTable.listingId, ownership: dealerStockTable.ownership })
       .from(dealerStockTable)
       .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
     if (!current) { res.status(404).json({ error: "Stock item not found" }); return; }
+    // clientName only makes sense on client-owned (dépôt-vente) rows
+    const effectiveOwnership = (patch.ownership as string | undefined) ?? current.ownership;
+    if (effectiveOwnership !== "client") {
+      if (patch.clientName != null) { res.status(400).json({ error: "Le nom du client n'est valable que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
+      if (patch.ownership === "dealer" || current.ownership !== "client") patch.clientName = patch.ownership !== undefined ? null : patch.clientName;
+    }
     // 'sold' is terminal while the linked listing is actually sold — prevents
     // un-selling the ledger out from under a completed sale.
     if (current.status === "sold" && patch.status !== undefined && patch.status !== "sold" && current.listingId != null) {
@@ -4629,7 +4656,21 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
         vin: parsed.vin, make: parsed.make, model: parsed.model, year: parsed.year,
         color: parsed.color, condition: parsed.condition, mileage: parsed.mileage,
         price: parsed.price, dailyRate: parsed.dailyRate, note: parsed.note,
+        // Only touch ownership when the column is present in the file
+        ...(parsed.ownershipRaw != null || parsed.clientName != null
+          ? { ownership: parsed.ownership ?? "dealer", clientName: parsed.ownership === "client" ? parsed.clientName : null }
+          : {}),
       };
+      if (parsed.ownershipRaw != null && parsed.ownership == null) {
+        errors.push(`Ligne ${line} : propriétaire « ${parsed.ownershipRaw} » non reconnu (Concession ou Client)`);
+        skipped++;
+        continue;
+      }
+      if (parsed.clientName != null && parsed.ownership !== "client") {
+        errors.push(`Ligne ${line} : un nom de client est indiqué mais la colonne Propriétaire n'est pas « Client »`);
+        skipped++;
+        continue;
+      }
       if (existing && existing.purpose !== purpose) {
         errors.push(`Ligne ${line} : la plaque ${parsed.plate} est déjà dans le stock ${existing.purpose === "rental" ? "location" : "vente"} — retirez-la d'abord pour la déplacer`);
         skipped++;

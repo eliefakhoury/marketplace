@@ -196,3 +196,6 @@ ALTER TABLE listings ADD COLUMN IF NOT EXISTS sale_cancelled_by INTEGER;
 
 -- Cancellation reason stored structurally (not parsed from journal text)
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancel_reason text;
+
+-- Client stock (dépôt-vente): who owns the vehicle
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS ownership text NOT NULL DEFAULT 'dealer', ADD COLUMN IF NOT EXISTS client_name text;

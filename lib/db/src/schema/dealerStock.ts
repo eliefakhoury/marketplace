@@ -27,6 +27,10 @@ export const dealerStockTable = pgTable("dealer_stock", {
   /** Daily rate in XOF (rental) */
   dailyRate: integer("daily_rate"),
   note:      text("note"),
+  /** dealer | client — 'client' = dépôt-vente (vehicle held on behalf of a client) */
+  ownership: text("ownership").notNull().default("dealer"),
+  /** Owner's name when ownership = 'client' */
+  clientName: text("client_name"),
   /** in_stock | listed | sold */
   status:    text("status").notNull().default("in_stock"),
   listingId: integer("listing_id").references(() => listingsTable.id, { onDelete: "set null" }),

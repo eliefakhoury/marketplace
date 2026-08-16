@@ -5,7 +5,7 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink } from 'lucide-react';
+import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound } from 'lucide-react';
 import { fmtXof, downloadCsv } from './DealerFinanceShared';
 
 interface StockItem {
@@ -13,6 +13,7 @@ interface StockItem {
   make: string | null; model: string | null; year: number | null; color: string | null;
   condition: 'new' | 'used' | null; mileage: number | null; price: number | null; dailyRate: number | null;
   note: string | null; status: 'in_stock' | 'listed' | 'sold'; listingId: number | null; updatedAt: string;
+  ownership: 'dealer' | 'client'; clientName: string | null;
   expensesTotal: number; expensesCount: number;
 }
 
@@ -23,7 +24,7 @@ const STATUS_STYLES: Record<StockItem['status'], string> = {
   sold: 'bg-gray-200 text-gray-600',
 };
 
-const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '' });
+const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '' });
 
 export default function StockPanel({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
@@ -31,6 +32,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
   const [purpose, setPurpose] = useState<'sale' | 'rental'>('sale');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | StockItem['status']>('all');
+  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'dealer' | 'client'>('all');
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(emptyForm());
@@ -50,16 +52,18 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
     const q = search.trim().toLowerCase();
     return items.filter(i => {
       if (statusFilter !== 'all' && i.status !== statusFilter) return false;
+      if (ownershipFilter !== 'all' && (i.ownership ?? 'dealer') !== ownershipFilter) return false;
       if (!q) return true;
-      return [i.plate, i.vin, i.make, i.model, i.color, i.note].some(v => v && v.toLowerCase().includes(q));
+      return [i.plate, i.vin, i.make, i.model, i.color, i.note, i.clientName].some(v => v && v.toLowerCase().includes(q));
     });
-  }, [items, search, statusFilter]);
+  }, [items, search, statusFilter, ownershipFilter]);
 
   const counts = useMemo(() => ({
     total: items.length,
     inStock: items.filter(i => i.status === 'in_stock').length,
     listed: items.filter(i => i.status === 'listed').length,
     sold: items.filter(i => i.status === 'sold').length,
+    client: items.filter(i => (i.ownership ?? 'dealer') === 'client').length,
   }), [items]);
 
   const resetForm = () => { setForm(emptyForm()); setEditingId(null); setShowForm(false); };
@@ -84,6 +88,8 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
         price: form.price ? Number(form.price) : null,
         dailyRate: form.dailyRate ? Number(form.dailyRate) : null,
         note: form.note.trim() || null,
+        ownership: form.ownership,
+        clientName: form.ownership === 'client' ? (form.clientName.trim() || null) : null,
       });
       if (editingId != null) {
         await customFetch(`/api/dealers/${dealerId}/stock/${editingId}`, { method: 'PATCH', body });
@@ -106,6 +112,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       year: i.year != null ? String(i.year) : '', color: i.color ?? '', condition: i.condition ?? 'used',
       mileage: i.mileage != null ? String(i.mileage) : '', price: i.price != null ? String(i.price) : '',
       dailyRate: i.dailyRate != null ? String(i.dailyRate) : '', note: i.note ?? '',
+      ownership: i.ownership ?? 'dealer', clientName: i.clientName ?? '',
     });
     setEditingId(i.id);
     setShowForm(true);
@@ -150,8 +157,8 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
 
   const exportCsv = () => {
     downloadCsv(`stock-${purpose === 'rental' ? 'location' : 'vente'}.csv`,
-      ['Immatriculation', 'VIN', 'Marque', 'Modèle', 'Année', 'Couleur', 'État', 'Kilométrage', purpose === 'rental' ? 'Tarif journalier' : 'Prix', 'Statut', 'Note'],
-      filtered.map(i => [i.plate, i.vin, i.make, i.model, i.year, i.color, i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '', i.mileage, purpose === 'rental' ? i.dailyRate : i.price, STATUS_LABELS[i.status], i.note]));
+      ['Immatriculation', 'VIN', 'Marque', 'Modèle', 'Année', 'Couleur', 'État', 'Kilométrage', purpose === 'rental' ? 'Tarif journalier' : 'Prix', 'Statut', 'Propriétaire', 'Client', 'Note'],
+      filtered.map(i => [i.plate, i.vin, i.make, i.model, i.year, i.color, i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '', i.mileage, purpose === 'rental' ? i.dailyRate : i.price, STATUS_LABELS[i.status], (i.ownership ?? 'dealer') === 'client' ? 'Client (dépôt-vente)' : 'Concession', i.clientName, i.note]));
   };
 
   return (
@@ -172,8 +179,8 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       </div>
 
       {/* Summary cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        {([['Total', counts.total, Warehouse], ['En stock', counts.inStock, Tag], ['En annonce', counts.listed, ExternalLink], ['Vendus', counts.sold, CheckCircle2]] as const).map(([label, n, Icon]) => (
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+        {([['Total', counts.total, Warehouse], ['En stock', counts.inStock, Tag], ['En annonce', counts.listed, ExternalLink], ['Stock client', counts.client, UserRound], ['Vendus', counts.sold, CheckCircle2]] as const).map(([label, n, Icon]) => (
           <div key={label} className="bg-card border border-border rounded-xl p-3">
             <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Icon className="w-3 h-3" /> {label}</p>
             <p className="text-lg font-bold mt-0.5">{n}</p>
@@ -193,6 +200,12 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
           <option value="in_stock">En stock</option>
           <option value="listed">En annonce</option>
           <option value="sold">Vendus</option>
+        </select>
+        <select value={ownershipFilter} onChange={e => setOwnershipFilter(e.target.value as typeof ownershipFilter)}
+          className="h-9 rounded-lg border border-border bg-background px-2 text-xs">
+          <option value="all">Tous les propriétaires</option>
+          <option value="dealer">Stock concession</option>
+          <option value="client">Stock client (dépôt-vente)</option>
         </select>
         <div className="flex-1" />
         <Button size="sm" variant="outline" onClick={downloadTemplate}>
@@ -266,6 +279,20 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               <Input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="6500000" className="mt-1" />
             )}
           </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Propriétaire</label>
+            <select value={form.ownership} onChange={e => setForm(f => ({ ...f, ownership: e.target.value }))}
+              className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+              <option value="dealer">Stock concession</option>
+              <option value="client">Stock client (dépôt-vente)</option>
+            </select>
+          </div>
+          {form.ownership === 'client' && (
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-muted-foreground">Nom du client propriétaire</label>
+              <Input value={form.clientName} onChange={e => setForm(f => ({ ...f, clientName: e.target.value }))} placeholder="M. Kouassi Jean" className="mt-1" />
+            </div>
+          )}
           <div className="sm:col-span-3">
             <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
             <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1" />
@@ -308,6 +335,12 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                 <td className="px-4 py-2.5 font-mono font-semibold whitespace-nowrap">{i.plate ?? '—'}</td>
                 <td className="px-4 py-2.5">
                   <span className="font-medium">{[i.make, i.model].filter(Boolean).join(' ') || '—'}{i.year ? ` (${i.year})` : ''}</span>
+                  {(i.ownership ?? 'dealer') === 'client' && (
+                    <span className="ml-1.5 align-middle bg-violet-100 text-violet-700 rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap"
+                      title={i.clientName ? `Véhicule en dépôt-vente — propriétaire : ${i.clientName}` : 'Véhicule en dépôt-vente (appartient à un client)'}>
+                      client{i.clientName ? ` · ${i.clientName}` : ''}
+                    </span>
+                  )}
                   {i.vin && <span className="block text-[11px] text-muted-foreground font-mono">VIN {i.vin}</span>}
                   {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
                 </td>

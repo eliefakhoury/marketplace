@@ -18,7 +18,7 @@ import {
   sessionsTable,
   usersTable,
 } from "@workspace/db";
-import { eq } from "@workspace/db";
+import { and, eq } from "@workspace/db";
 
 vi.mock("web-push", () => ({
   default: { setVapidDetails: vi.fn(), sendNotification: vi.fn().mockResolvedValue({ statusCode: 201 }) },
@@ -242,6 +242,56 @@ describe("dealer stock ledger", () => {
     expect(crossImport.body.inserted).toBe(0);
     expect(crossImport.body.skipped).toBe(1);
     expect(crossImport.body.errors.length).toBe(1);
+  });
+
+  it("enforces client-stock (dépôt-vente) ownership invariants", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+
+    // clientName without ownership=client is rejected
+    const bad = await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "CL111AA", make: "Renault", clientName: "M. Diallo" });
+    expect(bad.status).toBe(400);
+
+    // Valid client-owned row
+    const created = await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "CL222BB", make: "Renault", model: "Clio", ownership: "client", clientName: "M. Diallo" });
+    expect(created.status).toBe(201);
+    expect(created.body.ownership).toBe("client");
+    expect(created.body.clientName).toBe("M. Diallo");
+
+    // Flipping back to dealer clears the client name
+    const flipped = await request(app).patch(`/api/dealers/${dealer.id}/stock/${created.body.id}`).set(auth)
+      .send({ ownership: "dealer" });
+    expect(flipped.status).toBe(200);
+    expect(flipped.body.ownership).toBe("dealer");
+    expect(flipped.body.clientName).toBeNull();
+
+    // PATCHing a clientName onto a dealer-owned row is rejected
+    const badPatch = await request(app).patch(`/api/dealers/${dealer.id}/stock/${created.body.id}`).set(auth)
+      .send({ clientName: "Mme Koné" });
+    expect(badPatch.status).toBe(400);
+
+    // Import round-trip: Propriétaire/Client columns are honored; unknown owner value errors
+    const buf = xlsxBuffer([
+      ["Immatriculation", "Marque", "Propriétaire", "Client"],
+      ["CL333CC", "Toyota", "Client", "Mme Koné"],
+      ["CL444DD", "Honda", "Banque", ""],
+      ["CL555EE", "Kia", "", "M. Traoré"],
+    ]);
+    const imp = await request(app).post(`/api/dealers/${dealer.id}/stock/import?purpose=sale`).set(auth)
+      .attach("file", buf, "stock.xlsx");
+    expect(imp.body.inserted).toBe(1);
+    expect(imp.body.skipped).toBe(2);
+    expect(imp.body.errors.length).toBe(2);
+    const [row] = await db.select().from(dealerStockTable)
+      .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.plate, "CL333CC")));
+    expect(row.ownership).toBe("client");
+    expect(row.clientName).toBe("Mme Koné");
   });
 
   it("attributes expenses to a stock vehicle and totals them in the stock list", async () => {
