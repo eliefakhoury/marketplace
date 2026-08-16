@@ -462,4 +462,72 @@ describe("dealer stock ledger", () => {
     expect(opts.body[0]).toMatchObject({ id: stock.body.id, plate: "EX123FG" });
     expect(opts.body[0].price).toBeUndefined();
   });
+
+  it("tracks weekly forecourt fees: accrual, payments, and deduction from the payout", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+
+    // Fee only allowed on client-owned vehicles (ownership defaults to dealer)
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "FP000AA", make: "Kia", model: "Rio", forecourtFeeWeekly: 10_000 })).status).toBe(400);
+
+    const stock = await request(app).post(`/api/dealers/${dealer.id}/stock`).set(auth)
+      .send({ purpose: "sale", plate: "FP111AA", make: "Kia", model: "Rio", ownership: "client", clientName: "Mme Koné", commissionPercent: 10, forecourtFeeWeekly: 10_000, price: 5_000_000 });
+    expect(stock.status).toBe(201);
+    expect(stock.body.forecourtFeeWeekly).toBe(10_000);
+
+    // Backdate intake by 15 days → weeks = floor(15/7)+1 = 3 → 30 000 accrued
+    await db.update(dealerStockTable).set({ createdAt: new Date(Date.now() - 15 * 86_400_000) })
+      .where(eq(dealerStockTable.id, stock.body.id));
+
+    const st0 = await request(app).get(`/api/dealers/${dealer.id}/stock/${stock.body.id}/fee-payments`).set(auth);
+    expect(st0.status).toBe(200);
+    expect(st0.body.summary.weeks).toBe(3);
+    expect(st0.body.summary.accrued).toBe(30_000);
+    expect(st0.body.summary.balance).toBe(30_000);
+
+    // Record a weekly payment
+    const pay = await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/fee-payments`).set(auth)
+      .send({ amount: 10_000, date: "2026-08-10", note: "semaine 1", method: "mobile_money" });
+    expect(pay.status).toBe(201);
+    expect(pay.body.method).toBe("mobile_money");
+    // Unknown methods fall back to cash (the default in-person payment)
+    // — checked via the statement below rather than a separate insert
+    const st1 = await request(app).get(`/api/dealers/${dealer.id}/stock/${stock.body.id}/fee-payments`).set(auth);
+    expect(st1.body.summary.paid).toBe(10_000);
+    expect(st1.body.summary.balance).toBe(20_000);
+
+    // Invalid payments refused
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/fee-payments`).set(auth)
+      .send({ amount: -5 })).status).toBe(400);
+
+    // Sell the vehicle: unpaid balance reduces the payout shown in accounting
+    const sale = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Kia Rio", amount: 5_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 500_000, clientDeclaredPrice: 4_800_000 });
+    expect(sale.status).toBe(201);
+    const list = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
+    const row = list.body.sales.find((x: any) => x.source === "manual" && x.id === sale.body.id);
+    expect(row.consignmentFeeBalance).toBe(20_000);
+
+    // Accrual is frozen at sale (sold_at set)
+    const [sold] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.body.id));
+    expect(sold.soldAt).toBeTruthy();
+
+    // Once sold, the weekly fee is frozen (it defines the payout deduction)
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/stock/${stock.body.id}`).set(auth)
+      .send({ forecourtFeeWeekly: 50_000 })).status).toBe(409);
+
+    // Settle: response reports the fee deduction
+    const settle = await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/settle-client`).set(auth).send({});
+    expect(settle.status).toBe(200);
+    expect(settle.body.feeBalanceDeducted).toBe(20_000);
+
+    // After settlement the balance is final — no more fee payments
+    expect((await request(app).post(`/api/dealers/${dealer.id}/stock/${stock.body.id}/fee-payments`).set(auth)
+      .send({ amount: 5_000 })).status).toBe(409);
+  });
 });

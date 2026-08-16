@@ -304,7 +304,7 @@ export async function markListingSold(
       }
     }
     await tx.update(dealerStockTable)
-      .set({ status: "sold", updatedAt: new Date(),
+      .set({ status: "sold", soldAt: new Date(), updatedAt: new Date(),
         ...(opts?.consignment ? { saleCommission: opts.consignment.commission, clientDeclaredPrice: opts.consignment.declaredPrice ?? null, clientSettledAt: null, clientSettledBy: null } : {}) })
       .where(eq(dealerStockTable.listingId, listingId));
     if (opts?.consignment && existing.dealerId != null) {

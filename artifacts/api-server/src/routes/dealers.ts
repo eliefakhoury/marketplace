@@ -4,7 +4,7 @@ import { scryptSync, randomBytes, timingSafeEqual, createHash } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, isNotNull, isNull, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable, saleSignatureRequestsTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable, dealerStockFeePaymentsTable, saleSignatureRequestsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -3070,15 +3070,24 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     return { sigStatus: status, sigDocKind: r.docKind, sigBuyerName: r.buyerName, sigCreatedAt: r.createdAt, sigSignedAt: r.signedAt };
   };
   // Consignment (dépôt-vente): commission/settlement live on the client-owned stock row
-  const consignRows = await db.select({ id: dealerStockTable.id, listingId: dealerStockTable.listingId, clientName: dealerStockTable.clientName, saleCommission: dealerStockTable.saleCommission, clientDeclaredPrice: dealerStockTable.clientDeclaredPrice, clientSettledAt: dealerStockTable.clientSettledAt })
+  const consignRows = await db.select({ id: dealerStockTable.id, listingId: dealerStockTable.listingId, clientName: dealerStockTable.clientName, saleCommission: dealerStockTable.saleCommission, clientDeclaredPrice: dealerStockTable.clientDeclaredPrice, clientSettledAt: dealerStockTable.clientSettledAt, forecourtFeeWeekly: dealerStockTable.forecourtFeeWeekly, createdAt: dealerStockTable.createdAt, soldAt: dealerStockTable.soldAt, ownership: dealerStockTable.ownership })
     .from(dealerStockTable)
     .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.ownership, "client")));
+  const feePaidRows = consignRows.length > 0
+    ? await db.select({ stockId: dealerStockFeePaymentsTable.stockId, total: sum(dealerStockFeePaymentsTable.amount).mapWith(Number) })
+        .from(dealerStockFeePaymentsTable)
+        .where(and(eq(dealerStockFeePaymentsTable.dealerId, dealer.id), inArray(dealerStockFeePaymentsTable.stockId, consignRows.map(c => c.id))))
+        .groupBy(dealerStockFeePaymentsTable.stockId)
+    : [];
+  const feePaidByStock = new Map(feePaidRows.map(r => [r.stockId, r.total ?? 0]));
   const consignByListing = new Map(consignRows.filter(r2 => r2.listingId != null).map(r2 => [r2.listingId as number, r2]));
   const consignByStock = new Map(consignRows.map(r2 => [r2.id, r2]));
   const consignInfo = (row: { id: number; source: "listing" } | { stockId: number | null; source: "manual" }) => {
     const c = row.source === "listing" ? consignByListing.get(row.id) : (row.stockId != null ? consignByStock.get(row.stockId) : undefined);
     if (!c) return {};
-    return { consignmentStockId: c.id, consignmentClient: c.clientName, consignmentCommission: c.saleCommission, consignmentDeclaredPrice: c.clientDeclaredPrice, consignmentSettledAt: c.clientSettledAt };
+    const feePaid = feePaidByStock.get(c.id) ?? 0;
+    const fee = computeFeeAccrual(c, feePaid);
+    return { consignmentStockId: c.id, consignmentClient: c.clientName, consignmentCommission: c.saleCommission, consignmentDeclaredPrice: c.clientDeclaredPrice, consignmentSettledAt: c.clientSettledAt, consignmentFeeBalance: fee.balance };
   };
   const merged = [
     ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id), ...sigInfo("listing", r.id), ...consignInfo({ id: r.id, source: "listing" }) })),
@@ -3238,7 +3247,7 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       createdBy: user.id,
     }).returning();
     if (stockVal != null) {
-      await tx.update(dealerStockTable).set({ status: "sold", updatedAt: new Date(), ...(manualCommission != null ? { saleCommission: manualCommission, clientDeclaredPrice: manualDeclared, clientSettledAt: null, clientSettledBy: null } : {}) })
+      await tx.update(dealerStockTable).set({ status: "sold", soldAt: new Date(), updatedAt: new Date(), ...(manualCommission != null ? { saleCommission: manualCommission, clientDeclaredPrice: manualDeclared, clientSettledAt: null, clientSettledBy: null } : {}) })
         .where(and(eq(dealerStockTable.id, stockVal), eq(dealerStockTable.dealerId, dealer.id)));
     }
     await logFinanceAudit(tx, dealer.id, user, "created", "manualSale", inserted.id,
@@ -3385,7 +3394,7 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
     let stockNote = "";
     if (sale.stockId != null) {
       const [stk] = await tx.update(dealerStockTable)
-        .set({ status: "in_stock", saleCommission: null, clientDeclaredPrice: null, clientSettledAt: null, clientSettledBy: null, updatedAt: new Date() })
+        .set({ status: "in_stock", saleCommission: null, clientDeclaredPrice: null, soldAt: null, clientSettledAt: null, clientSettledBy: null, updatedAt: new Date() })
         .where(and(eq(dealerStockTable.id, sale.stockId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
         .returning({ id: dealerStockTable.id });
       if (stk) stockNote = `, véhicule stock n°${sale.stockId} remis en stock`;
@@ -3445,7 +3454,7 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
     // Marry-up mirror: markListingSold flips the linked stock row to 'sold';
     // cancelling the sale flips it back ('listed' if the listing is live again).
     const [stockBack] = await tx.update(dealerStockTable)
-      .set({ status: revertStatus === "live" ? "listed" : "in_stock", saleCommission: null, clientDeclaredPrice: null, clientSettledAt: null, clientSettledBy: null, updatedAt: new Date() })
+      .set({ status: revertStatus === "live" ? "listed" : "in_stock", saleCommission: null, clientDeclaredPrice: null, soldAt: null, clientSettledAt: null, clientSettledBy: null, updatedAt: new Date() })
       .where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
       .returning({ id: dealerStockTable.id });
     await logFinanceAudit(tx, dealer.id, user, "cancelled", "listingSale", listingId,
@@ -4424,6 +4433,7 @@ const STOCK_HEADER_MAP: Record<string, string> = {
   "client": "clientName", "nom du client": "clientName", "client name": "clientName",
   "téléphone client": "clientPhone", "telephone client": "clientPhone", "tél client": "clientPhone", "tel client": "clientPhone", "client phone": "clientPhone",
   "commission %": "commissionPercent", "commission%": "commissionPercent", "commission (%)": "commissionPercent", "marge %": "commissionPercent", "marge (%)": "commissionPercent", "commission percent": "commissionPercent",
+  "frais de parc": "forecourtFeeWeekly", "frais de parc/sem": "forecourtFeeWeekly", "frais de parc hebdo": "forecourtFeeWeekly", "frais parc": "forecourtFeeWeekly", "forecourt fee": "forecourtFeeWeekly",
 };
 
 function normOwnership(v: unknown): "dealer" | "client" | null {
@@ -4435,7 +4445,7 @@ function normOwnership(v: unknown): "dealer" | "client" | null {
   return null;
 }
 
-type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null };
+type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null; forecourtFeeWeekly: number | null };
 
 function parseStockRow(raw: Record<string, unknown>): StockRowInput {
   const mapped: Record<string, unknown> = {};
@@ -4466,6 +4476,10 @@ function parseStockRow(raw: Record<string, unknown>): StockRowInput {
       return Number.isFinite(pc) && pc >= 0 && pc <= 100 && Math.round(pc * 100) / 100 === pc ? pc : null;
     })(),
     commissionPercentRaw: mapped.commissionPercent !== undefined && mapped.commissionPercent !== null && String(mapped.commissionPercent).trim() !== "" ? String(mapped.commissionPercent).trim() : null,
+    forecourtFeeWeekly: (() => {
+      const v = normInt(mapped.forecourtFeeWeekly, 0, 100_000_000);
+      return v ?? null;
+    })(),
   };
 }
 
@@ -4535,7 +4549,17 @@ router.get("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<vo
     .where(and(eq(dealerExpensesTable.dealerId, dealer.id), inArray(dealerExpensesTable.stockId, rows.map(r => r.id))))
     .groupBy(dealerExpensesTable.stockId) : [];
   const byStock = new Map(totals.map(t => [t.stockId, t]));
-  res.json(rows.map(r => ({ ...r, expensesTotal: byStock.get(r.id)?.total ?? 0, expensesCount: byStock.get(r.id)?.count ?? 0 })));
+  const feeTotals = rows.length ? await db.select({
+    stockId: dealerStockFeePaymentsTable.stockId,
+    total: sum(dealerStockFeePaymentsTable.amount).mapWith(Number),
+  }).from(dealerStockFeePaymentsTable)
+    .where(and(eq(dealerStockFeePaymentsTable.dealerId, dealer.id), inArray(dealerStockFeePaymentsTable.stockId, rows.map(r => r.id))))
+    .groupBy(dealerStockFeePaymentsTable.stockId) : [];
+  const feeByStock = new Map(feeTotals.map(t => [t.stockId, t.total ?? 0]));
+  res.json(rows.map(r => {
+    const fee = computeFeeAccrual(r, feeByStock.get(r.id) ?? 0);
+    return { ...r, expensesTotal: byStock.get(r.id)?.total ?? 0, expensesCount: byStock.get(r.id)?.count ?? 0, feeAccrued: fee.accrued, feePaid: fee.paid, feeBalance: fee.balance, feeWeeks: fee.weeks };
+  }));
 });
 
 // GET /dealers/:dealerId/stock/options — minimal id/label list for expense attribution.
@@ -4566,8 +4590,8 @@ router.get("/dealers/:dealerId/stock/template", requireAuth, async (req, res): P
   if (!dealer) return;
   const purpose = stockPurposeParam(req) ?? "sale";
   const headers = purpose === "rental"
-    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Note"]
-    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Note"];
+    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note"]
+    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note"];
   const example = purpose === "rental"
     ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", "", "", ""]
     : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", "", "", ""];
@@ -4591,6 +4615,22 @@ router.get("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res): P
   if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
   res.json(row);
 });
+
+/**
+ * Forecourt-fee accrual for a client-owned vehicle: charged per started week,
+ * from the day the vehicle entered stock until it is sold (sold_at) or today.
+ */
+function computeFeeAccrual(row: { forecourtFeeWeekly: number | null; createdAt: Date; soldAt: Date | null; ownership: string }, paidTotal: number) {
+  if (row.ownership !== "client" || row.forecourtFeeWeekly == null || row.forecourtFeeWeekly <= 0) {
+    return { weeklyFee: row.forecourtFeeWeekly ?? null, weeks: 0, accrued: 0, paid: paidTotal, balance: 0 };
+  }
+  const end = row.soldAt ? new Date(row.soldAt).getTime() : Date.now();
+  const startMs = new Date(row.createdAt).getTime();
+  const days = Math.max(0, Math.floor((end - startMs) / 86_400_000));
+  const weeks = Math.floor(days / 7) + 1; // week 1 starts on intake day
+  const accrued = weeks * row.forecourtFeeWeekly;
+  return { weeklyFee: row.forecourtFeeWeekly, weeks, accrued, paid: paidTotal, balance: Math.max(0, accrued - paidTotal) };
+}
 
 function validateStockBody(res: Response, body: Record<string, unknown>, partial: boolean): Record<string, unknown> | null {
   const out: Record<string, unknown> = {};
@@ -4617,7 +4657,7 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
   if (body.ownership !== undefined) {
     if (!["dealer", "client"].includes(body.ownership as string)) return fail("ownership invalide (dealer|client)");
     out.ownership = body.ownership;
-    if (body.ownership === "dealer") { out.clientName = null; out.clientPhone = null; out.commissionPercent = null; }
+    if (body.ownership === "dealer") { out.clientName = null; out.clientPhone = null; out.commissionPercent = null; out.forecourtFeeWeekly = null; }
   }
   if (body.clientName !== undefined && out.clientName === undefined) out.clientName = normStr(body.clientName, 120);
   if (body.clientPhone !== undefined && out.clientPhone === undefined) out.clientPhone = normStr(body.clientPhone, 30);
@@ -4628,6 +4668,14 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
       if (!Number.isFinite(pc) || pc < 0 || pc > 100) return fail("Le pourcentage de commission doit etre entre 0 et 100");
       if (Math.round(pc * 100) / 100 !== pc) return fail("Le pourcentage de commission accepte au plus 2 décimales");
       out.commissionPercent = pc;
+    }
+  }
+  if (body.forecourtFeeWeekly !== undefined && out.forecourtFeeWeekly === undefined) {
+    if (body.forecourtFeeWeekly === null || body.forecourtFeeWeekly === "") out.forecourtFeeWeekly = null;
+    else {
+      const fw = Number(body.forecourtFeeWeekly);
+      if (!Number.isFinite(fw) || !Number.isInteger(fw) || fw < 0 || fw > 100_000_000) return fail("Frais de parc hebdomadaire invalides");
+      out.forecourtFeeWeekly = fw;
     }
   }
   if (body.status !== undefined) {
@@ -4659,7 +4707,7 @@ router.post("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<v
   const body = validateStockBody(res, req.body ?? {}, false);
   if (!body) return;
   if (!body.make && !body.model && !body.plate && !body.vin) { res.status(400).json({ error: "Renseignez au moins la marque/modèle, la plaque ou le VIN" }); return; }
-  if ((body.clientName != null || body.clientPhone != null || (body.commissionPercent !== undefined && body.commissionPercent !== null && body.commissionPercent !== "")) && body.ownership !== "client") { res.status(400).json({ error: "Les informations client (nom, téléphone, commission) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
+  if ((body.clientName != null || body.clientPhone != null || (body.commissionPercent !== undefined && body.commissionPercent !== null && body.commissionPercent !== "") || (body.forecourtFeeWeekly !== undefined && body.forecourtFeeWeekly !== null && body.forecourtFeeWeekly !== "")) && body.ownership !== "client") { res.status(400).json({ error: "Les informations client (nom, téléphone, commission, frais de parc) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
   try {
     const [row] = await db.insert(dealerStockTable).values({
       dealerId: dealer.id,
@@ -4707,10 +4755,15 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
       }
     }
     if (effectiveOwnership !== "client") {
-      if (patch.clientName != null || patch.clientPhone != null || patch.commissionPercent != null) { res.status(400).json({ error: "Les informations client (nom, téléphone, commission) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
+      if (patch.clientName != null || patch.clientPhone != null || patch.commissionPercent != null || patch.forecourtFeeWeekly != null) { res.status(400).json({ error: "Les informations client (nom, téléphone, commission, frais de parc) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
       if (patch.ownership === "dealer" || current.ownership !== "client") {
-        if (patch.ownership !== undefined) { patch.clientName = null; patch.clientPhone = null; patch.commissionPercent = null; }
+        if (patch.ownership !== undefined) { patch.clientName = null; patch.clientPhone = null; patch.commissionPercent = null; patch.forecourtFeeWeekly = null; }
       }
+    }
+    // The weekly fee defines the client's payout deduction — frozen once the vehicle is sold
+    if (patch.forecourtFeeWeekly !== undefined && current.ownership === "client" && current.status === "sold") {
+      res.status(409).json({ error: "Le véhicule est vendu — les frais de parc ne peuvent plus être modifiés (annulez d'abord la vente)" });
+      return;
     }
     // 'sold' is terminal while the linked listing is actually sold — prevents
     // un-selling the ledger out from under a completed sale.
@@ -4731,6 +4784,48 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
   }
 });
 
+// GET /dealers/:dealerId/stock/:stockId/fee-payments — forecourt-fee statement for a client vehicle
+router.get("/dealers/:dealerId/stock/:stockId/fee-payments", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "compta"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [row] = await db.select().from(dealerStockTable)
+    .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+  if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
+  const payments = await db.select().from(dealerStockFeePaymentsTable)
+    .where(and(eq(dealerStockFeePaymentsTable.dealerId, dealer.id), eq(dealerStockFeePaymentsTable.stockId, stockId)))
+    .orderBy(desc(dealerStockFeePaymentsTable.paidDate), desc(dealerStockFeePaymentsTable.id));
+  const paid = payments.reduce((a, pmt) => a + pmt.amount, 0);
+  const fee = computeFeeAccrual(row, paid);
+  res.json({ payments, summary: fee });
+});
+
+// POST /dealers/:dealerId/stock/:stockId/fee-payments — record a weekly forecourt-fee payment
+router.post("/dealers/:dealerId/stock/:stockId/fee-payments", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "compta"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [row] = await db.select().from(dealerStockTable)
+    .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+  if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
+  if (row.ownership !== "client") { res.status(400).json({ error: "Les frais de parc ne concernent que les véhicules en dépôt-vente" }); return; }
+  if (row.clientSettledAt != null) { res.status(409).json({ error: "Le reversement au client a déjà été réglé — le solde des frais de parc est figé" }); return; }
+  const amt = Number((req.body ?? {}).amount);
+  if (!Number.isFinite(amt) || !Number.isInteger(amt) || amt <= 0 || amt > 1_000_000_000) { res.status(400).json({ error: "Montant invalide" }); return; }
+  const dateStr = typeof (req.body ?? {}).date === "string" && /^\d{4}-\d{2}-\d{2}$/.test((req.body as any).date) ? (req.body as any).date : new Date().toISOString().slice(0, 10);
+  const note = normStr((req.body ?? {}).note, 300);
+  const method = (req.body ?? {}).method === "mobile_money" ? "mobile_money" : "cash";
+  const user = (req as AuthenticatedRequest).user;
+  const [inserted] = await db.insert(dealerStockFeePaymentsTable).values({
+    dealerId: dealer.id, stockId, amount: amt, paidDate: dateStr, method, note: note ?? null, createdBy: user.id,
+  }).returning();
+  await logFinanceAudit(db, dealer.id, user, "created", "stock", stockId,
+    `Frais de parc encaissés : ${amt} XOF (${method === "mobile_money" ? "mobile money" : "espèces"})${row.clientName ? ` — client ${row.clientName}` : ""} (${dateStr})${note ? ` — ${note}` : ""}`);
+  res.status(201).json(inserted);
+});
+
 // POST /dealers/:dealerId/stock/:stockId/settle-client — mark the dépôt-vente payout as paid
 // to the vehicle's owner. Accounting operation: compta permission, journaled, one-way.
 router.post("/dealers/:dealerId/stock/:stockId/settle-client", requireAuth, async (req, res): Promise<void> => {
@@ -4747,13 +4842,17 @@ router.post("/dealers/:dealerId/stock/:stockId/settle-client", requireAuth, asyn
     if (row.ownership !== "client") return { code: 400 as const, msg: "Ce véhicule n'est pas en dépôt-vente" };
     if (row.status !== "sold" || row.saleCommission == null) return { code: 409 as const, msg: "Le véhicule n'a pas encore été vendu avec une commission enregistrée" };
     if (row.clientSettledAt) return { code: 409 as const, msg: "Le reversement au client a déjà été enregistré" };
+    const [feePaidRow] = await tx.select({ total: sum(dealerStockFeePaymentsTable.amount).mapWith(Number) })
+      .from(dealerStockFeePaymentsTable)
+      .where(and(eq(dealerStockFeePaymentsTable.dealerId, dealer.id), eq(dealerStockFeePaymentsTable.stockId, stockId)));
+    const fee = computeFeeAccrual(row, feePaidRow?.total ?? 0);
     const [updated] = await tx.update(dealerStockTable)
       .set({ clientSettledAt: new Date(), clientSettledBy: user.id, updatedAt: new Date() })
       .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
       .returning();
     await logFinanceAudit(tx, dealer.id, user, "updated", "stock", stockId,
-      `Dépôt-vente réglé : reversement${row.clientDeclaredPrice != null ? ` de ${row.clientDeclaredPrice - row.saleCommission!} XOF` : ""} au client${row.clientName ? ` ${row.clientName}` : ""} enregistré (prix annoncé ${row.clientDeclaredPrice != null ? row.clientDeclaredPrice + " XOF, " : ""}commission concession ${row.saleCommission} XOF conservée)`);
-    return { code: 200 as const, row: updated };
+      `Dépôt-vente réglé : reversement${row.clientDeclaredPrice != null ? ` de ${Math.max(0, row.clientDeclaredPrice - row.saleCommission! - fee.balance)} XOF` : ""} au client${row.clientName ? ` ${row.clientName}` : ""} enregistré (prix annoncé ${row.clientDeclaredPrice != null ? row.clientDeclaredPrice + " XOF, " : ""}commission concession ${row.saleCommission} XOF conservée${fee.balance > 0 ? `, frais de parc impayés déduits ${fee.balance} XOF` : ""})`);
+    return { code: 200 as const, row: { ...updated, feeBalanceDeducted: fee.balance } };
   });
   if (result.code !== 200) { res.status(result.code).json({ error: "msg" in result ? result.msg : "Stock item not found" }); return; }
   res.json(result.row);
@@ -4852,6 +4951,7 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
           ? { ownership: parsed.ownership ?? "dealer",
               clientName: parsed.ownership === "client" ? parsed.clientName : null,
               clientPhone: parsed.ownership === "client" ? parsed.clientPhone : null,
+              forecourtFeeWeekly: parsed.ownership === "client" ? parsed.forecourtFeeWeekly : null,
               commissionPercent: parsed.ownership === "client" ? parsed.commissionPercent : null }
           : {}),
       };

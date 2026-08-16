@@ -38,7 +38,7 @@ interface Sale {
   edited?: boolean; editedBy?: string | null; editedAt?: string | null;
   cancelledAt?: string | null; cancelledByName?: string | null; cancelReason?: string | null;
   sigStatus?: string; sigDocKind?: string; sigBuyerName?: string | null; sigCreatedAt?: string; sigSignedAt?: string | null;
-  consignmentStockId?: number; consignmentClient?: string | null; consignmentCommission?: number | null; consignmentDeclaredPrice?: number | null; consignmentSettledAt?: string | null;
+  consignmentStockId?: number; consignmentClient?: string | null; consignmentCommission?: number | null; consignmentDeclaredPrice?: number | null; consignmentFeeBalance?: number | null; consignmentSettledAt?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -1127,8 +1127,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         </span>
                       ) : (
                         <span className="ml-2 bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
-                          title={`Commission concession : ${fmtXof(sl.consignmentCommission)}${sl.consignmentDeclaredPrice != null && sl.consignmentDeclaredPrice !== sl.price ? ` — prix annoncé au client : ${fmtXof(sl.consignmentDeclaredPrice)}` : ''} — reste à reverser au client`}>
-                          à reverser : {fmtXof((sl.consignmentDeclaredPrice ?? sl.price) - sl.consignmentCommission)}
+                          title={`Commission concession : ${fmtXof(sl.consignmentCommission)}${sl.consignmentDeclaredPrice != null && sl.consignmentDeclaredPrice !== sl.price ? ` — prix annoncé au client : ${fmtXof(sl.consignmentDeclaredPrice)}` : ''}${(sl.consignmentFeeBalance ?? 0) > 0 ? ` — frais de parc impayés déduits : ${fmtXof(sl.consignmentFeeBalance!)}` : ''} — reste à reverser au client`}>
+                          à reverser : {fmtXof(Math.max(0, (sl.consignmentDeclaredPrice ?? sl.price) - sl.consignmentCommission - (sl.consignmentFeeBalance ?? 0)))}
                         </span>
                       )
                     )}

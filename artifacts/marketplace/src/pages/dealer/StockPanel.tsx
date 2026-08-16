@@ -15,6 +15,7 @@ interface StockItem {
   condition: 'new' | 'used' | null; mileage: number | null; price: number | null; dailyRate: number | null;
   note: string | null; status: 'in_stock' | 'listed' | 'sold'; listingId: number | null; updatedAt: string;
   ownership: 'dealer' | 'client'; clientName: string | null; clientPhone: string | null; commissionPercent: number | null;
+  forecourtFeeWeekly: number | null; feeAccrued?: number; feePaid?: number; feeBalance?: number; feeWeeks?: number;
   expensesTotal: number; expensesCount: number;
 }
 
@@ -25,7 +26,7 @@ const STATUS_STYLES: Record<StockItem['status'], string> = {
   sold: 'bg-gray-200 text-gray-600',
 };
 
-const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', makeCustom: false, modelCustom: false });
+const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false });
 
 export default function StockPanel({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
@@ -41,6 +42,20 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
   const [importing, setImporting] = useState(false);
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Forecourt-fee (frais de parc) dialog
+  const [feeStock, setFeeStock] = useState<StockItem | null>(null);
+  const [feeAmount, setFeeAmount] = useState('');
+  const [feeDate, setFeeDate] = useState(new Date().toISOString().slice(0, 10));
+  const [feeNote, setFeeNote] = useState('');
+  const [feeMethod, setFeeMethod] = useState<'cash' | 'mobile_money'>('cash');
+  const [feeSaving, setFeeSaving] = useState(false);
+  const openFeeDialog = (i: StockItem) => {
+    setFeeStock(i);
+    setFeeAmount(i.forecourtFeeWeekly != null ? String(i.forecourtFeeWeekly) : '');
+    setFeeDate(new Date().toISOString().slice(0, 10));
+    setFeeNote('');
+    setFeeMethod('cash');
+  };
 
   const { data: items = [], isLoading } = useQuery<StockItem[]>({
     queryKey: ['dealer-stock', dealerId, purpose],
@@ -48,6 +63,28 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
   });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['dealer-stock', dealerId] });
+
+  const { data: feeData } = useQuery<{ payments: { id: number; amount: number; paidDate: string; method?: string; note: string | null }[]; summary: { weeklyFee: number | null; weeks: number; accrued: number; paid: number; balance: number } }>({
+    queryKey: ['dealer-stock-fees', dealerId, feeStock?.id],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/stock/${feeStock!.id}/fee-payments`),
+    enabled: feeStock != null,
+  });
+  const submitFeePayment = async () => {
+    if (!feeStock || feeSaving) return;
+    const amt = Number(feeAmount);
+    if (!(amt > 0)) { toast({ title: 'Indiquez un montant valide', variant: 'destructive' }); return; }
+    setFeeSaving(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/stock/${feeStock.id}/fee-payments`, {
+        method: 'POST', body: JSON.stringify({ amount: amt, date: feeDate, method: feeMethod, note: feeNote.trim() || null }),
+      });
+      toast({ title: 'Paiement enregistré ✓' });
+      setFeeAmount(feeStock.forecourtFeeWeekly != null ? String(feeStock.forecourtFeeWeekly) : ''); setFeeNote('');
+      qc.invalidateQueries({ queryKey: ['dealer-stock-fees', dealerId, feeStock.id] });
+      refresh();
+    } catch { toast({ title: 'Échec de l\u2019enregistrement', variant: 'destructive' }); }
+    setFeeSaving(false);
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -93,6 +130,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
         clientName: form.ownership === 'client' ? (form.clientName.trim() || null) : null,
         clientPhone: form.ownership === 'client' ? (form.clientPhone.trim() || null) : null,
         commissionPercent: form.ownership === 'client' && form.commissionPercent !== '' ? Number(form.commissionPercent) : null,
+        forecourtFeeWeekly: form.ownership === 'client' && form.forecourtFeeWeekly !== '' ? Number(form.forecourtFeeWeekly) : null,
       });
       if (editingId != null) {
         await customFetch(`/api/dealers/${dealerId}/stock/${editingId}`, { method: 'PATCH', body });
@@ -115,7 +153,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       year: i.year != null ? String(i.year) : '', color: i.color ?? '', condition: i.condition ?? 'used',
       mileage: i.mileage != null ? String(i.mileage) : '', price: i.price != null ? String(i.price) : '',
       dailyRate: i.dailyRate != null ? String(i.dailyRate) : '', note: i.note ?? '',
-      ownership: i.ownership ?? 'dealer', clientName: i.clientName ?? '', clientPhone: i.clientPhone ?? '', commissionPercent: i.commissionPercent != null ? String(i.commissionPercent) : '',
+      ownership: i.ownership ?? 'dealer', clientName: i.clientName ?? '', clientPhone: i.clientPhone ?? '', commissionPercent: i.commissionPercent != null ? String(i.commissionPercent) : '', forecourtFeeWeekly: i.forecourtFeeWeekly != null ? String(i.forecourtFeeWeekly) : '',
       makeCustom: !!(i.make && !MAKES.includes(i.make)),
       modelCustom: !!(i.model && i.make && MAKES.includes(i.make) && modelsForMake(i.make).length > 0 && !modelsForMake(i.make).includes(i.model)),
     });
@@ -162,8 +200,8 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
 
   const exportCsv = () => {
     downloadCsv(`stock-${purpose === 'rental' ? 'location' : 'vente'}.csv`,
-      ['Immatriculation', 'VIN', 'Marque', 'Modèle', 'Année', 'Couleur', 'État', 'Kilométrage', purpose === 'rental' ? 'Tarif journalier' : 'Prix', 'Statut', 'Propriétaire', 'Client', 'Téléphone client', 'Commission %', 'Note'],
-      filtered.map(i => [i.plate, i.vin, i.make, i.model, i.year, i.color, i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '', i.mileage, purpose === 'rental' ? i.dailyRate : i.price, STATUS_LABELS[i.status], (i.ownership ?? 'dealer') === 'client' ? 'Client (dépôt-vente)' : 'Concession', i.clientName, i.clientPhone, i.commissionPercent != null ? `${i.commissionPercent}%` : '', i.note]));
+      ['Immatriculation', 'VIN', 'Marque', 'Modèle', 'Année', 'Couleur', 'État', 'Kilométrage', purpose === 'rental' ? 'Tarif journalier' : 'Prix', 'Statut', 'Propriétaire', 'Client', 'Téléphone client', 'Commission %', 'Frais de parc/sem', 'Note'],
+      filtered.map(i => [i.plate, i.vin, i.make, i.model, i.year, i.color, i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '', i.mileage, purpose === 'rental' ? i.dailyRate : i.price, STATUS_LABELS[i.status], (i.ownership ?? 'dealer') === 'client' ? 'Client (dépôt-vente)' : 'Concession', i.clientName, i.clientPhone, i.commissionPercent != null ? `${i.commissionPercent}%` : '', i.forecourtFeeWeekly != null ? i.forecourtFeeWeekly : '', i.note]));
   };
 
   return (
@@ -342,6 +380,12 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                   onChange={e => setForm(f => ({ ...f, commissionPercent: e.target.value }))} placeholder="Ex : 10" className="mt-1 bg-white" />
                 <p className="text-[10px] text-violet-700 mt-0.5">Pré-remplit la commission lors de la vente{form.commissionPercent !== '' && Number(form.price) > 0 ? ` — soit ${fmtXof(Math.round(Number(form.price) * Number(form.commissionPercent) / 100))}` : ''}.</p>
               </div>
+              <div>
+                <label className="text-[11px] font-semibold text-violet-800">Frais de parc hebdomadaires (FCFA)</label>
+                <Input type="number" min={0} value={form.forecourtFeeWeekly}
+                  onChange={e => setForm(f => ({ ...f, forecourtFeeWeekly: e.target.value }))} placeholder="Ex : 15000" className="mt-1 bg-white" />
+                <p className="text-[10px] text-violet-700 mt-0.5">Dus chaque semaine par le propriétaire (entretien, exposition). Le solde impayé est déduit de son reversement à la vente.</p>
+              </div>
             </div>
           )}
           <div className="sm:col-span-3">
@@ -392,6 +436,13 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                       client{i.clientName ? ` · ${i.clientName}` : ''}
                     </span>
                   )}
+                  {(i.ownership ?? 'dealer') === 'client' && i.forecourtFeeWeekly != null && i.feeBalance !== undefined && (
+                    <button type="button" onClick={() => openFeeDialog(i)}
+                      className={`ml-1.5 align-middle rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap cursor-pointer ${((i.feeBalance ?? 0) > 0) ? 'bg-amber-100 text-amber-700 hover:bg-amber-200' : 'bg-emerald-100 text-emerald-700 hover:bg-emerald-200'}`}
+                      title={`Frais de parc : ${fmtXof(i.forecourtFeeWeekly)}/sem × ${i.feeWeeks ?? 0} sem = ${fmtXof(i.feeAccrued ?? 0)} dus — ${fmtXof(i.feePaid ?? 0)} payés. Cliquez pour voir ou encaisser.`}>
+                      {(i.feeBalance ?? 0) > 0 ? `parc dû : ${fmtXof(i.feeBalance ?? 0)}` : 'parc à jour'}
+                    </button>
+                  )}
                   {i.vin && <span className="block text-[11px] text-muted-foreground font-mono">VIN {i.vin}</span>}
                   {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
                 </td>
@@ -436,6 +487,71 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
           </tbody>
         </table>
       </div>
+
+      {feeStock && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setFeeStock(null)}>
+          <div className="bg-background rounded-xl shadow-xl w-full max-w-md p-5 space-y-4" onClick={e => e.stopPropagation()}>
+            <div>
+              <h3 className="font-semibold text-base">Frais de parc — {[feeStock.make, feeStock.model].filter(Boolean).join(' ') || feeStock.plate}</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">{feeStock.clientName ? `Propriétaire : ${feeStock.clientName}` : ''}{feeStock.forecourtFeeWeekly != null ? ` · ${fmtXof(feeStock.forecourtFeeWeekly)}/semaine` : ''}</p>
+            </div>
+            {feeData && (
+              <div className="bg-muted/50 rounded-lg p-3 text-sm grid grid-cols-3 gap-2 text-center">
+                <div><div className="text-[11px] text-muted-foreground">Dus ({feeData.summary.weeks} sem)</div><div className="font-semibold">{fmtXof(feeData.summary.accrued)}</div></div>
+                <div><div className="text-[11px] text-muted-foreground">Payés</div><div className="font-semibold text-emerald-700">{fmtXof(feeData.summary.paid)}</div></div>
+                <div><div className="text-[11px] text-muted-foreground">Solde</div><div className={`font-semibold ${feeData.summary.balance > 0 ? 'text-amber-700' : 'text-emerald-700'}`}>{fmtXof(feeData.summary.balance)}</div></div>
+              </div>
+            )}
+            {feeStock.status !== 'sold' && (
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground">Montant encaissé (FCFA)</label>
+                  <Input type="number" min={0} value={feeAmount} onChange={e => setFeeAmount(e.target.value)} className="mt-1" />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-muted-foreground">Date</label>
+                  <Input type="date" value={feeDate} onChange={e => setFeeDate(e.target.value)} className="mt-1" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-[11px] font-semibold text-muted-foreground">Mode de paiement</label>
+                  <div className="flex gap-2 mt-1">
+                    <button type="button" onClick={() => setFeeMethod('cash')}
+                      className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium ${feeMethod === 'cash' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted/50'}`}>
+                      Espèces (en personne)
+                    </button>
+                    <button type="button" onClick={() => setFeeMethod('mobile_money')}
+                      className={`flex-1 rounded-lg border px-3 py-1.5 text-sm font-medium ${feeMethod === 'mobile_money' ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:bg-muted/50'}`}>
+                      Mobile money
+                    </button>
+                  </div>
+                </div>
+                <div className="col-span-2">
+                  <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
+                  <Input value={feeNote} onChange={e => setFeeNote(e.target.value)} placeholder="Ex : espèces, semaine du 10/08" className="mt-1" />
+                </div>
+                <div className="col-span-2">
+                  <Button size="sm" onClick={submitFeePayment} disabled={feeSaving} className="w-full">
+                    {feeSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enregistrer le paiement'}
+                  </Button>
+                </div>
+              </div>
+            )}
+            {feeData && feeData.payments.length > 0 && (
+              <div className="max-h-40 overflow-y-auto border border-border rounded-lg divide-y divide-border/60 text-sm">
+                {feeData.payments.map(pmt => (
+                  <div key={pmt.id} className="flex items-center justify-between px-3 py-1.5">
+                    <span className="text-xs text-muted-foreground">{pmt.paidDate} · {pmt.method === 'mobile_money' ? 'mobile money' : 'espèces'}{pmt.note ? ` — ${pmt.note}` : ''}</span>
+                    <span className="font-semibold">{fmtXof(pmt.amount)}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="text-right">
+              <Button size="sm" variant="outline" onClick={() => setFeeStock(null)}>Fermer</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <p className="text-xs text-muted-foreground">
         Colonnes reconnues à l'import : Immatriculation (obligatoire), VIN, Marque, Modèle, Année, Couleur, État (Neuf/Occasion), Kilométrage, {purpose === 'rental' ? 'Tarif journalier' : 'Prix'}, Note. Une plaque déjà présente met à jour la fiche existante.

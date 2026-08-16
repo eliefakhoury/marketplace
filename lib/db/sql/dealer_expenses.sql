@@ -207,3 +207,19 @@ ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS sale_commission integer, ADD C
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS client_phone text;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS commission_percent real;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS client_declared_price integer;
+
+-- Forecourt fee (frais de parc): weekly fee the client-owner pays the dealership
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS forecourt_fee_weekly integer;
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS sold_at timestamptz;
+CREATE TABLE IF NOT EXISTS dealer_stock_fee_payments (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  stock_id integer NOT NULL REFERENCES dealer_stock(id) ON DELETE CASCADE,
+  amount integer NOT NULL,
+  paid_date date NOT NULL,
+  note text,
+  created_by integer,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_stock_fee_payments_stock ON dealer_stock_fee_payments(stock_id);
+ALTER TABLE dealer_stock_fee_payments ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'cash';

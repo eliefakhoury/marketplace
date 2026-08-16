@@ -37,6 +37,10 @@ export const dealerStockTable = pgTable("dealer_stock", {
   commissionPercent: real("commission_percent"),
   /** Price announced to the client-owner at sale time (client-facing; real sale price stays internal) */
   clientDeclaredPrice: integer("client_declared_price"),
+  /** Weekly forecourt fee (XOF) the client-owner pays the dealership while the vehicle is on the lot */
+  forecourtFeeWeekly: integer("forecourt_fee_weekly"),
+  /** When the vehicle was sold — freezes forecourt-fee accrual */
+  soldAt: timestamp("sold_at", { withTimezone: true }),
   /** Dealer commission (XOF) captured when a client-owned vehicle is sold; payout = sale amount − commission */
   saleCommission:  integer("sale_commission"),
   /** When the payout was handed to the client owner */
@@ -55,3 +59,20 @@ export const dealerStockTable = pgTable("dealer_stock", {
 
 export type DealerStock       = typeof dealerStockTable.$inferSelect;
 export type InsertDealerStock = typeof dealerStockTable.$inferInsert;
+
+/** Weekly forecourt-fee payments recorded against a client-owned stock vehicle */
+export const dealerStockFeePaymentsTable = pgTable("dealer_stock_fee_payments", {
+  id:        serial("id").primaryKey(),
+  dealerId:  integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
+  stockId:   integer("stock_id").notNull().references(() => dealerStockTable.id, { onDelete: "cascade" }),
+  amount:    integer("amount").notNull(),
+  /** ISO date (yyyy-mm-dd) the payment was made */
+  paidDate:  text("paid_date").notNull(),
+  /** cash (espèces en personne) | mobile_money (Orange/MTN/Wave...) */
+  method:    text("method").notNull().default("cash"),
+  note:      text("note"),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_stock_fee_payments_stock").on(t.stockId),
+]);
