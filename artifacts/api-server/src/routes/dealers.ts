@@ -2421,6 +2421,54 @@ router.delete("/dealers/:dealerId/tasks/:taskId", requireAuth, async (req, res):
 
 // ── Blocked slots (dealer blocks dates from client bookings) ─────────────────
 
+// GET /dealers/:dealerId/availability?month=YYYY-MM[&branchId=xxx] — public, buyer-facing
+// Returns {blocks, openingHours, blockOutsideHours} for the given dealer/branch without exposing internal reason.
+router.get("/dealers/:dealerId/availability", async (req, res): Promise<void> => {
+  const dealerId = parseInt(req.params.dealerId as string, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealer id" }); return; }
+  const month    = typeof req.query.month    === 'string' ? req.query.month    : null;
+  const branchId = typeof req.query.branchId === 'string' ? req.query.branchId : null;
+
+  const [dealer] = await db.select({
+    openingHours:   dealersTable.openingHours,
+    displayOptions: dealersTable.displayOptions,
+    branches:       dealersTable.branches,
+  }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+
+  const allBlocks = await db.select({
+    date:      dealerBlockedSlotsTable.date,
+    startTime: dealerBlockedSlotsTable.startTime,
+    endTime:   dealerBlockedSlotsTable.endTime,
+    branchId:  dealerBlockedSlotsTable.branchId,
+  }).from(dealerBlockedSlotsTable).where(
+    month
+      ? and(eq(dealerBlockedSlotsTable.dealerId, dealerId), sql`${dealerBlockedSlotsTable.date} LIKE ${month + '-%'}`)
+      : eq(dealerBlockedSlotsTable.dealerId, dealerId)
+  );
+
+  // Keep only blocks relevant to the requested branch (or main dealer = null branchId)
+  const blocks = allBlocks.filter(b => !b.branchId || !branchId || b.branchId === branchId);
+
+  // Resolve opening hours and blockOutsideHours for the requested location
+  let openingHours = dealer.openingHours ?? null;
+  let blockOutsideHours = false;
+  try { blockOutsideHours = JSON.parse(dealer.displayOptions ?? '{}').blockOutsideHours === true; } catch {}
+
+  if (branchId && dealer.branches) {
+    try {
+      const brs: Array<{ id: string; openingHours?: string; blockOutsideHours?: boolean }> = JSON.parse(dealer.branches);
+      const br = brs.find(b => b.id === branchId);
+      if (br) {
+        if (br.openingHours) openingHours = br.openingHours;
+        blockOutsideHours = !!br.blockOutsideHours;
+      }
+    } catch {}
+  }
+
+  res.json({ blocks, openingHours, blockOutsideHours });
+});
+
 // GET /dealers/:id/blocked-slots?month=YYYY-MM  (or no month = all future)
 router.get("/dealers/:dealerId/blocked-slots", requireAuth, async (req, res): Promise<void> => {
   const rawDid = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;

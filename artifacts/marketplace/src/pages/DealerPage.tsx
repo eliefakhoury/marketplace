@@ -1666,11 +1666,16 @@ export default function DealerPage() {
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
   const [inlineBookingBranchId, setInlineBookingBranchId] = useState('');
   const [inlineBookingPurpose, setInlineBookingPurpose] = useState('');
+  const [inlineAvData, setInlineAvData] = useState<{
+    blocks: Array<{ date: string; startTime: string | null; endTime: string | null; branchId: string | null }>;
+    openingHours: string | null;
+    blockOutsideHours: boolean;
+  } | null>(null);
   const [selectedBranch, setSelectedBranch] = useState(''); // branch id selected on horaires card
   const [locationIndex, setLocationIndex] = useState(0);   // which location is shown in the horaires address slider
 
   // ── Parse branches (multi-outlet dealers) — must be before early returns ───
-  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string; openingHours?: string; lat?: string; lng?: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string };
+  type BranchDef = { id: string; name: string; city: string; address?: string; phone?: string; openingHours?: string; blockOutsideHours?: boolean; lat?: string; lng?: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string };
   const branches: BranchDef[] = React.useMemo(() => {
     try {
       const raw = (dealer as any)?.branches;
@@ -1692,6 +1697,20 @@ export default function DealerPage() {
     if (locationIndex === 0) setSelectedBranch('');
     else setSelectedBranch(branches[locationIndex - 1]?.id ?? '');
   }, [locationIndex, branches]);
+
+  // ── Fetch availability data for the inline booking form ──────────────────
+  useEffect(() => {
+    if (!dealerId) return;
+    const month = new Date().toISOString().slice(0, 7);
+    const qs = new URLSearchParams({ month });
+    if (inlineBookingBranchId) qs.set('branchId', inlineBookingBranchId);
+    let cancelled = false;
+    fetch(`/api/dealers/${dealerId}/availability?${qs}`)
+      .then(r => r.ok ? r.json() : null)
+      .then((data: any) => { if (!cancelled && data) setInlineAvData(data); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [dealerId, inlineBookingBranchId]);
 
   // ── Sticky nav on scroll ──
   const [navScrolled, setNavScrolled] = React.useState(false);
@@ -4235,7 +4254,7 @@ export default function DealerPage() {
                         selB ? `Succursale : ${selB.name}${selB.city ? ` (${selB.city})` : ''}` : '',
                         inlineBookingNote.trim(),
                       ].filter(Boolean).join('\n');
-                      await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: finalNote || undefined }) });
+                      await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: finalNote || undefined, branchId: inlineBookingBranchId || undefined }) });
                       setInlineBookingDone(true);
                     } catch (err: unknown) {
                       const _is409   = err instanceof ApiError && err.status === 409;
@@ -4296,15 +4315,50 @@ export default function DealerPage() {
                   </div>
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Date')}</label>
+                    {/* Closed weekdays hint */}
+                    {inlineAvData?.blockOutsideHours && (() => {
+                      const _jsDN2 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'] as const;
+                      const _frSh2: Record<string,string> = { Lun:'lun', Mar:'mar', Mer:'mer', Jeu:'jeu', Ven:'ven', Sam:'sam', Dim:'dim' };
+                      const _hm2: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })();
+                      const closed2 = Object.entries(_hm2).filter(([,r]: any) => !r.open).map(([d]: any) => _frSh2[d] ?? d);
+                      return closed2.length > 0 ? (
+                        <p className="flex items-center gap-1 text-[11px] text-muted-foreground mb-1">
+                          <Clock className="w-3 h-3 flex-shrink-0" />Fermé : {closed2.join(', ')}
+                        </p>
+                      ) : null;
+                    })()}
                     <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
                       onChange={e => setInlineBookingDate(e.target.value)} required
-                      className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                      className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${(() => { if (!inlineBookingDate || !inlineAvData) return 'border-border'; const _jsDN2b = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']; const _hm2b: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })(); const _row = _hm2b[_jsDN2b[new Date(inlineBookingDate + 'T12:00:00').getDay()]]; const _schedClosed = inlineAvData.blockOutsideHours && !!_row && !_row.open; const _manualBlocked = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null); return (_schedClosed || _manualBlocked) ? 'border-destructive/60' : 'border-border'; })()} `} />
+                    {/* Date unavailability warnings */}
+                    {inlineBookingDate && inlineAvData && (() => {
+                      const _jsDN2c = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+                      const _hm2c: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })();
+                      const _row2 = _hm2c[_jsDN2c[new Date(inlineBookingDate + 'T12:00:00').getDay()]];
+                      const _schedClosed2 = inlineAvData.blockOutsideHours && !!_row2 && !_row2.open;
+                      const _manualBlocked2 = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null);
+                      if (_schedClosed2) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Ce jour est fermé selon les horaires du concessionnaire.')}</p>;
+                      if (_manualBlocked2) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Ce jour n\'est pas disponible pour les rendez-vous.')}</p>;
+                      if (_row2?.open && inlineAvData.blockOutsideHours) return <p className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground"><Clock className="w-3 h-3 flex-shrink-0" />Ouvert de {_row2.from} à {_row2.to}</p>;
+                      return null;
+                    })()}
                   </div>
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Heure')}</label>
                     <input type="time" value={inlineBookingTime}
                       onChange={e => setInlineBookingTime(e.target.value)} required
-                      className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" />
+                      className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${inlineBookingDate && inlineBookingTime && inlineAvData && inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime != null && inlineBookingTime >= b.startTime && inlineBookingTime < b.endTime) ? 'border-destructive/60' : 'border-border'}`} />
+                    {/* Time unavailability warnings */}
+                    {inlineBookingDate && inlineBookingTime && inlineAvData && (() => {
+                      const _slotBlocked3 = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime != null && inlineBookingTime >= b.startTime && inlineBookingTime < b.endTime);
+                      const _jsDN3 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+                      const _hm3: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })();
+                      const _row3 = _hm3[_jsDN3[new Date(inlineBookingDate + 'T12:00:00').getDay()]];
+                      const _timeOutside3 = inlineAvData.blockOutsideHours && !!_row3 && _row3.open && (inlineBookingTime < _row3.from || inlineBookingTime >= _row3.to);
+                      if (_slotBlocked3) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Ce créneau est bloqué. Choisissez un autre horaire.')}</p>;
+                      if (_timeOutside3 && _row3) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('En dehors des horaires')} ({_row3.from}–{_row3.to}). {t('Votre demande pourrait être refusée.')}</p>;
+                      return null;
+                    })()}
                   </div>
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Message (optionnel)')}</label>
@@ -4314,7 +4368,7 @@ export default function DealerPage() {
                       rows={3} maxLength={400}
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" />
                   </div>
-                  <button type="submit" disabled={!inlineBookingDate || !inlineBookingTime || inlineBookingSaving}
+                  <button type="submit" disabled={!inlineBookingDate || !inlineBookingTime || inlineBookingSaving || (!!inlineAvData && !!inlineBookingDate && (() => { const _jsDN4 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']; const _hm4: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })(); const _r4 = _hm4[_jsDN4[new Date(inlineBookingDate + 'T12:00:00').getDay()]]; return (inlineAvData.blockOutsideHours && !!_r4 && !_r4.open) || inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null); })())}
                     className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-white disabled:opacity-50 transition-opacity hover:opacity-90"
                     style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
                   >
@@ -5302,7 +5356,7 @@ export default function DealerPage() {
         <BookingModal
           dealerId={dealerId}
           title={d.name}
-          branches={branches}
+          branches={branches.map(b => ({ id: b.id, name: b.name, city: b.city, address: b.address, phone: b.phone, openingHours: b.openingHours, blockOutside: b.blockOutsideHours }))}
           preselectedBranchId={selectedBranch || undefined}
           onClose={() => setShowBooking(false)}
           brandPrimary={brandPrimary}

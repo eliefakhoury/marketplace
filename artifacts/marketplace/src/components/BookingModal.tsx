@@ -1,21 +1,34 @@
-import React, { useState } from 'react';
-import { X, CalendarCheck, Loader2, MapPin } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { X, CalendarCheck, Loader2, MapPin, AlertTriangle, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { customFetch, ApiError } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 
-export type BookingBranch = { id: string; name: string; city: string; address?: string; phone?: string };
+export type BookingBranch = {
+  id: string;
+  name: string;
+  city: string;
+  address?: string;
+  phone?: string;
+  /** Opening hours JSON (same format as dealer.openingHours) */
+  openingHours?: string | null;
+  /** Whether this branch blocks outside opening hours */
+  blockOutside?: boolean;
+};
+
+interface AvailBlock { date: string; startTime: string | null; endTime: string | null; branchId: string | null; }
+interface AvailData  { blocks: AvailBlock[]; openingHours: string | null; blockOutsideHours: boolean; }
 
 interface BookingModalProps {
   /** Pass either listingId or dealerId — not both */
   listingId?: number;
   dealerId?: number;
-  title: string; // listing title or dealer name
+  title: string;
   branches?: BookingBranch[];
   preselectedBranchId?: string;
   onClose: () => void;
-  /** Optional dealer brand theme (storefront) — falls back to marketplace defaults */
+  /** Optional dealer brand theme */
   brandPrimary?: string | null;
   cardRad?: number;
   brandCta?: string | null;
@@ -25,8 +38,17 @@ interface BookingModalProps {
   brandCtaHover?: string;
 }
 
-function todayStr() {
-  return new Date().toISOString().slice(0, 10);
+function todayStr() { return new Date().toISOString().slice(0, 10); }
+
+const _JS_DAY_NAMES = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'] as const;
+const _FR_DAY_SHORT: Record<string, string> = { Lun:'lun', Mar:'mar', Mer:'mer', Jeu:'jeu', Ven:'ven', Sam:'sam', Dim:'dim' };
+
+function parseHoursMap(json: string | null | undefined): Record<string, { open: boolean; from: string; to: string }> {
+  if (!json) return {};
+  try {
+    const rows: Array<{ day: string; open: boolean; from: string; to: string }> = JSON.parse(json);
+    return Object.fromEntries(rows.map(r => [r.day, r]));
+  } catch { return {}; }
 }
 
 export default function BookingModal({
@@ -36,7 +58,6 @@ export default function BookingModal({
   brandPrimary = null, cardRad = 0,
   brandCta = null, brandCtaKind = 'solid', brandCtaRadius, brandCtaTextColor = '#ffffff', brandCtaHover = 'lighten',
 }: BookingModalProps) {
-  // Brand-aware styles (undefined = default marketplace styling)
   const modalRadStyle  = cardRad ? { borderRadius: `${cardRad}px` } : undefined;
   const fieldStyle: React.CSSProperties | undefined = (brandPrimary || cardRad)
     ? {
@@ -47,6 +68,7 @@ export default function BookingModal({
   const hoverCls = brandCtaHover === 'lift' ? 'hover:-translate-y-0.5 hover:shadow-lg transition-all duration-200'
     : brandCtaHover === 'grow' ? 'hover:scale-[1.02] transition-transform duration-200'
     : 'transition-colors hover:opacity-90';
+
   const { toast } = useToast();
   const qc = useQueryClient();
   const [date, setDate]     = useState('');
@@ -56,13 +78,72 @@ export default function BookingModal({
   const [branchId, setBranchId] = useState<string>(
     preselectedBranchId ?? (branches.length === 1 ? branches[0].id : '')
   );
+  const [avData, setAvData] = useState<AvailData | null>(null);
 
   const selectedBranch = branches.find(b => b.id === branchId);
-  const needsBranch = branches.length > 1 && !branchId;
+  const needsBranch    = branches.length > 1 && !branchId;
+
+  // ── Fetch availability when dealerId or selected branch changes ──────────────
+  useEffect(() => {
+    if (!dealerId) return;
+    const month = date ? date.slice(0, 7) : new Date().toISOString().slice(0, 7);
+    const qs = new URLSearchParams({ month });
+    if (branchId) qs.set('branchId', branchId);
+    let cancelled = false;
+    fetch(`/api/dealers/${dealerId}/availability?${qs}`)
+      .then(r => r.ok ? r.json() : null)
+      .then((d: AvailData | null) => { if (!cancelled && d) setAvData(d); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [dealerId, branchId, date ? date.slice(0, 7) : '']);
+
+  // ── Availability helpers ─────────────────────────────────────────────────────
+  const hoursMap = useMemo(() => parseHoursMap(avData?.openingHours), [avData?.openingHours]);
+
+  const getHoursRow = (d: string) => {
+    const dayName = _JS_DAY_NAMES[new Date(d + 'T12:00:00').getDay()];
+    return hoursMap[dayName] ?? null;
+  };
+
+  const closedWeekdays: string[] = useMemo(() => {
+    if (!avData?.blockOutsideHours) return [];
+    return Object.entries(hoursMap)
+      .filter(([, r]) => !r.open)
+      .map(([day]) => _FR_DAY_SHORT[day] ?? day);
+  }, [avData?.blockOutsideHours, hoursMap]);
+
+  const isDateScheduleClosed = (d: string): boolean => {
+    if (!avData?.blockOutsideHours) return false;
+    const row = getHoursRow(d);
+    return !!row && !row.open;
+  };
+
+  const slotsForDate = (d: string): AvailBlock[] =>
+    (avData?.blocks ?? []).filter(b => b.date === d);
+
+  const isDateFullyBlocked = (d: string): boolean =>
+    slotsForDate(d).some(b => b.startTime == null) || isDateScheduleClosed(d);
+
+  const isTimeSlotBlocked = (d: string, t: string): boolean =>
+    slotsForDate(d).some(b => b.startTime != null && t >= b.startTime! && t < b.endTime!);
+
+  const isTimeOutsideHours = (d: string, t: string): boolean => {
+    if (!avData?.blockOutsideHours) return false;
+    const row = getHoursRow(d);
+    if (!row || !row.open) return false; // fully closed — handled by isDateScheduleClosed
+    return t < row.from || t >= row.to;
+  };
+
+  // Derived warnings
+  const dateBlocked     = date ? isDateFullyBlocked(date) : false;
+  const timeSlotBlocked = date && time ? isTimeSlotBlocked(date, time) : false;
+  const timeOutside     = date && time ? isTimeOutsideHours(date, time) : false;
+  const hoursRow        = date ? getHoursRow(date) : null;
+  const hardBlock       = dateBlocked || timeSlotBlocked;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !time || needsBranch) return;
+    if (!date || !time || needsBranch || hardBlock) return;
     setSaving(true);
     try {
       const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
@@ -75,12 +156,13 @@ export default function BookingModal({
       const body: Record<string, unknown> = { scheduledAt, note: finalNote || undefined };
       if (listingId) body.listingId = listingId;
       if (dealerId)  body.dealerId  = dealerId;
+      if (branchId)  body.branchId  = branchId;
       await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify(body) });
       await qc.invalidateQueries({ queryKey: ['getMyBookings'] });
       toast({ title: 'Rendez-vous demandé ✓', description: 'Le vendeur sera informé de votre demande.' });
       onClose();
     } catch (err: unknown) {
-      const is409 = err instanceof ApiError && err.status === 409;
+      const is409   = err instanceof ApiError && err.status === 409;
       const isHours = is409 && (err as any).body?.error === 'OUTSIDE_OPENING_HOURS';
       toast({
         title: is409 ? (isHours ? 'Créneau non disponible' : 'Jour non disponible') : 'Erreur',
@@ -152,16 +234,58 @@ export default function BookingModal({
             </div>
           )}
 
+          {/* Date */}
           <div>
-            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Date</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Date</label>
+              {closedWeekdays.length > 0 && (
+                <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  <Clock className="w-3 h-3" />
+                  Fermé : {closedWeekdays.join(', ')}
+                </span>
+              )}
+            </div>
             <input type="date" value={date} min={todayStr()} onChange={e => setDate(e.target.value)} required
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
+              className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${dateBlocked ? 'border-destructive/60' : 'border-border'}`}
+              style={fieldStyle} />
+            {date && isDateScheduleClosed(date) && (
+              <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                Ce jour est fermé selon les horaires du concessionnaire.
+              </p>
+            )}
+            {date && !isDateScheduleClosed(date) && slotsForDate(date).some(b => b.startTime == null) && (
+              <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                Ce jour n'est pas disponible pour les rendez-vous.
+              </p>
+            )}
+            {date && hoursRow?.open && avData?.blockOutsideHours && (
+              <p className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground">
+                <Clock className="w-3 h-3 flex-shrink-0" />
+                Ouvert de {hoursRow.from} à {hoursRow.to}
+              </p>
+            )}
           </div>
 
+          {/* Time */}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Heure</label>
             <input type="time" value={time} onChange={e => setTime(e.target.value)} required
-              className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
+              className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${(timeSlotBlocked || timeOutside) ? 'border-destructive/60' : 'border-border'}`}
+              style={fieldStyle} />
+            {timeSlotBlocked && (
+              <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                Ce créneau est bloqué. Choisissez un autre horaire.
+              </p>
+            )}
+            {!timeSlotBlocked && timeOutside && hoursRow?.open && (
+              <p className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600">
+                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
+                En dehors des horaires ({hoursRow.from}–{hoursRow.to}). Votre demande pourrait être refusée.
+              </p>
+            )}
           </div>
 
           <div>
@@ -176,7 +300,7 @@ export default function BookingModal({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}
               style={brandCta ? { borderRadius: brandCtaRadius } : undefined}>Annuler</Button>
             {brandCta ? (
-              <button type="submit" disabled={!date || !time || needsBranch || saving}
+              <button type="submit" disabled={!date || !time || needsBranch || saving || hardBlock}
                 className={`flex-1 flex items-center justify-center text-sm font-semibold py-2.5 disabled:opacity-50 focus:outline-none ${hoverCls}`}
                 style={brandCtaKind === 'modern'
                   ? { color: brandCta, border: `2px solid ${brandCta}`, backgroundColor: 'transparent', borderRadius: '9999px' }
@@ -185,7 +309,7 @@ export default function BookingModal({
                 Envoyer la demande
               </button>
             ) : (
-              <Button type="submit" className="flex-1" disabled={!date || !time || needsBranch || saving}>
+              <Button type="submit" className="flex-1" disabled={!date || !time || needsBranch || saving || hardBlock}>
                 {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
                 Envoyer la demande
               </Button>
