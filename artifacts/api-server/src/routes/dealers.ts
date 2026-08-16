@@ -2,10 +2,11 @@ import { Router, type IRouter } from "express";
 import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
-import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable } from "@workspace/db";
+import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt } from "drizzle-orm";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
+import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
 import { createNotification } from "../lib/notifications";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
@@ -998,6 +999,107 @@ router.post("/dealers/:dealerId/staff/me/pin/verify", requireAuth, async (req, r
     return;
   }
   res.json({ valid: true });
+});
+
+// Rate limit: max 3 PIN reset OTP requests per user per 15 minutes
+const pinResetRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 3,
+  keyGenerator: (req) => {
+    const user = (req as AuthenticatedRequest).user;
+    return user ? `pinreset:user:${user.id}` : ipKeyGenerator(req.ip ?? "");
+  },
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Trop de demandes. Réessayez dans 15 minutes." });
+  },
+});
+
+// Rate limit: max 5 PIN reset verification attempts per user per 15 minutes
+// (prevents brute-forcing the 6-digit code within its 10-minute lifetime).
+const pinResetVerifyRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  keyGenerator: (req) => {
+    const user = (req as AuthenticatedRequest).user;
+    return user ? `pinresetv:user:${user.id}` : ipKeyGenerator(req.ip ?? "");
+  },
+  handler: (_req, res) => {
+    res.status(429).json({ error: "Trop de tentatives. Réessayez dans 15 minutes." });
+  },
+});
+
+// Reset codes are stored under a purpose-scoped key so they can never be
+// confused with (or invalidated by / substituted for) login OTPs, and are
+// bound to the specific dealer they were requested for.
+const pinResetOtpKey = (dealerId: number, phone: string) => `pinreset:${dealerId}:${phone.trim()}`;
+const PIN_RESET_OTP_TTL_MS = 10 * 60 * 1000;
+
+// POST /dealers/:dealerId/staff/me/pin/reset-request — send an OTP to the staff
+// member's own phone so they can reset a forgotten portal PIN.
+router.post("/dealers/:dealerId/staff/me/pin/reset-request", requireAuth, pinResetRateLimit, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const [row] = await db
+    .select({ id: dealerStaffTable.id })
+    .from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+    .limit(1);
+  if (!row) { res.status(404).json({ error: "Not a staff member" }); return; }
+  if (!user.phone) { res.status(400).json({ error: "Aucun numéro de téléphone associé à votre compte." }); return; }
+
+  const key = pinResetOtpKey(dealerId, user.phone);
+  const otp = generateOtp();
+  try {
+    // Replace any previous reset code for this dealer+phone (login OTPs are
+    // untouched — they live under the raw phone key).
+    await db.delete(otpSessionsTable).where(eq(otpSessionsTable.phone, key));
+    await db.insert(otpSessionsTable).values({ phone: key, otp, expiresAt: new Date(Date.now() + PIN_RESET_OTP_TTL_MS) });
+    await sendWhatsAppOtp(user.phone, otp);
+  } catch {
+    res.status(500).json({ error: "Échec de l'envoi du code. Réessayez." });
+    return;
+  }
+  res.json({ sent: true });
+});
+
+// POST /dealers/:dealerId/staff/me/pin/reset-verify — verify the OTP; on success
+// the stored PIN is cleared so the setup screen lets the user choose a new one.
+router.post("/dealers/:dealerId/staff/me/pin/reset-verify", requireAuth, pinResetVerifyRateLimit, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const otp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+  if (!/^\d{4,8}$/.test(otp)) { res.status(400).json({ error: "Code invalide." }); return; }
+
+  const [row] = await db
+    .select({ id: dealerStaffTable.id })
+    .from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+    .limit(1);
+  if (!row) { res.status(404).json({ error: "Not a staff member" }); return; }
+  if (!user.phone) { res.status(400).json({ error: "Aucun numéro de téléphone associé à votre compte." }); return; }
+
+  // Dev master code mirrors the login flow when Twilio is not configured.
+  const devBypass = !twilioConfigured && process.env.NODE_ENV !== "production" && otp === "000000";
+  if (!devBypass) {
+    // Atomic consume: delete-if-valid in a single statement so a code can
+    // never be redeemed twice, even under concurrent requests.
+    const consumed = await db
+      .delete(otpSessionsTable)
+      .where(and(
+        eq(otpSessionsTable.phone, pinResetOtpKey(dealerId, user.phone)),
+        eq(otpSessionsTable.otp, otp),
+        gt(otpSessionsTable.expiresAt, new Date()),
+      ))
+      .returning({ id: otpSessionsTable.id });
+    if (consumed.length === 0) { res.status(403).json({ error: "Code incorrect ou expiré." }); return; }
+  }
+
+  await db.update(dealerStaffTable).set({ staffPin: null } as any).where(eq(dealerStaffTable.id, row.id));
+  res.json({ success: true });
 });
 
 /**

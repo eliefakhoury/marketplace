@@ -165,14 +165,47 @@ function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staff
 }
 
 // ── PIN Lock screen ───────────────────────────────────────────────────────────
-function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; userName: string; onUnlock: () => void }) {
+function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: number; userName: string; onUnlock: () => void; onReset: () => void }) {
   const [pin, setPin] = useState(['', '', '', '']);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
   const [attempts, setAttempts] = useState(0);
   const [loggingOut, setLoggingOut] = useState(false);
+  // Forgot-PIN flow: 'idle' → 'sending' → 'otp' (code sent, waiting for input)
+  const [forgotStep, setForgotStep] = useState<'idle' | 'sending' | 'otp'>('idle');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpBusy, setOtpBusy] = useState(false);
+  const [otpError, setOtpError] = useState('');
 
   const MAX_ATTEMPTS = 5;
+
+  const handleForgotRequest = async () => {
+    setForgotStep('sending');
+    setOtpError('');
+    try {
+      await customFetch(`/api/dealers/${dealerId}/staff/me/pin/reset-request`, { method: 'POST' });
+      setForgotStep('otp');
+    } catch (err: any) {
+      setForgotStep('idle');
+      setError(err?.data?.error || "Impossible d'envoyer le code. Réessayez.");
+    }
+  };
+
+  const handleForgotVerify = async () => {
+    if (otpBusy || !otpCode.trim()) return;
+    setOtpBusy(true);
+    setOtpError('');
+    try {
+      await customFetch(`/api/dealers/${dealerId}/staff/me/pin/reset-verify`, {
+        method: 'POST',
+        body: JSON.stringify({ otp: otpCode.trim() }),
+      });
+      onReset(); // PIN cleared server-side — gate switches to setup screen
+    } catch (err: any) {
+      setOtpError(err?.status === 403 ? 'Code incorrect ou expiré.' : (err?.data?.error || 'Erreur. Réessayez.'));
+      setOtpBusy(false);
+    }
+  };
 
   // Auto-verify when 4 digits filled
   useEffect(() => {
@@ -237,17 +270,69 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
           <p className="text-xs text-muted-foreground mt-1">Entrez votre code PIN pour continuer</p>
         </div>
 
-        <PinInput value={pin} onChange={setPin} disabled={verifying || loggingOut} />
+        {forgotStep === 'otp' ? (
+          <>
+            <p className="text-sm text-muted-foreground text-center">
+              Un code de vérification a été envoyé sur votre WhatsApp. Saisissez-le pour réinitialiser votre code PIN.
+            </p>
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={8}
+              value={otpCode}
+              onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
+              onKeyDown={e => { if (e.key === 'Enter') handleForgotVerify(); }}
+              disabled={otpBusy}
+              placeholder="Code reçu"
+              className="w-40 text-center text-lg tracking-widest rounded-md border bg-background px-3 py-2"
+              data-testid="input-pin-reset-otp"
+              autoFocus
+            />
+            {otpError && <p className="text-sm text-destructive text-center">{otpError}</p>}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => { setForgotStep('idle'); setOtpCode(''); setOtpError(''); }}
+                disabled={otpBusy}
+                className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
+                data-testid="button-pin-reset-cancel"
+              >
+                Annuler
+              </button>
+              <button
+                onClick={handleForgotVerify}
+                disabled={otpBusy || !otpCode.trim()}
+                className="rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium disabled:opacity-50"
+                data-testid="button-pin-reset-verify"
+              >
+                {otpBusy ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Valider'}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <PinInput value={pin} onChange={setPin} disabled={verifying || loggingOut || forgotStep === 'sending'} />
 
-        {verifying && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
-        {loggingOut && <Loader2 className="w-5 h-5 animate-spin text-destructive" />}
-        {error && !loggingOut && (
-          <div className="text-center">
-            <p className="text-sm text-destructive">{error}</p>
-          </div>
-        )}
-        {loggingOut && (
-          <p className="text-sm text-destructive text-center">Retour à votre espace personnel…</p>
+            {verifying && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
+            {loggingOut && <Loader2 className="w-5 h-5 animate-spin text-destructive" />}
+            {error && !loggingOut && (
+              <div className="text-center">
+                <p className="text-sm text-destructive">{error}</p>
+              </div>
+            )}
+            {loggingOut && (
+              <p className="text-sm text-destructive text-center">Retour à votre espace personnel…</p>
+            )}
+
+            <button
+              onClick={handleForgotRequest}
+              disabled={loggingOut || forgotStep === 'sending'}
+              className="text-xs text-primary underline underline-offset-2 hover:opacity-80 transition-opacity disabled:opacity-50"
+              data-testid="button-pin-forgot"
+            >
+              {forgotStep === 'sending' ? 'Envoi du code…' : 'Code PIN oublié ?'}
+            </button>
+          </>
         )}
 
         <button
@@ -369,6 +454,7 @@ export default function StaffPinGate({ children }: { children: React.ReactNode }
           dealerId={dealerId}
           userName={user?.name ?? 'Utilisateur'}
           onUnlock={() => { setState('active'); }}
+          onReset={() => setState('setup')}
         />
       )}
     </>
