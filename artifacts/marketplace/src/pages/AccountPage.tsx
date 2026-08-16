@@ -3985,9 +3985,32 @@ function MesRendezVous() {
             {b.note && (
               <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
             )}
+            {!isSeller && b.proposedBy === b.sellerId && b.status === 'pending' && (
+              <p className="text-xs text-primary bg-primary/5 rounded-lg px-3 py-2 font-medium">Le vendeur vous propose ce rendez-vous — confirmez-le s'il vous convient.</p>
+            )}
+            {b.status === 'confirmed' && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const token = localStorage.getItem('automoto_token') ?? '';
+                    const r = await fetch(`/api/bookings/${b.id}/ics`, { headers: { Authorization: `Bearer ${token}` } });
+                    if (!r.ok) throw new Error();
+                    const blob = await r.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = `rendez-vous-${b.id}.ics`; a.click();
+                    URL.revokeObjectURL(url);
+                  } catch { /* silent */ }
+                }}
+                className="text-xs font-medium text-primary flex items-center gap-1.5 hover:underline focus:outline-none"
+              >
+                <CalendarCheck className="w-3.5 h-3.5" />Ajouter à mon calendrier (.ics)
+              </button>
+            )}
             {b.status === 'pending' && (
               <div className="flex gap-2 pt-1">
-                {isSeller && (
+                {(b.proposedBy ? (isSeller ? b.proposedBy === b.buyerId : b.proposedBy === b.sellerId) : isSeller) && (
                   <Button
                     size="sm"
                     className="flex-1 h-8 text-xs"

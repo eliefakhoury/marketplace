@@ -134,8 +134,12 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   if (booking.buyerId !== user.id && booking.sellerId !== user.id) {
     res.status(403).json({ error: "Forbidden" }); return;
   }
-  if (status === "confirmed" && booking.sellerId !== user.id) {
-    res.status(403).json({ error: "Only the seller can confirm" }); return;
+  // The party who did NOT propose must confirm. Legacy rows (proposedBy null)
+  // were proposed by the buyer, so the seller confirms.
+  const proposer = booking.proposedBy ?? booking.buyerId;
+  const confirmer = proposer === booking.buyerId ? booking.sellerId : booking.buyerId;
+  if (status === "confirmed" && confirmer !== user.id) {
+    res.status(403).json({ error: proposer === booking.buyerId ? "Only the seller can confirm" : "Seul l'acheteur peut confirmer ce rendez-vous" }); return;
   }
 
   const setData: Record<string, unknown> = { status };
@@ -161,6 +165,51 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   } catch { /* non-critical — log silently */ }
 
   res.json(updated);
+});
+
+// GET /bookings/:id/ics — downloadable calendar invite (participants only)
+router.get("/bookings/:id/ics", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const id = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const booking = await db.query.bookingsTable.findFirst({ where: eq(bookingsTable.id, id) });
+  if (!booking) { res.status(404).json({ error: "Booking not found" }); return; }
+  if (booking.buyerId !== user.id && booking.sellerId !== user.id) {
+    res.status(403).json({ error: "Forbidden" }); return;
+  }
+
+  let title = "Rendez-vous AutoMoto";
+  if (booking.listingId) {
+    const listing = await db.query.listingsTable.findFirst({ where: eq(listingsTable.id, booking.listingId) });
+    if (listing) title = `Rendez-vous — ${listing.title}`;
+  } else if (booking.dealerId) {
+    const dealer = await db.query.dealersTable.findFirst({ where: eq(dealersTable.id, booking.dealerId) });
+    if (dealer) title = `Rendez-vous — ${dealer.name}`;
+  }
+
+  const fmt = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const start = new Date(booking.scheduledAt);
+  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const ics = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//AutoMoto//Bookings//FR",
+    "BEGIN:VEVENT",
+    `UID:automoto-booking-${booking.id}@automoto`,
+    `DTSTAMP:${fmt(new Date())}`,
+    `DTSTART:${fmt(start)}`,
+    `DTEND:${fmt(end)}`,
+    `SUMMARY:${esc(title)}`,
+    ...(booking.note ? [`DESCRIPTION:${esc(booking.note)}`] : []),
+    `STATUS:${booking.status === "confirmed" ? "CONFIRMED" : "TENTATIVE"}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ].join("\r\n");
+
+  res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="rendez-vous-${booking.id}.ics"`);
+  res.send(ics);
 });
 
 export default router;

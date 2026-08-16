@@ -13072,6 +13072,28 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
   const [reply, setReply] = React.useState('');
   const [sending, setSending] = React.useState(false);
   const [attach, setAttach] = React.useState<{ kind: 'image' | 'document'; url: string; name: string } | null>(null);
+  const [rdvOpen, setRdvOpen] = React.useState(false);
+  const [rdvWhen, setRdvWhen] = React.useState('');
+  const [rdvNote, setRdvNote] = React.useState('');
+  const [rdvSending, setRdvSending] = React.useState(false);
+
+  const proposeRdv = async () => {
+    if (!rdvWhen || openConvId == null) return;
+    setRdvSending(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/conversations/${openConvId}/propose-booking`, {
+        method: 'POST',
+        body: JSON.stringify({ scheduledAt: new Date(rdvWhen).toISOString(), note: rdvNote.trim() || undefined }),
+      });
+      setRdvOpen(false); setRdvWhen(''); setRdvNote('');
+      qc.invalidateQueries({ queryKey: ['dealerConversationThread', dealerId, openConvId] });
+      qc.invalidateQueries({ queryKey: ['dealerConversations', dealerId] });
+      toast({ title: 'Rendez-vous proposé ✓', description: "L'acheteur a été notifié et pourra le confirmer depuis son espace." });
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e?.message ?? 'Impossible de proposer le rendez-vous', variant: 'destructive' });
+    }
+    setRdvSending(false);
+  };
   const [uploadingAttach, setUploadingAttach] = React.useState(false);
   const imgInputRef = React.useRef<HTMLInputElement>(null);
   const docInputRef = React.useRef<HTMLInputElement>(null);
@@ -13316,6 +13338,46 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                       <p className="text-[11px] font-semibold text-accent flex items-center gap-1.5">
                         <Store className="w-3.5 h-3.5" />Vous répondez au nom de la concession — à {buyerName}
                       </p>
+                      {rdvOpen && (
+                        <div className="rounded-xl border border-accent/30 bg-accent/5 p-3 space-y-2">
+                          <p className="text-xs font-semibold flex items-center gap-1.5">
+                            <CalendarCheck className="w-3.5 h-3.5 text-accent" />Proposer un rendez-vous à {buyerName}
+                          </p>
+                          <div className="flex gap-2 flex-wrap items-end">
+                            <div className="space-y-1">
+                              <label className="text-[10px] text-muted-foreground font-medium">Date et heure</label>
+                              <input
+                                type="datetime-local"
+                                value={rdvWhen}
+                                min={new Date(Date.now() + 30 * 60000).toISOString().slice(0, 16)}
+                                onChange={e => setRdvWhen(e.target.value)}
+                                className="block text-xs rounded-lg border border-border bg-background px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-accent/40"
+                              />
+                            </div>
+                            <div className="space-y-1 flex-1 min-w-[160px]">
+                              <label className="text-[10px] text-muted-foreground font-medium">Note (optionnelle)</label>
+                              <input {...plainProps}
+                                type="text"
+                                value={rdvNote}
+                                onChange={e => setRdvNote(e.target.value)}
+                                maxLength={500}
+                                placeholder="Ex. : Essai du véhicule à la concession de Cocody"
+                                className="block w-full text-xs rounded-lg border border-border bg-background px-2.5 py-2 focus:outline-none focus:ring-2 focus:ring-accent/40"
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={proposeRdv}
+                              disabled={!rdvWhen || rdvSending}
+                              className="text-xs px-4 py-2 rounded-lg bg-accent text-accent-foreground font-semibold hover:bg-accent/90 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+                            >
+                              {rdvSending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CalendarCheck className="w-3.5 h-3.5" />}
+                              Envoyer la proposition
+                            </button>
+                          </div>
+                          <p className="text-[10px] text-muted-foreground">L'acheteur recevra une notification et pourra confirmer ou annuler le rendez-vous depuis son espace. Une fois confirmé, chacun peut l'ajouter à son calendrier.</p>
+                        </div>
+                      )}
                       {attach && (
                         <div className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
                           {attach.kind === 'image'
@@ -13340,6 +13402,11 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                             title="Joindre un document (PDF, Word, Excel)"
                             className="w-9 h-9 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-accent hover:border-accent/50 transition-colors disabled:opacity-50 focus:outline-none">
                             <FileText className="w-4 h-4" />
+                          </button>
+                          <button type="button" onClick={() => setRdvOpen(v => !v)}
+                            title="Proposer un rendez-vous"
+                            className={`w-9 h-9 rounded-lg border flex items-center justify-center transition-colors focus:outline-none ${rdvOpen ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-background text-muted-foreground hover:text-accent hover:border-accent/50'}`}>
+                            <CalendarCheck className="w-4 h-4" />
                           </button>
                         </div>
                         <textarea

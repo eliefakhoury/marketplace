@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -2198,6 +2198,63 @@ router.patch("/dealers/:dealerId/leads/:leadId", requireAuth, async (req, res): 
   res.json(updated);
 });
 
+
+// POST /dealers/:dealerId/conversations/:convId/propose-booking — dealership proposes a meeting to the buyer
+router.post('/dealers/:dealerId/conversations/:convId/propose-booking', requireAuth, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  const convId = parseInt(String(req.params.convId), 10);
+  if (isNaN(dealerId) || isNaN(convId)) { res.status(400).json({ error: 'Invalid id' }); return; }
+
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: 'Dealer not found' }); return; }
+  if (user.role !== 'admin' && !(await hasDealerSection(user.id, dealer, ['leads']))) {
+    res.status(403).json({ error: 'Forbidden' }); return;
+  }
+  const conv = await loadDealerConversation(dealerId, convId);
+  if (!conv) { res.status(404).json({ error: 'Conversation not found' }); return; }
+
+  const { scheduledAt, note } = req.body as { scheduledAt?: string; note?: string };
+  if (!scheduledAt || typeof scheduledAt !== 'string') { res.status(400).json({ error: 'scheduledAt requis' }); return; }
+  const when = new Date(scheduledAt);
+  if (isNaN(when.getTime())) { res.status(400).json({ error: 'Date invalide' }); return; }
+  if (when.getTime() < Date.now()) { res.status(400).json({ error: 'La date du rendez-vous doit être dans le futur' }); return; }
+  if (note !== undefined && (typeof note !== 'string' || note.length > 500)) { res.status(400).json({ error: 'note invalide (500 caractères max)' }); return; }
+
+  const [booking] = await db.insert(bookingsTable).values({
+    listingId: conv.listingId ?? null,
+    dealerId,
+    buyerId: conv.buyerId,
+    sellerId: conv.sellerId,
+    scheduledAt: when,
+    note: note?.trim() || null,
+    status: 'pending',
+    proposedBy: conv.sellerId, // proposed by the dealership side — the buyer confirms
+  }).returning();
+
+  const dateStr = when.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Abidjan' });
+
+  // Announce the proposal inside the conversation, in the dealership's voice
+  const msgBody = `📅 Rendez-vous proposé : ${dateStr}${note?.trim() ? ` — ${note.trim()}` : ''}\nConfirmez-le depuis Mon compte → Rendez-vous.`;
+  await db.insert(messagesTable).values({ conversationId: convId, senderId: conv.sellerId, body: msgBody });
+  await db.update(conversationsTable).set({ lastMessageAt: new Date() }).where(eq(conversationsTable.id, convId));
+
+  // Notify the buyer (in-app + push)
+  const notifTitle = '📅 Proposition de rendez-vous';
+  const notifBody = `${dealer.name} vous propose un rendez-vous le ${dateStr}. Confirmez-le dans votre espace.`;
+  await createNotification({ userId: conv.buyerId, type: 'booking_request', title: notifTitle, body: notifBody, url: '/account?tab=rendez-vous' });
+  ;(async () => {
+    try {
+      const [buyer] = await db.select({ notificationPrefs: usersTable.notificationPrefs })
+        .from(usersTable).where(eq(usersTable.id, conv.buyerId)).limit(1);
+      const prefs = parseNotifPrefs(buyer?.notificationPrefs);
+      if (!prefs.messages) return;
+      await sendPushToUser(conv.buyerId, { title: notifTitle, body: notifBody, url: '/account?tab=rendez-vous' }).catch(() => {});
+    } catch { /* non-critical */ }
+  })();
+
+  res.status(201).json(booking);
+});
 
 // ── Staff tasks — owner/manager assign tasks to individual staff members ─────
 
