@@ -151,7 +151,7 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
     blocksAgainstMe,
   ] = await Promise.all([
     // 1. All listings referenced by this inbox
-    db.select({ id: listingsTable.id, title: listingsTable.title, images: listingsTable.images, status: listingsTable.status })
+    db.select({ id: listingsTable.id, title: listingsTable.title, images: listingsTable.images, status: listingsTable.status, dealerId: listingsTable.dealerId })
       .from(listingsTable)
       .where(inArray(listingsTable.id, listingIds)),
 

@@ -76,14 +76,18 @@ export default function MessagesPage() {
   const messagesRef  = useRef<HTMLDivElement>(null);
   const inputRef     = useRef<HTMLTextAreaElement>(null);
 
-  const activeConv = conversations.find((c: any) => c.id === activeId);
+  // Only personal conversations (listing has no dealerId) appear in this inbox.
+  // Dealer conversations live in the dealer portal's Conversations tab.
+  const personalConvs = (conversations as any[]).filter((c: any) => !c.listing?.dealerId);
+
+  const activeConv = personalConvs.find((c: any) => c.id === activeId);
 
   // Auto-select most recent conversation when none is active
   useEffect(() => {
-    if (!activeId && (conversations as any[]).length > 0) {
-      setLocation(`/messages/${(conversations as any[])[0].id}`);
+    if (!activeId && personalConvs.length > 0) {
+      setLocation(`/messages/${personalConvs[0].id}`);
     }
-  }, [activeId, (conversations as any[]).length]);
+  }, [activeId, personalConvs.length]);
 
   // Mark as read when opening a thread
   useEffect(() => {
@@ -280,13 +284,13 @@ export default function MessagesPage() {
         </div>
         <div className="flex-shrink-0 text-right">
           <p className="text-xs text-white/60">
-            {(conversations as any[]).length} conversation{(conversations as any[]).length !== 1 ? 's' : ''}
+            {personalConvs.length} conversation{personalConvs.length !== 1 ? 's' : ''}
           </p>
         </div>
       </div>
     </div>
 
-    {conversations.length === 0 && (
+    {personalConvs.length === 0 && (
       <div className="flex flex-col items-center justify-center min-h-[50vh] gap-4 text-muted-foreground">
         <MessageCircle className="w-12 h-12 opacity-30" />
         <p className="text-lg font-medium">Aucune conversation</p>
@@ -294,7 +298,7 @@ export default function MessagesPage() {
         <Button variant="outline" onClick={() => setLocation('/listings')}>Parcourir les annonces</Button>
       </div>
     )}
-    {conversations.length > 0 && (
+    {personalConvs.length > 0 && (
     <div className="max-w-[1320px] mx-auto px-0 md:px-6 py-0 md:py-4">
       <div className="flex h-[calc(100dvh-12.5rem)] md:h-[calc(100dvh-15.5rem)] md:rounded-2xl border overflow-hidden bg-card">
 
@@ -303,12 +307,12 @@ export default function MessagesPage() {
           <div className="p-3 border-b space-y-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-semibold text-lg">Messages</h2>
-              {(conversations as any[]).some((c: any) => c.unreadCount > 0) && (
+              {personalConvs.some((c: any) => c.unreadCount > 0) && (
                 <button
                   type="button"
                   className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
                   onClick={() => {
-                    (conversations as any[]).filter((c: any) => c.unreadCount > 0).forEach((c: any) => {
+                    personalConvs.filter((c: any) => c.unreadCount > 0).forEach((c: any) => {
                       markRead.mutate({ conversationId: c.id });
                     });
                     setTimeout(() => refetchList(), 300);
@@ -333,7 +337,7 @@ export default function MessagesPage() {
             </div>
           </div>
           <div className="flex-1 overflow-y-auto">
-            {((conversations as any[]).filter((conv: any) => {
+            {(personalConvs.filter((conv: any) => {
               if (!convSearch.trim()) return true;
               const q = convSearch.toLowerCase();
               return (conv.listing?.title ?? '').toLowerCase().includes(q)
