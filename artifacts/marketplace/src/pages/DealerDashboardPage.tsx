@@ -10169,6 +10169,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
   // Branch / location state
   const [branches, setBranches]         = React.useState<any[]>([]);
+  const [dealerInfo, setDealerInfo]     = React.useState<{ name?: string; city?: string }>({});
   const [userBranch, setUserBranch]     = React.useState<string | null | 'owner'>('owner'); // 'owner' = loading
   const [branchFilter, setBranchFilter] = React.useState<string | null>(null); // null = all
   // Dealer opening hours for schedule-based blocking
@@ -10200,6 +10201,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
         catch { return []; }
       })();
       setBranches(branchArr);
+      setDealerInfo({ name: dealer.name, city: dealer.city });
       setDealerOpeningHours(dealer.openingHours ?? null);
       try { setDealerDispOpts(dealer.displayOptions ? JSON.parse(dealer.displayOptions) : {}); } catch {}
       // Find current user's branch assignment
@@ -10252,7 +10254,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const now = Date.now();
   const allSellerBookings = bookings
     .filter((b: any) => b.role === 'seller')
-    .filter((b: any) => !branchFilter || (b.sellerBranch ?? null) === branchFilter)
+    .filter((b: any) => !branchFilter || (branchFilter === MAIN_BRANCH_ID ? !b.sellerBranch : (b.sellerBranch ?? null) === branchFilter))
     .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
   const sellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() >= now || b.status === 'pending');
   const pastSellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() < now && b.status !== 'pending');
@@ -10713,7 +10715,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   };
 
   // Blocked date helpers
-  const _matchBranch = (sl: any) => !sl.branchId || !branchFilter || sl.branchId === branchFilter;
+  const _matchBranch = (sl: any) => !branchFilter ? true : (!sl.branchId || sl.branchId === branchFilter);
   const slotsForDay  = (dateStr: string) => blockedSlots.filter(sl => sl.date === dateStr && _matchBranch(sl));
   // Full-day block (startTime == null)
   const isBlocked     = (dateStr: string) => slotsForDay(dateStr).some(sl => sl.startTime == null);
@@ -10827,6 +10829,13 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             >
               Tous les emplacements
             </button>
+            <button
+              type="button"
+              onClick={() => setBranchFilter(prev => prev === MAIN_BRANCH_ID ? null : MAIN_BRANCH_ID)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${branchFilter === MAIN_BRANCH_ID ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
+            >
+              🏠 {dealerInfo.name || 'Siège'}{dealerInfo.city ? ` · ${dealerInfo.city}` : ''} (siège)
+            </button>
             {branches.map((br: any) => (
               <button
                 key={br.id}
@@ -10842,7 +10851,9 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
       )}
       {/* Staff with a branch sees a non-interactive location chip */}
       {branches.length > 0 && userBranch && userBranch !== 'owner' && (() => {
-        const br = branches.find((b: any) => b.id === userBranch);
+        const br = userBranch === MAIN_BRANCH_ID
+          ? { name: `${dealerInfo.name || 'Siège'} (siège)`, city: dealerInfo.city }
+          : branches.find((b: any) => b.id === userBranch);
         return br ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
@@ -11200,6 +11211,9 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 // ── Branches editor ───────────────────────────────────────────────────────────
 
 type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string; lat: string; lng: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string; blockOutsideHours?: boolean };
+
+/** Sentinel id representing the dealer's main location (head office) in branch filters. */
+const MAIN_BRANCH_ID = '__main__';
 
 /** Parse and type-guard a raw branches JSON string into a valid Branch array. */
 function parseBranches(raw?: string | null): Branch[] {
@@ -11779,6 +11793,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
                         className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none max-w-[160px]"
                       >
                         <option value="">Toutes agences</option>
+                        <option value={MAIN_BRANCH_ID}>Siège (principal)</option>
                         {branches.map((b: any) => (
                           <option key={b.id} value={b.id}>{b.name}{b.city ? ` — ${b.city}` : ''}</option>
                         ))}
@@ -11933,6 +11948,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
             className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none"
           >
             <option value="">Emplacement : toutes les agences</option>
+            <option value={MAIN_BRANCH_ID}>Siège (principal)</option>
             {branches.map((b: any) => (
               <option key={b.id} value={b.id}>{b.name}{b.city ? ` — ${b.city}` : ''}</option>
             ))}

@@ -1123,6 +1123,7 @@ function phoneCandidates(input: string): string[] {
 /** Validate that a branch id belongs to the dealer's branches JSON. Returns true when valid or empty. */
 function isValidBranch(dealer: any, branch: unknown): boolean {
   if (branch === undefined || branch === null || branch === "") return true;
+  if (branch === "__main__") return true; // sentinel: dealer's main location (head office)
   if (typeof branch !== "string" || branch.length > 100) return false;
   try {
     const raw = dealer.branches;
