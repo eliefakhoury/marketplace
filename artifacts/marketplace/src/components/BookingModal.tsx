@@ -28,6 +28,8 @@ interface BookingModalProps {
   branches?: BookingBranch[];
   preselectedBranchId?: string;
   onClose: () => void;
+  /** Dealer logo shown top-left of the pop-up */
+  logoUrl?: string | null;
   /** Optional dealer brand theme */
   brandPrimary?: string | null;
   cardRad?: number;
@@ -54,7 +56,7 @@ function parseHoursMap(json: string | null | undefined): Record<string, { open: 
 export default function BookingModal({
   listingId, dealerId, title,
   branches = [], preselectedBranchId,
-  onClose,
+  onClose, logoUrl = null,
   brandPrimary = null, cardRad = 0,
   brandCta = null, brandCtaKind = 'solid', brandCtaRadius, brandCtaTextColor = '#ffffff', brandCtaHover = 'lighten',
 }: BookingModalProps) {
@@ -214,8 +216,10 @@ export default function BookingModal({
       <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md md:max-w-3xl max-h-[92vh] overflow-y-auto" style={modalRadStyle}>
 
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <div className="flex items-center gap-2">
-            <CalendarCheck className={`w-5 h-5 ${brandPrimary ? '' : 'text-primary'}`} style={brandPrimary ? { color: brandPrimary } : undefined} />
+          <div className="flex items-center gap-3">
+            {logoUrl && (
+              <img src={logoUrl} alt="" className="w-9 h-9 rounded-full object-cover border border-border flex-shrink-0" />
+            )}
             <h2 className="font-bold text-base">Demander un rendez-vous</h2>
           </div>
           <button type="button" onClick={onClose}

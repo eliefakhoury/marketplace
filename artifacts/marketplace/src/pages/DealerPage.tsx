@@ -5393,6 +5393,7 @@ export default function DealerPage() {
         <BookingModal
           dealerId={dealerId}
           title={d.name}
+          logoUrl={d.logoUrl}
           branches={branches.map(b => ({ id: b.id, name: b.name, city: b.city, address: b.address, phone: b.phone, openingHours: b.openingHours, blockOutside: b.blockOutsideHours }))}
           preselectedBranchId={selectedBranch || undefined}
           onClose={() => setShowBooking(false)}
