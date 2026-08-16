@@ -4114,7 +4114,6 @@ type ListingsMode    = 'grid' | 'carousel';
 type ListingsRows    = 'all' | '1' | '2';
 
 const COLUMN_OPTIONS: { value: ListingsColumns; label: string; preview: React.ReactNode }[] = [
-  { value: '1', label: '1 col.', preview: <div className="grid grid-cols-1 gap-0.5 w-full">{[0].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
   { value: '2', label: '2 col.', preview: <div className="grid grid-cols-2 gap-0.5 w-full">{[0,1].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
   { value: '3', label: '3 col.', preview: <div className="grid grid-cols-3 gap-0.5 w-full">{[0,1,2].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
   { value: '4', label: '4 col.', preview: <div className="grid grid-cols-4 gap-0.5 w-full">{[0,1,2,3].map(i => <div key={i} className="h-4 rounded-sm bg-current opacity-60" />)}</div> },
@@ -5056,7 +5055,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
   // backward-compat: old data stored 'carousel' in listingsColumns
   const _rawCols = currentDispOpts.listingsColumns;
   const [selectedColumns, setSelectedColumns] = useState<ListingsColumns>(
-    (_rawCols && _rawCols !== 'carousel' ? _rawCols : '4') as ListingsColumns
+    (_rawCols && _rawCols !== 'carousel' ? (_rawCols === '1' ? '2' : _rawCols) : '4') as ListingsColumns
   );
   const [selectedMode, setSelectedMode] = useState<ListingsMode>(
     currentDispOpts.listingsMode ?? (_rawCols === 'carousel' ? 'carousel' : 'grid')

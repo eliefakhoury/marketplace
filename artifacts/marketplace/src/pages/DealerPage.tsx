@@ -2005,11 +2005,11 @@ export default function DealerPage() {
   ) : null;
 
   // backward-compat: old data stored 'carousel' in listingsColumns
-  const listingsColumns:   string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? disp.listingsColumns : '4';
+  const listingsColumns:   string = (disp.listingsColumns && disp.listingsColumns !== 'carousel') ? (disp.listingsColumns === '1' ? '2' : disp.listingsColumns) : '4';
   const listingsRows:      string = disp.listingsRows    ?? 'all';
   const annoncesShowBy:    string = disp.annoncesShowBy  ?? 'none';
   const annoncesShowTag:   string = disp.annoncesShowTag ?? '';
-  const vehiculesColumns:  string = disp.vehiculesColumns  ?? '4';
+  const vehiculesColumns:  string = (disp.vehiculesColumns ?? '4') === '1' ? '2' : (disp.vehiculesColumns ?? '4');
   const vehiculesRows:     string = disp.vehiculesRows     ?? '3';
   const vehiculeShowBy:    string = disp.vehiculeShowBy    ?? 'none';
   const vehiculeShowTag:   string = disp.vehiculeShowTag   ?? '';
