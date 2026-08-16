@@ -5456,10 +5456,12 @@ export default function DealerPage() {
 
       {/* ── Callback request Dialog ─────────────────────────────────────────── */}
       <Dialog open={showCallbackForm} onOpenChange={(open) => { if (!open) setShowCallbackForm(false); }}>
-        <DialogContent className="max-w-md" style={_cardRad ? { borderRadius: `${_cardRad}px` } : undefined}>
+        <DialogContent className="max-w-md md:max-w-3xl max-h-[92vh] overflow-y-auto" style={_cardRad ? { borderRadius: `${_cardRad}px` } : undefined}>
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <PhoneCall className={`w-5 h-5 ${brandPrimary ? '' : 'text-accent'}`} style={brandPrimary ? { color: brandPrimary } : undefined} />
+            <DialogTitle className="flex items-center gap-3">
+              {d?.logoUrl && (
+                <img src={d.logoUrl} alt="" className="w-9 h-9 rounded-full object-cover border border-border flex-shrink-0" />
+              )}
               {t('Être rappelé')}
             </DialogTitle>
             <DialogDescription>
@@ -5510,6 +5512,8 @@ export default function DealerPage() {
               }}
               className="space-y-4"
             >
+              <div className="md:grid md:grid-cols-2 md:gap-6 space-y-4 md:space-y-0">
+              <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Nom *')}</label>
@@ -5559,7 +5563,9 @@ export default function DealerPage() {
                   className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                 />
               </div>
+              </div>
 
+              <div className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t('Moment préféré pour être rappelé')}</label>
                 <select
@@ -5585,6 +5591,8 @@ export default function DealerPage() {
                   onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setCallbackForm(f => ({ ...f, message: v })); }}
                   className="w-full border border-border rounded-xl px-3 py-2 text-sm bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/50" style={_brandFieldStyle}
                 />
+              </div>
+              </div>
               </div>
 
               <button
