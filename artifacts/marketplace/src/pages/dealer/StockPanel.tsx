@@ -13,6 +13,7 @@ interface StockItem {
   make: string | null; model: string | null; year: number | null; color: string | null;
   condition: 'new' | 'used' | null; mileage: number | null; price: number | null; dailyRate: number | null;
   note: string | null; status: 'in_stock' | 'listed' | 'sold'; listingId: number | null; updatedAt: string;
+  expensesTotal: number; expensesCount: number;
 }
 
 const STATUS_LABELS: Record<StockItem['status'], string> = { in_stock: 'En stock', listed: 'En annonce', sold: 'Vendu' };
@@ -290,15 +291,16 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               <th className="px-4 py-2.5 font-semibold">État</th>
               <th className="px-4 py-2.5 font-semibold text-right">Km</th>
               <th className="px-4 py-2.5 font-semibold text-right">{purpose === 'rental' ? 'Tarif/jour' : 'Prix'}</th>
+              <th className="px-4 py-2.5 font-semibold text-right">Dépenses</th>
               <th className="px-4 py-2.5 font-semibold">Statut</th>
               <th className="px-2 py-2.5" />
             </tr>
           </thead>
           <tbody>
             {isLoading ? (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground text-sm">
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground text-sm">
                 Aucun véhicule {purpose === 'rental' ? 'de location' : 'à vendre'} dans le stock. Importez un fichier Excel ou ajoutez-en un manuellement.
               </td></tr>
             ) : filtered.map(i => (
@@ -314,6 +316,13 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">{i.mileage != null ? new Intl.NumberFormat('fr-FR').format(i.mileage) : '—'}</td>
                 <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">
                   {purpose === 'rental' ? (i.dailyRate != null ? fmtXof(i.dailyRate) : '—') : (i.price != null ? fmtXof(i.price) : '—')}
+                </td>
+                <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                  {i.expensesTotal > 0 ? (
+                    <span className="text-amber-700 font-semibold" title={`${i.expensesCount} dépense${i.expensesCount > 1 ? 's' : ''} attribuée${i.expensesCount > 1 ? 's' : ''} à ce véhicule`}>
+                      {fmtXof(i.expensesTotal)}
+                    </span>
+                  ) : <span className="text-muted-foreground">—</span>}
                 </td>
                 <td className="px-4 py-2.5">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>

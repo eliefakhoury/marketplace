@@ -12,6 +12,7 @@ import app from "../app.js";
 import {
   db,
   dealersTable,
+  dealerExpensesTable,
   dealerStockTable,
   listingsTable,
   sessionsTable,
@@ -67,6 +68,7 @@ beforeEach(() => { userIds = []; dealerIds = []; listingIds = []; });
 
 afterEach(async () => {
   for (const id of dealerIds) {
+    await db.delete(dealerExpensesTable).where(eq(dealerExpensesTable.dealerId, id));
     await db.delete(dealerStockTable).where(eq(dealerStockTable.dealerId, id));
     // dealer_finance_audit is append-only; rows are removed via the dealer FK cascade below
   }
@@ -240,5 +242,59 @@ describe("dealer stock ledger", () => {
     expect(crossImport.body.inserted).toBe(0);
     expect(crossImport.body.skipped).toBe(1);
     expect(crossImport.body.errors.length).toBe(1);
+  });
+
+  it("attributes expenses to a stock vehicle and totals them in the stock list", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const stock = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ purpose: "sale", plate: "EX123FG", make: "Toyota", model: "Hilux" });
+    expect(stock.status).toBe(201);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const exp1 = await request(app)
+      .post(`/api/dealers/${dealer.id}/accounting/expenses`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ category: "paint", label: "Peinture Hilux", amount: 150000, date: today, stockId: stock.body.id });
+    expect(exp1.status).toBe(201);
+    expect(exp1.body.stockId).toBe(stock.body.id);
+
+    await request(app)
+      .post(`/api/dealers/${dealer.id}/accounting/expenses`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ category: "parts", label: "Pneus", amount: 80000, date: today, stockId: stock.body.id });
+
+    // cross-dealer stock id is rejected
+    const otherOwner = await createUser();
+    userIds.push(otherOwner.id);
+    const otherSession = await createSession(otherOwner.id);
+    const otherDealer = await createDealer(otherOwner.id);
+    dealerIds.push(otherDealer.id);
+    const foreign = await request(app)
+      .post(`/api/dealers/${otherDealer.id}/accounting/expenses`)
+      .set("Authorization", `Bearer ${otherSession.token}`)
+      .send({ category: "paint", label: "X", amount: 1000, date: today, stockId: stock.body.id });
+    expect(foreign.status).toBe(400);
+
+    const list = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock?purpose=sale`)
+      .set("Authorization", `Bearer ${session.token}`);
+    const row = list.body.find((r: { id: number }) => r.id === stock.body.id);
+    expect(row.expensesTotal).toBe(230000);
+    expect(row.expensesCount).toBe(2);
+
+    // minimal options endpoint for expense attribution
+    const opts = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock/options`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(opts.status).toBe(200);
+    expect(opts.body[0]).toMatchObject({ id: stock.body.id, plate: "EX123FG" });
+    expect(opts.body[0].price).toBeUndefined();
   });
 });

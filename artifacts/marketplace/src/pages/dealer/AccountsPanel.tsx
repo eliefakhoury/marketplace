@@ -24,6 +24,7 @@ interface AuditEntry {
 interface Expense {
   invoiceId?: number | null;
   id: number; category: string; label: string; amount: number; date: string; note: string | null; receiptUrl: string | null;
+  stockId: number | null;
 }
 interface Sale {
   id: number; title: string; model: string; vehicleType: string; price: number; askingPrice: number; soldPrice: number | null; soldAt: string | null;
@@ -41,7 +42,7 @@ const AUDIT_ACTION_STYLES: Record<string, string> = {
   deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700', collected: 'bg-emerald-100 text-emerald-700', paid: 'bg-emerald-100 text-emerald-700',
 };
 
-const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '' };
+const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '', stockId: '' };
 
 const emptyInvForm = () => {
   const today = new Date().toISOString().slice(0, 10);
@@ -90,6 +91,15 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   // ── Expense add/edit form ──
   const [form, setForm] = useState(emptyForm);
+  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; status: string; }
+  const { data: stockOptions = [] } = useQuery<StockOption[]>({
+    queryKey: ['dealer-stock-options', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/stock/options`),
+    enabled: tab === 'expenses',
+    staleTime: 60_000,
+  });
+  const stockLabel = (o: StockOption) => [o.plate, [o.make, o.model].filter(Boolean).join(' '), o.year ?? ''].filter(Boolean).join(' — ');
+  const stockById = useMemo(() => new Map(stockOptions.map(o => [o.id, o])), [stockOptions]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
@@ -147,7 +157,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   const saveExpense = useMutation({
     mutationFn: () => {
-      const body = JSON.stringify({ ...form, amount: Number(form.amount), receiptUrl: form.receiptUrl || null });
+      const body = JSON.stringify({ ...form, amount: Number(form.amount), receiptUrl: form.receiptUrl || null, stockId: form.stockId ? Number(form.stockId) : null });
       return editingId != null
         ? customFetch(`/api/dealers/${dealerId}/accounting/expenses/${editingId}`, { method: 'PATCH', body })
         : customFetch(`/api/dealers/${dealerId}/accounting/expenses`, { method: 'POST', body });
@@ -167,7 +177,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   });
 
   const startEdit = (e: Expense) => {
-    setForm({ category: e.category, label: e.label, amount: String(e.amount), date: e.date, note: e.note ?? '', receiptUrl: e.receiptUrl ?? '' });
+    setForm({ category: e.category, label: e.label, amount: String(e.amount), date: e.date, note: e.note ?? '', receiptUrl: e.receiptUrl ?? '', stockId: e.stockId != null ? String(e.stockId) : '' });
     setEditingId(e.id);
     setShowForm(true);
   };
@@ -389,6 +399,15 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Date</label>
                 <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className="mt-1" />
               </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Véhicule du stock (facultatif)</label>
+                <select value={form.stockId} onChange={e => setForm(f => ({ ...f, stockId: e.target.value }))}
+                  className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
+                  <option value="">— Aucun véhicule —</option>
+                  {stockOptions.map(o => <option key={o.id} value={String(o.id)}>{stockLabel(o)}</option>)}
+                </select>
+                <p className="text-[10px] text-muted-foreground mt-0.5">Attribuez la dépense à un véhicule pour suivre son coût total avant la vente.</p>
+              </div>
               <div className="sm:col-span-2">
                 <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
                 <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Détail, fournisseur, n° de reçu…" className="mt-1" />
@@ -460,7 +479,11 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                             <img src={e.receiptUrl} alt="Reçu" className="w-8 h-8 rounded object-cover border border-border" />
                           </a>
                         )}
-                        <span>{e.label}{e.note && <span className="block text-xs text-muted-foreground">{e.note}</span>}</span>
+                        <span>{e.label}
+                          {e.stockId != null && stockById.get(e.stockId) && (
+                            <span className="block text-[11px] text-primary font-medium">🚗 {stockLabel(stockById.get(e.stockId)!)}</span>
+                          )}
+                          {e.note && <span className="block text-xs text-muted-foreground">{e.note}</span>}</span>
                       </span>
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(e.amount)}</td>

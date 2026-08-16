@@ -1,6 +1,7 @@
 import { pgTable, serial, integer, text, timestamp, index } from "drizzle-orm/pg-core";
 import { dealersTable } from "./dealers";
 import { dealerInvoicesTable } from "./dealerInvoices";
+import { dealerStockTable } from "./dealerStock";
 
 /**
  * Operational bookkeeping ledger for the dealer "Accounts" panel.
@@ -20,6 +21,8 @@ export const dealerExpensesTable = pgTable("dealer_expenses", {
   receiptUrl: text("receipt_url"),
   /** Set when auto-created by paying a received supplier invoice — row is then locked (managed via Facturation). */
   invoiceId: integer("invoice_id").unique().references(() => dealerInvoicesTable.id, { onDelete: "cascade" }),
+  /** Optional link to a stock-ledger vehicle — tracks spend per vehicle before sale. */
+  stockId:   integer("stock_id").references(() => dealerStockTable.id, { onDelete: "set null" }),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

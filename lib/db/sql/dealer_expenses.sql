@@ -87,3 +87,7 @@ CREATE TABLE IF NOT EXISTS dealer_stock (
 );
 CREATE INDEX IF NOT EXISTS idx_dealer_stock_dealer_purpose ON dealer_stock(dealer_id, purpose);
 CREATE UNIQUE INDEX IF NOT EXISTS uq_dealer_stock_plate ON dealer_stock(dealer_id, plate) WHERE plate IS NOT NULL;
+
+-- Per-vehicle expense tracking: tie an expense to a stock-ledger vehicle
+ALTER TABLE dealer_expenses ADD COLUMN IF NOT EXISTS stock_id integer REFERENCES dealer_stock(id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS idx_dealer_expenses_stock ON dealer_expenses (stock_id);

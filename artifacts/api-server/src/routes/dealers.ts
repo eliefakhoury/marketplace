@@ -2872,6 +2872,17 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
   const amt = Number(amount);
   if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
   if (typeof date !== "string" || !isValidIsoDate(date)) { res.status(400).json({ error: "Invalid date (YYYY-MM-DD)" }); return; }
+  // Optional per-vehicle attribution: expense tied to a stock-ledger row of the SAME dealer
+  let stockVal: number | null = null;
+  const { stockId } = req.body ?? {};
+  if (stockId !== undefined && stockId !== null && stockId !== "") {
+    const sid = Number(stockId);
+    if (!Number.isInteger(sid) || sid <= 0) { res.status(400).json({ error: "Invalid stockId" }); return; }
+    const [stk] = await db.select({ id: dealerStockTable.id }).from(dealerStockTable)
+      .where(and(eq(dealerStockTable.id, sid), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+    if (!stk) { res.status(400).json({ error: "Ce véhicule n'est pas dans votre stock" }); return; }
+    stockVal = sid;
+  }
   const user = (req as AuthenticatedRequest).user;
   const row = await db.transaction(async (tx) => {
   const [inserted] = await tx.insert(dealerExpensesTable).values({
@@ -2882,6 +2893,7 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
     date,
     note: typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null,
     receiptUrl: receiptVal ?? null,
+    stockId: stockVal,
     createdBy: user.id,
   }).returning();
   await logFinanceAudit(tx, dealer.id, user, "created", "expense", inserted.id,
@@ -2898,7 +2910,7 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
   const expenseId = parseInt(String(req.params.expenseId), 10);
   if (isNaN(expenseId)) { res.status(400).json({ error: "Invalid expense id" }); return; }
   const patch: Record<string, unknown> = {};
-  const { category, label, amount, date, note, receiptUrl } = req.body ?? {};
+  const { category, label, amount, date, note, receiptUrl, stockId } = req.body ?? {};
   let receiptVal: string | null | undefined = undefined;
   if (receiptUrl !== undefined) {
     if (receiptUrl === null || receiptUrl === "") receiptVal = null;
@@ -2925,6 +2937,17 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
     patch.date = date;
   }
   if (note !== undefined) patch.note = typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null;
+  if (stockId !== undefined) {
+    if (stockId === null || stockId === "") patch.stockId = null;
+    else {
+      const sid = Number(stockId);
+      if (!Number.isInteger(sid) || sid <= 0) { res.status(400).json({ error: "Invalid stockId" }); return; }
+      const [stk] = await db.select({ id: dealerStockTable.id }).from(dealerStockTable)
+        .where(and(eq(dealerStockTable.id, sid), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+      if (!stk) { res.status(400).json({ error: "Ce véhicule n'est pas dans votre stock" }); return; }
+      patch.stockId = sid;
+    }
+  }
   if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
   const user2 = (req as AuthenticatedRequest).user;
   const row = await db.transaction(async (tx) => {
@@ -2944,6 +2967,7 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
     if (patch.date !== undefined && before.date !== row.date) changes.push(`date ${before.date} → ${row.date}`);
     if (patch.note !== undefined && (before.note ?? "") !== (row.note ?? "")) changes.push("note modifiée");
     if (patch.receiptUrl !== undefined && (before.receiptUrl ?? "") !== (row.receiptUrl ?? "")) changes.push(row.receiptUrl ? "reçu joint" : "reçu retiré");
+    if (patch.stockId !== undefined && (before.stockId ?? null) !== (row.stockId ?? null)) changes.push(row.stockId != null ? `attribuée au véhicule stock #${row.stockId}` : "attribution véhicule retirée");
   }
   await logFinanceAudit(tx, dealer.id, user2, "updated", "expense", row.id,
     `Dépense modifiée : ${row.label}${changes.length ? " — " + changes.join(", ") : ""}`);
@@ -3563,6 +3587,33 @@ router.get("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<vo
   const st = typeof req.query.status === "string" && ["in_stock", "listed", "sold"].includes(req.query.status) ? req.query.status : null;
   if (st) conds.push(eq(dealerStockTable.status, st));
   const rows = await db.select().from(dealerStockTable).where(and(...conds)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
+  // Per-vehicle expense totals are financial data — only exposed to callers with accounting access
+  const canSeeFinance = await hasDealerSection((req as AuthenticatedRequest).user.id, dealer as { id: number; userId: number }, ["compta"]);
+  if (!canSeeFinance) { res.json(rows.map(r => ({ ...r, expensesTotal: null, expensesCount: null }))); return; }
+  const totals = rows.length ? await db.select({
+    stockId: dealerExpensesTable.stockId,
+    total: sum(dealerExpensesTable.amount).mapWith(Number),
+    count: count(dealerExpensesTable.id).mapWith(Number),
+  }).from(dealerExpensesTable)
+    .where(and(eq(dealerExpensesTable.dealerId, dealer.id), inArray(dealerExpensesTable.stockId, rows.map(r => r.id))))
+    .groupBy(dealerExpensesTable.stockId) : [];
+  const byStock = new Map(totals.map(t => [t.stockId, t]));
+  res.json(rows.map(r => ({ ...r, expensesTotal: byStock.get(r.id)?.total ?? 0, expensesCount: byStock.get(r.id)?.count ?? 0 })));
+});
+
+// GET /dealers/:dealerId/stock/options — minimal id/label list for expense attribution.
+// Available to accounting staff too (they tag expenses to vehicles without stock permission).
+router.get("/dealers/:dealerId/stock/options", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "annonces", "compta"]);
+  if (!dealer) return;
+  const rows = await db.select({
+    id: dealerStockTable.id,
+    plate: dealerStockTable.plate,
+    make: dealerStockTable.make,
+    model: dealerStockTable.model,
+    year: dealerStockTable.year,
+    status: dealerStockTable.status,
+  }).from(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
   res.json(rows);
 });
 
