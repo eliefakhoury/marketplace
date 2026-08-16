@@ -95,6 +95,7 @@ export const EXPENSE_CATEGORY_LABELS: Record<string, string> = {
   paper:       'Papier / Admin',
   wages:       'Salaires',
   commissions: 'Commissions',
+  fournisseurs: 'Factures fournisseurs',
   other:       'Autre',
   platform:    'Achats plateforme',
 };

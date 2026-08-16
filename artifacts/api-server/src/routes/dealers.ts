@@ -2781,7 +2781,7 @@ router.delete("/dealers/:dealerId/blocked-slots/:slotId", requireAuth, async (re
 // ── ACCOUNTS PANEL (operational ledger) & FINANCIALS/REPORTING ─────────────
 // ═══════════════════════════════════════════════════════════════════════════
 
-const EXPENSE_CATEGORIES = ["vehicles","parts","paint","servicing","rent","cleaning","paper","wages","commissions","other"] as const;
+const EXPENSE_CATEGORIES = ["vehicles","parts","paint","servicing","rent","cleaning","paper","wages","commissions","fournisseurs","other"] as const;
 const VAT_RATE = 18; // % — TVA Côte d'Ivoire
 
 /** Resolve dealer + enforce section permission. Returns dealer row or null (response already sent). */
@@ -2866,6 +2866,7 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
     else { res.status(400).json({ error: "Invalid receiptUrl" }); return; }
   }
   if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) { res.status(400).json({ error: "Invalid category" }); return; }
+  if (category === "fournisseurs") { res.status(400).json({ error: "La catégorie Factures fournisseurs est réservée aux factures payées via la Facturation" }); return; }
   if (!label || typeof label !== "string" || !label.trim()) { res.status(400).json({ error: "label is required" }); return; }
   const amt = Number(amount);
   if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
@@ -2906,6 +2907,7 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
   if (receiptVal !== undefined) patch.receiptUrl = receiptVal;
   if (category !== undefined) {
     if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) { res.status(400).json({ error: "Invalid category" }); return; }
+    if (category === "fournisseurs") { res.status(400).json({ error: "La catégorie Factures fournisseurs est réservée aux factures payées via la Facturation" }); return; }
     patch.category = category;
   }
   if (label !== undefined) {
@@ -2928,6 +2930,7 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
   const [before] = await tx.select().from(dealerExpensesTable)
     .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id))).limit(1);
   if (!before) return null;
+  if (before.invoiceId != null) return "locked" as const;
   const [row] = await tx.update(dealerExpensesTable).set(patch)
     .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
     .returning();
@@ -2945,6 +2948,7 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
     `Dépense modifiée : ${row.label}${changes.length ? " — " + changes.join(", ") : ""}`);
   return row;
   });
+  if (row === "locked") { res.status(409).json({ error: "Cette dépense est gérée via la Facturation (facture fournisseur payée)" }); return; }
   if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
   res.json(row);
 });
@@ -2957,6 +2961,10 @@ router.delete("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, 
   if (isNaN(expenseId)) { res.status(400).json({ error: "Invalid expense id" }); return; }
   const user3 = (req as AuthenticatedRequest).user;
   const row = await db.transaction(async (tx) => {
+    const [beforeDel] = await tx.select({ invoiceId: dealerExpensesTable.invoiceId }).from(dealerExpensesTable)
+      .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id))).limit(1);
+    if (!beforeDel) return null;
+    if (beforeDel.invoiceId != null) return "locked" as const;
     const [deleted] = await tx.delete(dealerExpensesTable)
       .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
       .returning();
@@ -2965,6 +2973,7 @@ router.delete("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, 
       `Dépense supprimée : ${deleted.label} — ${deleted.amount} XOF (${deleted.category}, ${deleted.date})`);
     return deleted;
   });
+  if (row === "locked") { res.status(409).json({ error: "Cette dépense est gérée via la Facturation (facture fournisseur payée)" }); return; }
   if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
   res.json({ ok: true });
 });
@@ -3020,6 +3029,13 @@ function validateInvoiceBody(res: Response, b: Record<string, unknown>, partial:
   if (b.note !== undefined) {
     out.note = typeof b.note === "string" && b.note.trim() ? b.note.trim().slice(0, 500) : null;
   }
+  if (b.attachmentUrl !== undefined) {
+    if (b.attachmentUrl === null || b.attachmentUrl === "") { out.attachmentUrl = null; }
+    else if (typeof b.attachmentUrl !== "string" || b.attachmentUrl.length > 500
+      || !(b.attachmentUrl.startsWith("/api/storage/") || b.attachmentUrl.startsWith("https://"))) {
+      return fail("Invalid attachmentUrl");
+    } else { out.attachmentUrl = b.attachmentUrl; }
+  }
   return out;
 }
 
@@ -3031,8 +3047,17 @@ router.get("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promis
   if (!pr) return;
   const { start, end } = pr;
   const conds = [eq(dealerInvoicesTable.dealerId, dealer.id)];
-  if (start) conds.push(gte(dealerInvoicesTable.issueDate, start));
-  if (end)   conds.push(lte(dealerInvoicesTable.issueDate, end));
+  // Match on issue date in range OR payment date in range, so invoices issued
+  // before the period but settled inside it still show up (and count in totals).
+  if (start || end) {
+    const issueConds = [];
+    if (start) issueConds.push(gte(dealerInvoicesTable.issueDate, start));
+    if (end)   issueConds.push(lte(dealerInvoicesTable.issueDate, end));
+    const paidConds = [];
+    if (start) paidConds.push(gte(dealerInvoicesTable.paidAt, new Date(`${start}T00:00:00Z`)));
+    if (end)   paidConds.push(lte(dealerInvoicesTable.paidAt, new Date(`${end}T23:59:59.999Z`)));
+    conds.push(or(and(...issueConds), and(...paidConds))!);
+  }
   const status = req.query.status;
   if (status === "pending" || status === "paid") conds.push(eq(dealerInvoicesTable.status, status));
   const direction = req.query.direction;
@@ -3077,6 +3102,7 @@ router.post("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promi
       issueDate: body.issueDate as string,
       dueDate: body.dueDate as string,
       note: (body.note as string | null) ?? null,
+      attachmentUrl: (body.attachmentUrl as string | null) ?? null,
       createdBy: user.id,
     }).returning();
     await logFinanceAudit(tx, dealer.id, user, "created", "invoice", inserted.id,
@@ -3104,7 +3130,9 @@ router.patch("/dealers/:dealerId/invoicing/:invoiceId", requireAuth, async (req,
   if (rawStatus !== undefined) {
     if (rawStatus !== "pending" && rawStatus !== "paid") { res.status(400).json({ error: "Invalid status" }); return; }
     patch.status = rawStatus;
-    patch.paidAt = rawStatus === "paid" ? new Date() : null;
+    // Keep the original payment timestamp if the invoice is already paid.
+    if (rawStatus === "paid") { if (before.status !== "paid") patch.paidAt = new Date(); }
+    else patch.paidAt = null;
   }
   const issue = (patch.issueDate as string | undefined) ?? before.issueDate;
   const due   = (patch.dueDate as string | undefined) ?? before.dueDate;
@@ -3123,6 +3151,32 @@ router.patch("/dealers/:dealerId/invoicing/:invoiceId", requireAuth, async (req,
   if (patch.dueDate !== undefined && before.dueDate !== row.dueDate) changes.push(`échéance ${before.dueDate} → ${row.dueDate}`);
   if (patch.issueDate !== undefined && before.issueDate !== row.issueDate) changes.push(`émission ${before.issueDate} → ${row.issueDate}`);
   if (patch.label !== undefined && before.label !== row.label) changes.push("objet modifié");
+  // Received (supplier) invoices: the linked dealer_expenses row is the single
+  // ledger entry. Keep it in perfect sync on every mutation while paid
+  // (upsert amount/label/attachment too, not just on status flips) and remove
+  // it when un-paid, so reports never drift from the invoice.
+  if (row.direction === "received") {
+    if (row.status === "paid") {
+      const ledgerValues = {
+        dealerId: dealer.id,
+        invoiceId: row.id,
+        category: "fournisseurs",
+        label: `Facture ${row.number} — ${row.customerName}`,
+        amount: row.amount,
+        date: (row.paidAt ?? new Date()).toISOString().slice(0, 10),
+        note: row.label,
+        receiptUrl: row.attachmentUrl,
+        createdBy: user.id,
+      };
+      await tx.insert(dealerExpensesTable).values(ledgerValues)
+        .onConflictDoUpdate({
+          target: dealerExpensesTable.invoiceId,
+          set: { label: ledgerValues.label, amount: ledgerValues.amount, note: ledgerValues.note, receiptUrl: ledgerValues.receiptUrl },
+        });
+    } else {
+      await tx.delete(dealerExpensesTable).where(eq(dealerExpensesTable.invoiceId, row.id));
+    }
+  }
   await logFinanceAudit(tx, dealer.id, user,
     patch.status === "paid" ? (before.direction === "received" ? "paid" : "collected") : "updated", "invoice", row.id,
     `Facture ${row.number} (${row.customerName})${changes.length ? " — " + changes.join(", ") : " modifiée"}`);

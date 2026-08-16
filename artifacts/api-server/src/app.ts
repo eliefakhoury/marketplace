@@ -14,6 +14,7 @@ import router from "./routes";
 import { logger } from "./lib/logger";
 import { errorHandler } from "./middlewares/errorHandler";
 import { startCampaignExpiryChecker } from "./lib/campaignExpiry";
+import { startInvoiceDueReminderChecker } from "./lib/invoiceDueReminder";
 import { startAuctionScheduler } from "./lib/auctionScheduler";
 import { initSentry, setupSentryRequestHandlers, setupSentryErrorHandler } from "./lib/sentry";
 import { db, listingsTable, dealersTable } from "@workspace/db";
@@ -116,6 +117,7 @@ app.get("/robots.txt", (_req, res) => {
 
 // ── Background jobs ───────────────────────────────────────────────────────────
 startCampaignExpiryChecker();
+startInvoiceDueReminderChecker();
 startAuctionScheduler();
 
 // ── API routes ────────────────────────────────────────────────────────────────

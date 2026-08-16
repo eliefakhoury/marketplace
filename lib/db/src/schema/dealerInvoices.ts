@@ -19,6 +19,10 @@ export const dealerInvoicesTable = pgTable("dealer_invoices", {
   status:        text("status").notNull().default("pending"), // pending | paid
   paidAt:        timestamp("paid_at", { withTimezone: true }),
   note:          text("note"),
+  /** Optional photo/PDF of the invoice (object-storage path or https URL). */
+  attachmentUrl: text("attachment_url"),
+  /** When the due-date reminder notification was sent (received invoices only). */
+  reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
   createdBy:     integer("created_by"),
   createdAt:     timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

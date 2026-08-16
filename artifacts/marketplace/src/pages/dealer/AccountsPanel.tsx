@@ -13,7 +13,7 @@ import {
 
 interface DealerInvoice {
   id: number; number: string; customerName: string; customerPhone: string | null; label: string;
-  amount: number; issueDate: string; dueDate: string; status: 'pending' | 'paid'; paidAt: string | null; note: string | null; direction: 'issued' | 'received';
+  amount: number; issueDate: string; dueDate: string; status: 'pending' | 'paid'; paidAt: string | null; note: string | null; direction: 'issued' | 'received'; attachmentUrl: string | null;
 }
 
 interface AuditEntry {
@@ -22,6 +22,7 @@ interface AuditEntry {
 }
 
 interface Expense {
+  invoiceId?: number | null;
   id: number; category: string; label: string; amount: number; date: string; note: string | null; receiptUrl: string | null;
 }
 interface Sale {
@@ -99,6 +100,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [showInvForm, setShowInvForm] = useState(false);
   const [invEditingId, setInvEditingId] = useState<number | null>(null);
   const [invSaving, setInvSaving] = useState(false);
+  const [invAttachment, setInvAttachment] = useState('');
+  const [uploadingInvAtt, setUploadingInvAtt] = useState(false);
 
   const saveInvoice = async () => {
     if (!invForm.customerName.trim() || !invForm.label.trim() || !invForm.amount || Number(invForm.amount) <= 0) {
@@ -109,7 +112,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     }
     setInvSaving(true);
     try {
-      const body = JSON.stringify({ ...invForm, direction: invDirection, amount: Number(invForm.amount), customerPhone: invForm.customerPhone || null, note: invForm.note || null });
+      const body = JSON.stringify({ ...invForm, direction: invDirection, amount: Number(invForm.amount), customerPhone: invForm.customerPhone || null, note: invForm.note || null, attachmentUrl: invAttachment || null });
       if (invEditingId != null) {
         await customFetch(`/api/dealers/${dealerId}/invoicing/${invEditingId}`, { method: 'PATCH', body });
         toast({ title: 'Facture modifiée ✓' });
@@ -117,7 +120,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         await customFetch(`/api/dealers/${dealerId}/invoicing`, { method: 'POST', body });
         toast({ title: 'Facture créée ✓' });
       }
-      setInvForm(emptyInvForm()); setShowInvForm(false); setInvEditingId(null);
+      setInvForm(emptyInvForm()); setShowInvForm(false); setInvEditingId(null); setInvAttachment('');
       refetchBilling();
     } catch { toast({ title: 'Erreur lors de l\u2019enregistrement', variant: 'destructive' }); }
     setInvSaving(false);
@@ -371,7 +374,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Catégorie</label>
                 <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
                   className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
-                  {Object.entries(EXPENSE_CATEGORY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                  {Object.entries(EXPENSE_CATEGORY_LABELS).filter(([v]) => v !== 'fournisseurs' && v !== 'platform').map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
               <div>
@@ -462,6 +465,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(e.amount)}</td>
                     <td className="px-2 py-2.5 print:hidden whitespace-nowrap">
+                      {e.invoiceId != null ? (
+                        <span className="text-[10px] text-muted-foreground italic" title="Gérée via la Facturation — modifiez ou annulez le paiement de la facture">via Facturation</span>
+                      ) : (<>
                       <button onClick={() => startEdit(e)} className="text-muted-foreground hover:text-foreground p-1" aria-label="Modifier">
                         <Pencil className="w-4 h-4" />
                       </button>
@@ -469,6 +475,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         className="text-muted-foreground hover:text-destructive p-1" aria-label="Supprimer">
                         <Trash2 className="w-4 h-4" />
                       </button>
+                      </>)}
                     </td>
                   </tr>
                 ))}
@@ -505,8 +512,13 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
             </div>
           </div>
 
+          {invDirection === 'received' && (
+            <p className="text-xs text-muted-foreground print:hidden">
+              Marquer une facture « Payée » crée automatiquement la dépense correspondante dans l'onglet Dépenses (verrouillée, catégorie Factures fournisseurs) — ne la ressaisissez pas. Un rappel vous est envoyé 3 jours avant l'échéance.
+            </p>
+          )}
           <div className="flex justify-end print:hidden">
-            <Button size="sm" onClick={() => { setShowInvForm(v => !v); setInvEditingId(null); setInvForm(emptyInvForm()); }}>
+            <Button size="sm" onClick={() => { setShowInvForm(v => !v); setInvEditingId(null); setInvForm(emptyInvForm()); setInvAttachment(''); }}>
               <Plus className="w-4 h-4 mr-1.5" />Nouvelle facture
             </Button>
           </div>
@@ -545,13 +557,45 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
                   <Input value={invForm.note} onChange={e => setInvForm(f => ({ ...f, note: e.target.value }))} placeholder="Conditions, référence…" className="mt-1" />
                 </div>
+                <div className="sm:col-span-2">
+                  <label className="text-[11px] font-semibold text-muted-foreground">Pièce jointe (photo de la facture, facultatif)</label>
+                  <div className="flex items-center gap-2 mt-1">
+                    {invAttachment ? (
+                      <>
+                        <a href={invAttachment} target="_blank" rel="noreferrer">
+                          <img src={invAttachment} alt="Facture" className="w-10 h-10 rounded-lg object-cover border border-border" />
+                        </a>
+                        <button type="button" onClick={() => setInvAttachment('')}
+                          className="text-muted-foreground hover:text-destructive p-1" aria-label="Retirer la pièce jointe">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </>
+                    ) : (
+                      <label className="inline-flex items-center gap-1.5 text-xs border border-border rounded-lg px-3 py-2 cursor-pointer hover:bg-muted transition-colors">
+                        {uploadingInvAtt ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Paperclip className="w-3.5 h-3.5" />}
+                        {uploadingInvAtt ? 'Envoi…' : 'Joindre une photo'}
+                        <input type="file" accept="image/*" className="hidden" disabled={uploadingInvAtt}
+                          onChange={async ev => {
+                            const file = ev.target.files?.[0];
+                            ev.target.value = '';
+                            if (!file) return;
+                            setUploadingInvAtt(true);
+                            try {
+                              setInvAttachment(await uploadReceiptImage(file));
+                            } catch { toast({ title: 'Échec de l\u2019envoi', variant: 'destructive' }); }
+                            setUploadingInvAtt(false);
+                          }} />
+                      </label>
+                    )}
+                  </div>
+                </div>
               </div>
               <div className="flex gap-2 mt-4">
                 <Button size="sm" onClick={saveInvoice} disabled={invSaving}>
                   {invSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
                   {invEditingId != null ? 'Enregistrer' : 'Créer la facture'}
                 </Button>
-                <Button size="sm" variant="outline" onClick={() => { setShowInvForm(false); setInvEditingId(null); setInvForm(emptyInvForm()); }}>Annuler</Button>
+                <Button size="sm" variant="outline" onClick={() => { setShowInvForm(false); setInvEditingId(null); setInvForm(emptyInvForm()); setInvAttachment(''); }}>Annuler</Button>
               </div>
             </div>
           )}
@@ -580,7 +624,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         {inv.customerName}
                         {inv.customerPhone && <span className="block text-xs text-muted-foreground">{inv.customerPhone}</span>}
                       </td>
-                      <td className="px-4 py-2.5">{inv.label}{inv.note && <span className="block text-xs text-muted-foreground">{inv.note}</span>}</td>
+                      <td className="px-4 py-2.5">
+                        <span className="inline-flex items-center gap-1.5">{inv.label}
+                          {inv.attachmentUrl && (
+                            <a href={inv.attachmentUrl} target="_blank" rel="noreferrer" title="Voir la pièce jointe">
+                              <img src={inv.attachmentUrl} alt="Pièce jointe" className="w-7 h-7 rounded object-cover border border-border" />
+                            </a>
+                          )}
+                        </span>
+                        {inv.note && <span className="block text-xs text-muted-foreground">{inv.note}</span>}
+                      </td>
                       <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(inv.amount)}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">{inv.issueDate}</td>
                       <td className={`px-4 py-2.5 whitespace-nowrap ${st === 'overdue' ? 'text-red-600 font-semibold' : 'text-muted-foreground'}`}>{inv.dueDate}</td>
@@ -605,7 +658,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                             {inv.direction === 'received' ? 'Annuler le paiement' : "Annuler l'encaissement"}
                           </button>
                         )}
-                        <button onClick={() => { setInvEditingId(inv.id); setInvForm({ customerName: inv.customerName, customerPhone: inv.customerPhone ?? '', label: inv.label, amount: String(inv.amount), issueDate: inv.issueDate, dueDate: inv.dueDate, note: inv.note ?? '' }); setShowInvForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                        <button onClick={() => { setInvEditingId(inv.id); setInvForm({ customerName: inv.customerName, customerPhone: inv.customerPhone ?? '', label: inv.label, amount: String(inv.amount), issueDate: inv.issueDate, dueDate: inv.dueDate, note: inv.note ?? '' }); setInvAttachment(inv.attachmentUrl ?? ''); setShowInvForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                           className="text-muted-foreground hover:text-foreground p-1" aria-label="Modifier"><Pencil className="w-3.5 h-3.5" /></button>
                         <button onClick={() => deleteInvoice(inv)}
                           className="text-muted-foreground hover:text-destructive p-1" aria-label="Supprimer"><Trash2 className="w-3.5 h-3.5" /></button>

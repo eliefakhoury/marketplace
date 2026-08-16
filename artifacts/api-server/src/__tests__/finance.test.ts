@@ -387,6 +387,85 @@ describe("Dealer invoicing (Facturation)", () => {
     expect(receivedOnly.body[0].direction).toBe("received");
   });
 
+  it("counts paid supplier invoices in reporting expenses (by payment date)", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const inv = await request(app)
+      .post(`/api/dealers/${dealer.id}/invoicing`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ direction: "received", customerName: "Garage Fournitures", label: "Huile et filtres", amount: 250_000, issueDate: "2026-06-01", dueDate: "2026-06-30" });
+    expect(inv.status).toBe(201);
+
+    // Unpaid: no ledger entry yet
+    const before = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(before.status).toBe(200);
+    expect(before.body.kpis.totalExpenses).toBe(0);
+
+    await request(app)
+      .patch(`/api/dealers/${dealer.id}/invoicing/${inv.body.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ status: "paid" });
+
+    // Paying it auto-creates the single locked ledger entry in dealer_expenses
+    const after = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(after.body.kpis.totalExpenses).toBe(250_000);
+    expect(after.body.expensesByCategory.fournisseurs).toBe(250_000);
+
+    const expList = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/expenses?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    const linked = expList.body.find((e: { invoiceId: number | null }) => e.invoiceId === inv.body.id);
+    expect(linked).toBeTruthy();
+    expect(linked.category).toBe("fournisseurs");
+
+    // Linked expense is locked against manual edits/deletes
+    const editAttempt = await request(app)
+      .patch(`/api/dealers/${dealer.id}/accounting/expenses/${linked.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ amount: 1 });
+    expect(editAttempt.status).toBe(409);
+    const delAttempt = await request(app)
+      .delete(`/api/dealers/${dealer.id}/accounting/expenses/${linked.id}`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(delAttempt.status).toBe(409);
+
+    // Manual expenses cannot use the reserved 'fournisseurs' category
+    const manualDup = await request(app)
+      .post(`/api/dealers/${dealer.id}/accounting/expenses`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ category: "fournisseurs", label: "Doublon", amount: 250_000, date: "2026-06-20" });
+    expect(manualDup.status).toBe(400);
+
+    // Editing the paid invoice's amount keeps the ledger row in sync
+    await request(app)
+      .patch(`/api/dealers/${dealer.id}/invoicing/${inv.body.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ amount: 300_000 });
+    const synced = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(synced.body.kpis.totalExpenses).toBe(300_000);
+    expect(synced.body.expensesByCategory.fournisseurs).toBe(300_000);
+
+    // Un-marking the invoice removes the ledger entry — no orphan expense
+    await request(app)
+      .patch(`/api/dealers/${dealer.id}/invoicing/${inv.body.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ status: "pending" });
+    const finalSummary = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(finalSummary.body.kpis.totalExpenses).toBe(0);
+  });
+
   it("allocates unique sequential numbers under concurrent creation", async () => {
     const owner = await createUser();
     userIds.push(owner.id);

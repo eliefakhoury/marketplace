@@ -68,3 +68,6 @@ CREATE INDEX IF NOT EXISTS idx_dealer_invoices_dealer_issue ON dealer_invoices (
 CREATE UNIQUE INDEX IF NOT EXISTS dealer_invoices_dealer_number_unique ON dealer_invoices (dealer_id, number);
 
 ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS direction text NOT NULL DEFAULT 'issued';
+ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS attachment_url text;
+ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS reminder_sent_at timestamptz;
+ALTER TABLE dealer_expenses ADD COLUMN IF NOT EXISTS invoice_id integer UNIQUE REFERENCES dealer_invoices(id) ON DELETE CASCADE;
