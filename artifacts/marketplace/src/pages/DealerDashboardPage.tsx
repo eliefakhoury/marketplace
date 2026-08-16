@@ -11449,7 +11449,8 @@ function StaffTasksPanel({ dealerId, assigneeId, assigneeName }: { dealerId: num
   );
 }
 
-export function StaffManager({ dealerId }: { dealerId: number }) {
+export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number; onChangePinClick?: () => void }) {
+  const { user } = useAuth();
   const { toast } = useToast();
   const token = localStorage.getItem('automoto_token') ?? '';
   const [staff, setStaff] = useState<any[]>([]);
@@ -11701,9 +11702,20 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                   </div>
                 </div>
                 {isOwnerRow ? (
-                  <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary flex items-center gap-1">
-                    <ShieldCheck className="w-3 h-3" />Propriétaire
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary flex items-center gap-1">
+                      <ShieldCheck className="w-3 h-3" />Propriétaire
+                    </span>
+                    {m.userId === user?.id && onChangePinClick && (
+                      <button
+                        onClick={onChangePinClick}
+                        title="Changer mon code PIN"
+                        className="text-xs px-2 py-1 rounded-lg border border-border text-muted-foreground hover:border-accent hover:text-accent transition-colors focus:outline-none flex items-center gap-1"
+                      >
+                        <KeyRound className="w-3 h-3" />PIN
+                      </button>
+                    )}
+                  </div>
                 ) : (
                   <>
                     <select
@@ -16342,7 +16354,7 @@ export default function DealerDashboardPage() {
               </div>
 
               {/* ── Staff management ── */}
-              {dealerId && <StaffManager dealerId={dealerId} />}
+              {dealerId && <StaffManager dealerId={dealerId} onChangePinClick={openPinChangeModal} />}
             </div>
           )}
 
@@ -16840,7 +16852,7 @@ export default function DealerDashboardPage() {
                 </h2>
                 <p className="text-sm text-muted-foreground">Invitez des collaborateurs et définissez les sections auxquelles ils ont accès.</p>
               </div>
-              <StaffManager dealerId={dealerId!} />
+              <StaffManager dealerId={dealerId!} onChangePinClick={openPinChangeModal} />
             </div>
           )}
 
