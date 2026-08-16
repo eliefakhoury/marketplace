@@ -3033,6 +3033,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       soldAt: m.saleDate, source: "manual" as const, buyerName: m.buyerName, note: m.note,
       buyerIdType: m.buyerIdType, buyerIdNumber: m.buyerIdNumber,
       conditionsText: m.conditionsText, warrantyText: m.warrantyText,
+      vehicleColor: m.vehicleColor, vehicleMileage: m.vehicleMileage,
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   res.json(merged);
@@ -3042,7 +3043,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
 router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, amount, date, note, stockId, listingId } = req.body ?? {};
+  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, vehicleColor, vehicleMileage, amount, date, note, stockId, listingId } = req.body ?? {};
   // Selling a vehicle that is currently listed: mark the listing sold (same as the
   // seller-side flow) so it lands in the ledger as a listing sale, with documents available.
   if (listingId !== undefined && listingId !== null && listingId !== "") {
@@ -3082,6 +3083,8 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 200) : null,
       buyerIdType: typeof buyerIdType === "string" && buyerIdType.trim() ? buyerIdType.trim().slice(0, 50) : null,
       buyerIdNumber: typeof buyerIdNumber === "string" && buyerIdNumber.trim() ? buyerIdNumber.trim().slice(0, 100) : null,
+      vehicleColor: typeof vehicleColor === "string" && vehicleColor.trim() ? vehicleColor.trim().slice(0, 50) : null,
+      vehicleMileage: Number.isFinite(Number(vehicleMileage)) && Number(vehicleMileage) >= 0 && vehicleMileage !== null && vehicleMileage !== "" && vehicleMileage !== undefined ? Math.round(Number(vehicleMileage)) : null,
       conditionsText: typeof conditionsText === "string" && conditionsText.trim() ? conditionsText.trim().slice(0, 2000) : null,
       warrantyText: typeof warrantyText === "string" && warrantyText.trim() ? warrantyText.trim().slice(0, 2000) : null,
       amount: Math.round(amt),
@@ -3949,6 +3952,8 @@ router.get("/dealers/:dealerId/stock/options", requireAuth, async (req, res): Pr
     make: dealerStockTable.make,
     model: dealerStockTable.model,
     year: dealerStockTable.year,
+    color: dealerStockTable.color,
+    mileage: dealerStockTable.mileage,
     status: dealerStockTable.status,
   }).from(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
   res.json(rows);

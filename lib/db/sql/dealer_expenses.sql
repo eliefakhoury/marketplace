@@ -141,3 +141,7 @@ ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS buyer_id_number text;
 -- Specific sale conditions & warranty captured on direct (manual) sales
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS conditions_text text;
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS warranty_text text;
+
+-- Vehicle color & mileage captured on direct (manual) sales
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS vehicle_color text;
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS vehicle_mileage integer;

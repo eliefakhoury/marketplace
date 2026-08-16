@@ -94,7 +94,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   // ── Expense add/edit form ──
   const [form, setForm] = useState(emptyForm);
-  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; status: string; }
+  interface StockOption { id: number; plate: string | null; make: string | null; model: string | null; year: number | null; color: string | null; mileage: number | null; status: string; }
   const { data: stockOptions = [] } = useQuery<StockOption[]>({
     queryKey: ['dealer-stock-options', dealerId],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/stock/options`),
@@ -288,7 +288,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
   interface LiveListing { id: number; title: string; price: number; }
   const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
     queryKey: ['dealer-live-listings', dealerId],
@@ -310,6 +310,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
               buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
+              vehicleColor: saleForm.vehicleColor.trim() || null,
+              vehicleMileage: saleForm.vehicleMileage !== '' && Number.isFinite(Number(saleForm.vehicleMileage)) ? Number(saleForm.vehicleMileage) : null,
               conditionsText: saleForm.hasConditions && saleForm.conditionsText.trim() ? saleForm.conditionsText.trim() : null,
               warrantyText: saleForm.hasConditions && saleForm.hasWarranty && saleForm.warrantyText.trim() ? saleForm.warrantyText.trim() : null,
               amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
@@ -636,7 +638,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   onChange={e => {
                     const v = e.target.value;
                     const o = v ? stockById.get(Number(v)) : undefined;
-                    setSaleForm(f => ({ ...f, stockId: v, vehicle: o ? stockLabel(o) : f.vehicle }));
+                    setSaleForm(f => ({ ...f, stockId: v, vehicle: o ? stockLabel(o) : f.vehicle,
+                      vehicleColor: o?.color ?? (v ? '' : f.vehicleColor),
+                      vehicleMileage: o?.mileage != null ? String(o.mileage) : (v ? '' : f.vehicleMileage) }));
                   }}
                   className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
                   <option value="">— Hors stock —</option>
@@ -648,6 +652,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule *</label>
                 <Input value={saleForm.vehicle} disabled={!!saleForm.listingId} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
               </div>
+              {!saleForm.listingId && (<>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Couleur</label>
+                <Input value={saleForm.vehicleColor} onChange={e => setSaleForm(f => ({ ...f, vehicleColor: e.target.value }))} placeholder="Ex : Gris métallisé" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Kilométrage</label>
+                <Input type="number" min={0} value={saleForm.vehicleMileage} onChange={e => setSaleForm(f => ({ ...f, vehicleMileage: e.target.value }))} placeholder="Ex : 85000" className="mt-1" />
+              </div>
+              </>)}
               {!saleForm.listingId && (<>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
