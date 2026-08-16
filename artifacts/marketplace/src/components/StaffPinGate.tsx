@@ -4,7 +4,7 @@ import { useGetMyDealer, customFetch } from '@workspace/api-client-react';
 import { Lock, KeyRound, Loader2, Eye, EyeOff } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
-type GateState = 'init' | 'skip' | 'setup' | 'active' | 'locked';
+type GateState = 'init' | 'skip' | 'setup' | 'active' | 'locked' | 'error';
 
 const INACTIVITY_MS = 5 * 60 * 1000; // 5 minutes
 const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'] as const;
@@ -244,29 +244,48 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
 
 // ── Main gate ─────────────────────────────────────────────────────────────────
 export default function StaffPinGate({ children }: { children: React.ReactNode }) {
-  const { user, isAuthenticated } = useAuth();
-  const { data: myDealer } = useGetMyDealer({ query: { enabled: isAuthenticated } as any });
+  const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const dealerQuery = useGetMyDealer({ query: { enabled: isAuthenticated, retry: 1 } as any });
+  const myDealer = dealerQuery.data;
+  const dealerLoading = (dealerQuery as any).isLoading as boolean;
+  const dealerError = (dealerQuery as any).isError as boolean;
   const dealerId: number | null = (myDealer as any)?.id ?? null;
 
   const [state, setState] = useState<GateState>('init');
   const [staffId, setStaffId] = useState<number | null>(null);
+  const [retryTick, setRetryTick] = useState(0);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Fetch staff record for the current user.
-  // Important: if dealerId is null (still loading), stay in 'init' — never skip early,
-  // or the portal renders without a PIN check before dealerId arrives.
+  // Invariants (fail-closed gate):
+  // - While auth or dealer lookup is still loading, stay in 'init' (blocking spinner).
+  // - Only a definitive "no staff record" (404) or unauthenticated user may 'skip'.
+  // - Any other failure (network, 5xx, 429) goes to 'error' (blocking, with retry) —
+  //   never render portal children on an indeterminate PIN status.
   useEffect(() => {
+    if (authLoading) return; // auth still resolving — stay in 'init'
     if (!isAuthenticated || !user?.id) { setState('skip'); return; }
-    if (!dealerId) return; // stay in 'init'; effect re-fires when dealerId loads
+    if (dealerError) { setState('error'); return; }
+    if (!dealerId) {
+      if (!dealerLoading) setState('skip'); // definitively no dealer → portal's own guards apply
+      return; // still loading — stay in 'init'
+    }
+    let stale = false;
+    setState('init');
     (customFetch(`/api/dealers/${dealerId}/staff/me`) as Promise<Response>)
-      .then(r => r.ok ? r.json() : null)
-      .then((data: any) => {
+      .then(async r => {
+        if (stale) return;
+        if (r.status === 404) { setState('skip'); return; }
+        if (!r.ok) { setState('error'); return; }
+        const data: any = await r.json();
+        if (stale) return;
         if (!data?.id) { setState('skip'); return; }
         setStaffId(data.id);
         setState(data.hasPin ? 'locked' : 'setup');
       })
-      .catch(() => setState('skip'));
-  }, [dealerId, user?.id, isAuthenticated]);
+      .catch(() => { if (!stale) setState('error'); });
+    return () => { stale = true; };
+  }, [dealerId, dealerLoading, dealerError, user?.id, isAuthenticated, authLoading, retryTick]);
 
   // Inactivity timer — only when 'active'
   const resetTimer = useCallback(() => {
@@ -291,6 +310,23 @@ export default function StaffPinGate({ children }: { children: React.ReactNode }
     return (
       <div className="fixed inset-0 flex items-center justify-center bg-background">
         <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (state === 'error') {
+    return (
+      <div className="fixed inset-0 flex flex-col items-center justify-center gap-4 bg-background px-6 text-center">
+        <p className="text-sm text-muted-foreground">
+          Impossible de vérifier votre code PIN. Vérifiez votre connexion puis réessayez.
+        </p>
+        <button
+          onClick={() => { setState('init'); (dealerQuery as any).refetch?.(); setRetryTick(t => t + 1); }}
+          className="rounded-md border px-4 py-2 text-sm font-medium hover-elevate"
+          data-testid="button-pin-gate-retry"
+        >
+          Réessayer
+        </button>
       </div>
     );
   }
