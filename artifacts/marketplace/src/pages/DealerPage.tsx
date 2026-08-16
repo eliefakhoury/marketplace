@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { safeHref } from '@/lib/safeUrl';
 import { useParams, useSearch, useLocation } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, useStartConversation, useGetConversations, useGetConversationMessages, useSendMessage } from '@workspace/api-client-react';
+import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, ApiError, useStartConversation, useGetConversations, useGetConversationMessages, useSendMessage } from '@workspace/api-client-react';
 import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
@@ -4237,8 +4237,13 @@ export default function DealerPage() {
                       ].filter(Boolean).join('\n');
                       await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: finalNote || undefined }) });
                       setInlineBookingDone(true);
-                    } catch {
-                      toast({ title: t('Erreur'), description: t("Impossible d'envoyer la demande."), variant: 'destructive' });
+                    } catch (err: unknown) {
+                      const _isBlocked = err instanceof ApiError && err.status === 409;
+                      toast({
+                        title: t(_isBlocked ? 'Jour non disponible' : 'Erreur'),
+                        description: t(_isBlocked ? 'Ce jour est bloqué par le vendeur. Choisissez une autre date.' : "Impossible d'envoyer la demande."),
+                        variant: 'destructive',
+                      });
                     } finally {
                       setInlineBookingSaving(false);
                     }

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, CalendarCheck, Loader2, MapPin } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { customFetch } from '@workspace/api-client-react';
+import { customFetch, ApiError } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -79,8 +79,15 @@ export default function BookingModal({
       await qc.invalidateQueries({ queryKey: ['getMyBookings'] });
       toast({ title: 'Rendez-vous demandé ✓', description: 'Le vendeur sera informé de votre demande.' });
       onClose();
-    } catch {
-      toast({ title: 'Erreur', description: "Impossible d'envoyer la demande.", variant: 'destructive' });
+    } catch (err: unknown) {
+      const isBlocked = err instanceof ApiError && err.status === 409;
+      toast({
+        title: isBlocked ? 'Jour non disponible' : 'Erreur',
+        description: isBlocked
+          ? 'Ce jour est bloqué par le vendeur. Choisissez une autre date.'
+          : "Impossible d'envoyer la demande.",
+        variant: 'destructive',
+      });
     } finally {
       setSaving(false);
     }

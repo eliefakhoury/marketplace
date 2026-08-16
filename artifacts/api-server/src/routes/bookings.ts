@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, or, desc } from "drizzle-orm";
-import { db, bookingsTable, listingsTable, usersTable, dealersTable, dealerStaffTable } from "@workspace/db";
+import { eq, or, desc, and } from "drizzle-orm";
+import { db, bookingsTable, listingsTable, usersTable, dealersTable, dealerStaffTable, dealerBlockedSlotsTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
 
@@ -31,6 +31,30 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
     if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
     if (dealer.userId === buyer.id) { res.status(400).json({ error: "Cannot book your own dealership" }); return; }
     sellerId = dealer.userId;
+  }
+
+  // Block check — reject if the dealer has blocked that date
+  const dateOnly = new Date(scheduledAt).toISOString().slice(0, 10); // YYYY-MM-DD
+  // Resolve the dealer row's id (the listing path uses userId → dealer.id)
+  let resolvedDealerId: number | null = null;
+  if (dealerId !== undefined) {
+    resolvedDealerId = dealerId;
+  } else {
+    const dealerRow = await db.query.dealersTable.findFirst({ where: eq(dealersTable.userId, sellerId) });
+    resolvedDealerId = dealerRow?.id ?? null;
+  }
+  if (resolvedDealerId !== null) {
+    const blockedRows = await db.select({ id: dealerBlockedSlotsTable.id })
+      .from(dealerBlockedSlotsTable)
+      .where(and(
+        eq(dealerBlockedSlotsTable.dealerId, resolvedDealerId),
+        eq(dealerBlockedSlotsTable.date, dateOnly),
+      ))
+      .limit(1);
+    if (blockedRows.length > 0) {
+      res.status(409).json({ error: 'DATE_BLOCKED', message: "Ce jour n'est pas disponible pour la prise de rendez-vous. Veuillez choisir une autre date." });
+      return;
+    }
   }
 
   const [booking] = await db.insert(bookingsTable).values({
