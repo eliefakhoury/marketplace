@@ -13278,18 +13278,51 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                   <div className="flex items-center gap-2 flex-shrink-0 pt-1">
                     {unread && <span className="w-2 h-2 rounded-full bg-accent" />}
                     <span className="text-xs px-3 py-1.5 rounded-lg bg-accent text-accent-foreground font-medium">
-                      {isOpen ? 'Fermer' : 'Répondre'}
+                      Répondre
                     </span>
                   </div>
                 </button>
 
-                {/* Inline thread + reply */}
-                {isOpen && (
-                  <div className="border-t border-border bg-muted/20 px-4 py-3 space-y-3">
+
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Conversation dialog — opens over the list with the buyer clearly identified */}
+      {openConvId != null && (() => {
+        const conv = (conversations ?? []).find((c: any) => c.id === openConvId);
+        if (!conv) return null;
+        const buyerName = conv.buyerName ?? 'Acheteur';
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setOpenConvId(null)}>
+            <div className="bg-card rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden border border-border shadow-2xl" onClick={e => e.stopPropagation()}>
+              {/* Header — who you're talking to */}
+              <div className="flex items-center gap-3 px-4 py-3 border-b border-border bg-background">
+                <div className="w-10 h-10 rounded-full flex-shrink-0 flex items-center justify-center text-sm font-bold overflow-hidden bg-primary/10 text-primary border border-border">
+                  {conv.buyerAvatarUrl
+                    ? <img src={conv.buyerAvatarUrl} alt={buyerName} className="w-full h-full object-cover rounded-full" />
+                    : buyerName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold truncate">{buyerName}</p>
+                  <p className="text-xs text-accent font-medium truncate">{conv.listingTitle ?? 'Annonce'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setOpenConvId(null)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors focus:outline-none"
+                  title="Fermer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3 bg-muted/20">
                     {threadLoading ? (
                       <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
                     ) : (
-                      <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+                      <div className="space-y-3 pr-1">
                         {thread.map((m: any) => (
                           <div key={m.id} className={`flex items-end gap-2 ${m.fromBuyer ? 'justify-start' : 'justify-end flex-row-reverse'}`}>
                             {/* Avatar next to each message */}
@@ -13428,12 +13461,10 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                       </div>
                     </div>
                   </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
