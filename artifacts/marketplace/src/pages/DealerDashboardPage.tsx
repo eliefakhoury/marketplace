@@ -8798,6 +8798,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                     </DndContext>
                   ) : null}
                   {/* ── Blocs complémentaires (blog) ── */}
+                  {!onlyTab && (
                   <div className="border-t border-border/60 pt-4 space-y-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <p className="text-sm font-medium flex items-center gap-2">
@@ -8914,6 +8915,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                       </button>
                     )}
                   </div>
+                  )}
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="blog" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
@@ -9337,6 +9339,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                     </DndContext>
                   ) : null}
                   {/* ── Blocs complémentaires (guide) ── */}
+                  {!onlyTab && (
                   <div className="border-t border-border/60 pt-4 space-y-3">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                       <p className="text-sm font-medium flex items-center gap-2">
@@ -9453,6 +9456,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                       </button>
                     )}
                   </div>
+                  )}
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="guide" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
