@@ -11,7 +11,7 @@
  */
 import { logger } from "../lib/logger";
 import { slugify } from "../lib/slugify";
-import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable, carWantedAdsTable, dealerFinanceAuditTable, listingsTable } from "@workspace/db";
+import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable, carWantedAdsTable, dealerFinanceAuditTable, listingsTable, dealerStockTable } from "@workspace/db";
 import { eq, inArray, and, gte } from "drizzle-orm";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -273,6 +273,10 @@ export async function markListingSold(
         details: `Véhicule vendu : ${existing.title ?? "Annonce #" + listingId} — ${soldPrice ?? existing.price} XOF${soldPrice != null && soldPrice !== existing.price ? ` (prix affiché ${existing.price} XOF)` : ""}`,
       });
     }
+    // Marry-up: if this listing came from the dealer stock ledger, flip the stock row to sold
+    await tx.update(dealerStockTable)
+      .set({ status: "sold", updatedAt: new Date() })
+      .where(eq(dealerStockTable.listingId, listingId));
     return updated;
   });
 

@@ -1,0 +1,42 @@
+import { pgTable, serial, integer, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { dealersTable } from "./dealers";
+import { listingsTable } from "./listings";
+
+/**
+ * Live vehicle stock ledger for dealers. Two purposes: 'sale' and 'rental'
+ * (separate Excel imports). Rows can be "married up" to a marketplace listing
+ * (listing_id) — when that listing sells, the stock row flips to 'sold'.
+ */
+export const dealerStockTable = pgTable("dealer_stock", {
+  id:        serial("id").primaryKey(),
+  dealerId:  integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
+  /** sale | rental */
+  purpose:   text("purpose").notNull().default("sale"),
+  /** Normalized: uppercase, no spaces */
+  plate:     text("plate"),
+  vin:       text("vin"),
+  make:      text("make"),
+  model:     text("model"),
+  year:      integer("year"),
+  color:     text("color"),
+  /** new | used */
+  condition: text("condition"),
+  mileage:   integer("mileage"),
+  /** Asking price in XOF (sale) */
+  price:     integer("price"),
+  /** Daily rate in XOF (rental) */
+  dailyRate: integer("daily_rate"),
+  note:      text("note"),
+  /** in_stock | listed | sold */
+  status:    text("status").notNull().default("in_stock"),
+  listingId: integer("listing_id").references(() => listingsTable.id, { onDelete: "set null" }),
+  createdBy: integer("created_by"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  index("idx_dealer_stock_dealer_purpose").on(t.dealerId, t.purpose),
+  uniqueIndex("uq_dealer_stock_plate").on(t.dealerId, t.plate),
+]);
+
+export type DealerStock       = typeof dealerStockTable.$inferSelect;
+export type InsertDealerStock = typeof dealerStockTable.$inferInsert;

@@ -71,3 +71,19 @@ ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS direction text NOT NULL DEF
 ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS attachment_url text;
 ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS reminder_sent_at timestamptz;
 ALTER TABLE dealer_expenses ADD COLUMN IF NOT EXISTS invoice_id integer UNIQUE REFERENCES dealer_invoices(id) ON DELETE CASCADE;
+
+-- Vehicle stock ledger (sale + rental imports)
+CREATE TABLE IF NOT EXISTS dealer_stock (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  purpose text NOT NULL DEFAULT 'sale',
+  plate text, vin text, make text, model text, year integer, color text,
+  condition text, mileage integer, price integer, daily_rate integer, note text,
+  status text NOT NULL DEFAULT 'in_stock',
+  listing_id integer REFERENCES listings(id) ON DELETE SET NULL,
+  created_by integer,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_dealer_stock_dealer_purpose ON dealer_stock(dealer_id, purpose);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_dealer_stock_plate ON dealer_stock(dealer_id, plate) WHERE plate IS NOT NULL;

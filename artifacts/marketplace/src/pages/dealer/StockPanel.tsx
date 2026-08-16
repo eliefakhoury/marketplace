@@ -1,0 +1,352 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { Link } from 'wouter';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { customFetch } from '@workspace/api-client-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink } from 'lucide-react';
+import { fmtXof, downloadCsv } from './DealerFinanceShared';
+
+interface StockItem {
+  id: number; purpose: 'sale' | 'rental'; plate: string | null; vin: string | null;
+  make: string | null; model: string | null; year: number | null; color: string | null;
+  condition: 'new' | 'used' | null; mileage: number | null; price: number | null; dailyRate: number | null;
+  note: string | null; status: 'in_stock' | 'listed' | 'sold'; listingId: number | null; updatedAt: string;
+}
+
+const STATUS_LABELS: Record<StockItem['status'], string> = { in_stock: 'En stock', listed: 'En annonce', sold: 'Vendu' };
+const STATUS_STYLES: Record<StockItem['status'], string> = {
+  in_stock: 'bg-emerald-100 text-emerald-700',
+  listed: 'bg-blue-100 text-blue-700',
+  sold: 'bg-gray-200 text-gray-600',
+};
+
+const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '' });
+
+export default function StockPanel({ dealerId }: { dealerId: number }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const [purpose, setPurpose] = useState<'sale' | 'rental'>('sale');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | StockItem['status']>('all');
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState(emptyForm());
+  const [saving, setSaving] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const { data: items = [], isLoading } = useQuery<StockItem[]>({
+    queryKey: ['dealer-stock', dealerId, purpose],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/stock?purpose=${purpose}`),
+  });
+
+  const refresh = () => qc.invalidateQueries({ queryKey: ['dealer-stock', dealerId] });
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter(i => {
+      if (statusFilter !== 'all' && i.status !== statusFilter) return false;
+      if (!q) return true;
+      return [i.plate, i.vin, i.make, i.model, i.color, i.note].some(v => v && v.toLowerCase().includes(q));
+    });
+  }, [items, search, statusFilter]);
+
+  const counts = useMemo(() => ({
+    total: items.length,
+    inStock: items.filter(i => i.status === 'in_stock').length,
+    listed: items.filter(i => i.status === 'listed').length,
+    sold: items.filter(i => i.status === 'sold').length,
+  }), [items]);
+
+  const resetForm = () => { setForm(emptyForm()); setEditingId(null); setShowForm(false); };
+
+  const save = async () => {
+    if (!form.plate.trim() && !form.vin.trim() && !form.make.trim()) {
+      toast({ title: 'Renseignez au moins la plaque, le VIN ou la marque', variant: 'destructive' });
+      return;
+    }
+    setSaving(true);
+    try {
+      const body = JSON.stringify({
+        purpose,
+        plate: form.plate.trim() || null,
+        vin: form.vin.trim() || null,
+        make: form.make.trim() || null,
+        model: form.model.trim() || null,
+        year: form.year ? Number(form.year) : null,
+        color: form.color.trim() || null,
+        condition: form.condition || null,
+        mileage: form.mileage ? Number(form.mileage) : null,
+        price: form.price ? Number(form.price) : null,
+        dailyRate: form.dailyRate ? Number(form.dailyRate) : null,
+        note: form.note.trim() || null,
+      });
+      if (editingId != null) {
+        await customFetch(`/api/dealers/${dealerId}/stock/${editingId}`, { method: 'PATCH', body });
+      } else {
+        await customFetch(`/api/dealers/${dealerId}/stock`, { method: 'POST', body });
+      }
+      toast({ title: editingId != null ? 'Véhicule mis à jour' : 'Véhicule ajouté au stock' });
+      resetForm();
+      refresh();
+    } catch (err) {
+      const msg = err instanceof Error && /existe déjà|déjà utilisée/.test(err.message) ? err.message : 'Échec de l\u2019enregistrement';
+      toast({ title: msg, variant: 'destructive' });
+    }
+    setSaving(false);
+  };
+
+  const startEdit = (i: StockItem) => {
+    setForm({
+      plate: i.plate ?? '', vin: i.vin ?? '', make: i.make ?? '', model: i.model ?? '',
+      year: i.year != null ? String(i.year) : '', color: i.color ?? '', condition: i.condition ?? 'used',
+      mileage: i.mileage != null ? String(i.mileage) : '', price: i.price != null ? String(i.price) : '',
+      dailyRate: i.dailyRate != null ? String(i.dailyRate) : '', note: i.note ?? '',
+    });
+    setEditingId(i.id);
+    setShowForm(true);
+  };
+
+  const deleteItem = useMutation({
+    mutationFn: (id: number) => customFetch(`/api/dealers/${dealerId}/stock/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { toast({ title: 'Véhicule retiré du stock' }); refresh(); },
+    onError: () => toast({ title: 'Échec de la suppression', variant: 'destructive' }),
+  });
+
+  const importFile = async (file: File) => {
+    setImporting(true);
+    setImportErrors([]);
+    try {
+      const fd = new FormData();
+      fd.append('file', file, file.name);
+      const result = await customFetch<{ inserted: number; updated: number; skipped: number; errors: string[] }>(
+        `/api/dealers/${dealerId}/stock/import?purpose=${purpose}`, { method: 'POST', body: fd });
+      toast({ title: `Import terminé : ${result.inserted} ajouté(s), ${result.updated} mis à jour${result.skipped ? `, ${result.skipped} ignoré(s)` : ''}` });
+      setImportErrors(result.errors ?? []);
+      refresh();
+    } catch (err) {
+      toast({ title: err instanceof Error && err.message.length < 120 ? err.message : 'Échec de l\u2019import', variant: 'destructive' });
+    }
+    setImporting(false);
+  };
+
+  const downloadTemplate = async () => {
+    try {
+      const blob = await customFetch<Blob>(`/api/dealers/${dealerId}/stock/template?purpose=${purpose}`, { responseType: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = purpose === 'rental' ? 'stock-location.xlsx' : 'stock-vente.xlsx';
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast({ title: 'Échec du téléchargement du modèle', variant: 'destructive' });
+    }
+  };
+
+  const exportCsv = () => {
+    downloadCsv(`stock-${purpose === 'rental' ? 'location' : 'vente'}.csv`,
+      ['Immatriculation', 'VIN', 'Marque', 'Modèle', 'Année', 'Couleur', 'État', 'Kilométrage', purpose === 'rental' ? 'Tarif journalier' : 'Prix', 'Statut', 'Note'],
+      filtered.map(i => [i.plate, i.vin, i.make, i.model, i.year, i.color, i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '', i.mileage, purpose === 'rental' ? i.dailyRate : i.price, STATUS_LABELS[i.status], i.note]));
+  };
+
+  return (
+    <div className="space-y-4">
+      <div>
+        <h2 className="text-xl font-bold flex items-center gap-2"><Warehouse className="w-5 h-5 text-primary" /> Stock véhicules</h2>
+        <p className="text-sm text-muted-foreground">Registre vivant de votre parc : importez par Excel, puis créez vos annonces directement depuis le stock.</p>
+      </div>
+
+      {/* Purpose tabs */}
+      <div className="flex flex-wrap gap-1.5 bg-muted rounded-xl p-1 w-fit">
+        {([['sale', 'À vendre', Car], ['rental', 'Location', KeyRound]] as const).map(([id, label, Icon]) => (
+          <button key={id} type="button" onClick={() => { setPurpose(id); resetForm(); setImportErrors([]); }}
+            className={`px-4 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${purpose === id ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+            <Icon className="w-3.5 h-3.5" /> {label}
+          </button>
+        ))}
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {([['Total', counts.total, Warehouse], ['En stock', counts.inStock, Tag], ['En annonce', counts.listed, ExternalLink], ['Vendus', counts.sold, CheckCircle2]] as const).map(([label, n, Icon]) => (
+          <div key={label} className="bg-card border border-border rounded-xl p-3">
+            <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Icon className="w-3 h-3" /> {label}</p>
+            <p className="text-lg font-bold mt-0.5">{n}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex-1 min-w-[180px] max-w-xs">
+          <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input value={search} onChange={e => setSearch(e.target.value)} placeholder="Plaque, VIN, marque…" className="pl-8 h-9 text-sm" />
+        </div>
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as typeof statusFilter)}
+          className="h-9 rounded-lg border border-border bg-background px-2 text-xs">
+          <option value="all">Tous les statuts</option>
+          <option value="in_stock">En stock</option>
+          <option value="listed">En annonce</option>
+          <option value="sold">Vendus</option>
+        </select>
+        <div className="flex-1" />
+        <Button size="sm" variant="outline" onClick={downloadTemplate}>
+          <Download className="w-3.5 h-3.5 mr-1.5" /> Modèle Excel
+        </Button>
+        <Button size="sm" variant="outline" disabled={importing} onClick={() => fileRef.current?.click()}>
+          {importing ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 mr-1.5" />}
+          {importing ? 'Import…' : 'Importer Excel'}
+        </Button>
+        <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv" className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) importFile(f); }} />
+        <Button size="sm" variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
+          <Download className="w-3.5 h-3.5 mr-1.5" /> CSV
+        </Button>
+        <Button size="sm" onClick={() => { if (showForm) resetForm(); else { setForm(emptyForm()); setShowForm(true); } }}>
+          <Plus className="w-4 h-4 mr-1" /> Ajouter
+        </Button>
+      </div>
+
+      {importErrors.length > 0 && (
+        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs text-amber-800 space-y-0.5">
+          <p className="font-semibold">Lignes non importées :</p>
+          {importErrors.map((e, i) => <p key={i}>{e}</p>)}
+        </div>
+      )}
+
+      {/* Add / edit form */}
+      {showForm && (
+        <div className="bg-card border border-border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Immatriculation</label>
+            <Input value={form.plate} onChange={e => setForm(f => ({ ...f, plate: e.target.value }))} placeholder="1234AB01" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">VIN</label>
+            <Input value={form.vin} onChange={e => setForm(f => ({ ...f, vin: e.target.value }))} placeholder="Numéro de châssis" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">État</label>
+            <select value={form.condition} onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}
+              className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+              <option value="used">Occasion</option>
+              <option value="new">Neuf</option>
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Marque</label>
+            <Input value={form.make} onChange={e => setForm(f => ({ ...f, make: e.target.value }))} placeholder="Toyota" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Modèle</label>
+            <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder="Corolla" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Année</label>
+            <Input type="number" value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} placeholder="2021" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Couleur</label>
+            <Input value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} placeholder="Blanc" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Kilométrage</label>
+            <Input type="number" value={form.mileage} onChange={e => setForm(f => ({ ...f, mileage: e.target.value }))} placeholder="45000" className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">{purpose === 'rental' ? 'Tarif journalier (FCFA)' : 'Prix (FCFA)'}</label>
+            {purpose === 'rental' ? (
+              <Input type="number" value={form.dailyRate} onChange={e => setForm(f => ({ ...f, dailyRate: e.target.value }))} placeholder="35000" className="mt-1" />
+            ) : (
+              <Input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="6500000" className="mt-1" />
+            )}
+          </div>
+          <div className="sm:col-span-3">
+            <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
+            <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1" />
+          </div>
+          <div className="sm:col-span-3 flex justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={resetForm}>Annuler</Button>
+            <Button size="sm" onClick={save} disabled={saving}>
+              {saving && <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />}
+              {editingId != null ? 'Enregistrer' : 'Ajouter au stock'}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Table */}
+      <div className="bg-card border border-border rounded-xl overflow-x-auto">
+        <table className="w-full text-sm min-w-[760px]">
+          <thead>
+            <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border">
+              <th className="px-4 py-2.5 font-semibold">Plaque</th>
+              <th className="px-4 py-2.5 font-semibold">Véhicule</th>
+              <th className="px-4 py-2.5 font-semibold">Couleur</th>
+              <th className="px-4 py-2.5 font-semibold">État</th>
+              <th className="px-4 py-2.5 font-semibold text-right">Km</th>
+              <th className="px-4 py-2.5 font-semibold text-right">{purpose === 'rental' ? 'Tarif/jour' : 'Prix'}</th>
+              <th className="px-4 py-2.5 font-semibold">Statut</th>
+              <th className="px-2 py-2.5" />
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground text-sm">
+                Aucun véhicule {purpose === 'rental' ? 'de location' : 'à vendre'} dans le stock. Importez un fichier Excel ou ajoutez-en un manuellement.
+              </td></tr>
+            ) : filtered.map(i => (
+              <tr key={i.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
+                <td className="px-4 py-2.5 font-mono font-semibold whitespace-nowrap">{i.plate ?? '—'}</td>
+                <td className="px-4 py-2.5">
+                  <span className="font-medium">{[i.make, i.model].filter(Boolean).join(' ') || '—'}{i.year ? ` (${i.year})` : ''}</span>
+                  {i.vin && <span className="block text-[11px] text-muted-foreground font-mono">VIN {i.vin}</span>}
+                  {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
+                </td>
+                <td className="px-4 py-2.5">{i.color ?? '—'}</td>
+                <td className="px-4 py-2.5">{i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '—'}</td>
+                <td className="px-4 py-2.5 text-right whitespace-nowrap">{i.mileage != null ? new Intl.NumberFormat('fr-FR').format(i.mileage) : '—'}</td>
+                <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">
+                  {purpose === 'rental' ? (i.dailyRate != null ? fmtXof(i.dailyRate) : '—') : (i.price != null ? fmtXof(i.price) : '—')}
+                </td>
+                <td className="px-4 py-2.5">
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>
+                </td>
+                <td className="px-2 py-2.5 whitespace-nowrap text-right">
+                  {i.status === 'in_stock' && (
+                    <Link href={`/sell?stock=${i.id}&stockDealer=${dealerId}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline mr-2">
+                      <ExternalLink className="w-3.5 h-3.5" /> Créer l'annonce
+                    </Link>
+                  )}
+                  {i.status === 'listed' && i.listingId != null && (
+                    <Link href={`/listings/${i.listingId}`} className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:underline mr-2">
+                      Voir l'annonce
+                    </Link>
+                  )}
+                  <button onClick={() => startEdit(i)} className="text-muted-foreground hover:text-foreground p-1" aria-label="Modifier">
+                    <Pencil className="w-4 h-4" />
+                  </button>
+                  <button onClick={() => { if (confirm('Retirer ce véhicule du stock ?')) deleteItem.mutate(i.id); }}
+                    className="text-muted-foreground hover:text-destructive p-1" aria-label="Supprimer">
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        Colonnes reconnues à l'import : Immatriculation (obligatoire), VIN, Marque, Modèle, Année, Couleur, État (Neuf/Occasion), Kilométrage, {purpose === 'rental' ? 'Tarif journalier' : 'Prix'}, Note. Une plaque déjà présente met à jour la fiche existante.
+      </p>
+    </div>
+  );
+}

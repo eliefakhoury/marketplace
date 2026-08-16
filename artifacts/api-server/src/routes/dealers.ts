@@ -3,13 +3,14 @@ import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
 import { createNotification } from "../lib/notifications";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
+import * as XLSX from "xlsx";
 
 // Rate limit: max 3 leads per IP per hour
 const leadRateLimit = rateLimit({
@@ -3432,5 +3433,383 @@ Si les données sont trop limitées, dis-le honnêtement dans les textes. Ne met
     res.status(502).json({ error: "Le service d'analyse IA est temporairement indisponible" });
   }
 });
+
+
+// ════════════════════════════════════════════════════════════════════════════
+// Vehicle stock ledger (section: stock) — separate sale/rental imports (Excel)
+// ════════════════════════════════════════════════════════════════════════════
+
+const STOCK_PURPOSES = ["sale", "rental"] as const;
+type StockPurpose = typeof STOCK_PURPOSES[number];
+
+function normPlate(v: unknown): string | null {
+  if (typeof v !== "string" && typeof v !== "number") return null;
+  const p = String(v).toUpperCase().replace(/\s+/g, "").trim();
+  return p.length >= 2 && p.length <= 20 ? p : null;
+}
+function normVin(v: unknown): string | null {
+  if (typeof v !== "string" && typeof v !== "number") return null;
+  const x = String(v).toUpperCase().replace(/\s+/g, "");
+  return x.length >= 5 && x.length <= 20 ? x : null;
+}
+function normStr(v: unknown, max = 100): string | null {
+  if (v == null) return null;
+  const x = String(v).trim();
+  return x ? x.slice(0, max) : null;
+}
+function normInt(v: unknown, min: number, max: number): number | null {
+  if (v == null || v === "") return null;
+  const n = Number(String(v).replace(/[\s,]/g, ""));
+  return Number.isFinite(n) && n >= min && n <= max ? Math.round(n) : null;
+}
+function normCondition(v: unknown): "new" | "used" | null {
+  if (typeof v !== "string") return null;
+  const x = v.trim().toLowerCase();
+  if (["new", "neuf", "neuve", "nouveau"].includes(x)) return "new";
+  if (["used", "occasion", "occas", "usagé", "usage", "ancien", "old"].includes(x)) return "used";
+  return null;
+}
+
+/** Map a tolerant set of French/English column headers to canonical field names. */
+const STOCK_HEADER_MAP: Record<string, string> = {
+  "immatriculation": "plate", "plaque": "plate", "immat": "plate", "plate": "plate", "numero": "plate", "n° plaque": "plate",
+  "vin": "vin", "chassis": "vin", "châssis": "vin", "n° de série": "vin", "numéro de série": "vin",
+  "marque": "make", "make": "make",
+  "modele": "model", "modèle": "model", "model": "model",
+  "annee": "year", "année": "year", "year": "year",
+  "couleur": "color", "color": "color",
+  "etat": "condition", "état": "condition", "condition": "condition", "neuf/occasion": "condition",
+  "kilometrage": "mileage", "kilométrage": "mileage", "km": "mileage", "mileage": "mileage",
+  "prix": "price", "price": "price", "prix de vente": "price",
+  "tarif journalier": "dailyRate", "tarif": "dailyRate", "prix/jour": "dailyRate", "daily rate": "dailyRate", "location/jour": "dailyRate",
+  "note": "note", "notes": "note", "remarque": "note", "commentaire": "note",
+};
+
+type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null };
+
+function parseStockRow(raw: Record<string, unknown>): StockRowInput {
+  const mapped: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const key = STOCK_HEADER_MAP[k.trim().toLowerCase()];
+    if (key && mapped[key] === undefined) mapped[key] = v;
+  }
+  return {
+    plate: normPlate(mapped.plate),
+    vin: normVin(mapped.vin),
+    make: normStr(mapped.make, 60),
+    model: normStr(mapped.model, 80),
+    year: normInt(mapped.year, 1900, 2100),
+    color: normStr(mapped.color, 40),
+    condition: normCondition(mapped.condition),
+    mileage: normInt(mapped.mileage, 0, 5_000_000),
+    price: normInt(mapped.price, 0, 10_000_000_000),
+    dailyRate: normInt(mapped.dailyRate, 0, 100_000_000),
+    note: normStr(mapped.note, 500),
+  };
+}
+
+/** Read a multipart body and return the first file part as a raw Buffer (binary-safe). */
+function extractMultipartBinary(req: import("express").Request, maxBytes: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const contentType = req.headers["content-type"] ?? "";
+    const m = contentType.match(/boundary=([^\s;]+)/);
+    if (!m) { reject(new Error("Missing multipart boundary")); return; }
+    const delim = Buffer.from(`--${m[1]}`);
+    const chunks: Buffer[] = [];
+    let size = 0;
+    req.on("data", (c: Buffer) => {
+      size += c.length;
+      if (size > maxBytes + 10_000) { reject(new Error("FILE_TOO_LARGE")); req.destroy(); return; }
+      chunks.push(c);
+    });
+    req.on("error", reject);
+    req.on("end", () => {
+      try {
+        const body = Buffer.concat(chunks);
+        let start = body.indexOf(delim);
+        while (start !== -1) {
+          const headerEnd = body.indexOf("\r\n\r\n", start);
+          if (headerEnd === -1) break;
+          const headers = body.slice(start, headerEnd).toString("utf8");
+          if (/filename=/i.test(headers)) {
+            const contentStart = headerEnd + 4;
+            const next = body.indexOf(delim, contentStart);
+            const contentEnd = next === -1 ? body.length : next - 2; // strip trailing \r\n
+            const buf = body.slice(contentStart, contentEnd);
+            if (buf.length > maxBytes) { reject(new Error("FILE_TOO_LARGE")); return; }
+            resolve(buf);
+            return;
+          }
+          start = body.indexOf(delim, headerEnd);
+        }
+        reject(new Error("No file part found"));
+      } catch (err) { reject(err); }
+    });
+  });
+}
+
+function stockPurposeParam(req: import("express").Request): StockPurpose | null {
+  const p = typeof req.query.purpose === "string" ? req.query.purpose : "";
+  return (STOCK_PURPOSES as readonly string[]).includes(p) ? (p as StockPurpose) : null;
+}
+
+// GET /dealers/:dealerId/stock?purpose=sale|rental&status=
+router.get("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "annonces"]);
+  if (!dealer) return;
+  const conds = [eq(dealerStockTable.dealerId, dealer.id)];
+  const purpose = stockPurposeParam(req);
+  if (purpose) conds.push(eq(dealerStockTable.purpose, purpose));
+  const st = typeof req.query.status === "string" && ["in_stock", "listed", "sold"].includes(req.query.status) ? req.query.status : null;
+  if (st) conds.push(eq(dealerStockTable.status, st));
+  const rows = await db.select().from(dealerStockTable).where(and(...conds)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
+  res.json(rows);
+});
+
+// GET /dealers/:dealerId/stock/template?purpose= — downloadable Excel import template
+router.get("/dealers/:dealerId/stock/template", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "annonces"]);
+  if (!dealer) return;
+  const purpose = stockPurposeParam(req) ?? "sale";
+  const headers = purpose === "rental"
+    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Note"]
+    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Note"];
+  const example = purpose === "rental"
+    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, ""]
+    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, ""];
+  const ws = XLSX.utils.aoa_to_sheet([headers, example]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, purpose === "rental" ? "Stock location" : "Stock vente");
+  const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+  res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  res.setHeader("Content-Disposition", `attachment; filename="stock-${purpose === "rental" ? "location" : "vente"}.xlsx"`);
+  res.send(buf);
+});
+
+// GET /dealers/:dealerId/stock/:stockId — single row (used by the sell-form prefill)
+router.get("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "annonces"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [row] = await db.select().from(dealerStockTable)
+    .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+  if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
+  res.json(row);
+});
+
+function validateStockBody(res: Response, body: Record<string, unknown>, partial: boolean): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  const fail = (msg: string) => { res.status(400).json({ error: msg }); return null; };
+  if (body.purpose !== undefined) {
+    if (!(STOCK_PURPOSES as readonly string[]).includes(body.purpose as string)) return fail("purpose invalide (sale|rental)");
+    out.purpose = body.purpose;
+  } else if (!partial) return fail("purpose requis (sale|rental)");
+  if (body.plate !== undefined) {
+    if (body.plate === null || body.plate === "") out.plate = null;
+    else { const pl = normPlate(body.plate); if (!pl) return fail("Immatriculation invalide"); out.plate = pl; }
+  }
+  if (body.vin !== undefined) out.vin = body.vin === null || body.vin === "" ? null : normVin(body.vin);
+  for (const [k, max] of [["make", 60], ["model", 80], ["color", 40]] as const) {
+    if (body[k] !== undefined) out[k] = normStr(body[k], max);
+  }
+  if (body.condition !== undefined) out.condition = body.condition === null || body.condition === "" ? null : (normCondition(body.condition) ?? undefined);
+  if (out.condition === undefined && body.condition) return fail("État invalide (neuf|occasion)");
+  if (body.year !== undefined) out.year = normInt(body.year, 1900, 2100);
+  if (body.mileage !== undefined) out.mileage = normInt(body.mileage, 0, 5_000_000);
+  if (body.price !== undefined) out.price = normInt(body.price, 0, 10_000_000_000);
+  if (body.dailyRate !== undefined) out.dailyRate = normInt(body.dailyRate, 0, 100_000_000);
+  if (body.note !== undefined) out.note = normStr(body.note, 500);
+  if (body.status !== undefined) {
+    if (!["in_stock", "listed", "sold"].includes(body.status as string)) return fail("Statut invalide");
+    out.status = body.status;
+  }
+  if (body.listingId !== undefined) out.listingId = body.listingId === null ? null : (Number.isInteger(Number(body.listingId)) ? Number(body.listingId) : null);
+  return out;
+}
+
+function isUniquePlateViolation(err: unknown): boolean {
+  // Drizzle wraps the pg error; the unique-violation code/constraint may live on the error or its cause
+  const check = (e: unknown): boolean => {
+    if (typeof e !== "object" || e === null) return false;
+    const o = e as { code?: string; constraint?: string; constraint_name?: string; message?: string; cause?: unknown };
+    if (o.constraint === "uq_dealer_stock_plate" || o.constraint_name === "uq_dealer_stock_plate") return true;
+    if (typeof o.message === "string" && o.message.includes("uq_dealer_stock_plate")) return true;
+    if (o.code === "23505" && typeof o.message === "string" && o.message.includes("dealer_stock")) return true;
+    return check(o.cause);
+  };
+  return check(err);
+}
+
+// POST /dealers/:dealerId/stock — add a vehicle manually
+router.post("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock"]);
+  if (!dealer) return;
+  const user = (req as AuthenticatedRequest).user;
+  const body = validateStockBody(res, req.body ?? {}, false);
+  if (!body) return;
+  if (!body.make && !body.model && !body.plate && !body.vin) { res.status(400).json({ error: "Renseignez au moins la marque/modèle, la plaque ou le VIN" }); return; }
+  try {
+    const [row] = await db.insert(dealerStockTable).values({
+      dealerId: dealer.id,
+      createdBy: user.id,
+      ...(body as object),
+    } as typeof dealerStockTable.$inferInsert).returning();
+    res.status(201).json(row);
+  } catch (err) {
+    if (isUniquePlateViolation(err)) { res.status(409).json({ error: `Un véhicule avec la plaque ${body.plate} existe déjà dans le stock` }); return; }
+    throw err;
+  }
+});
+
+// PATCH /dealers/:dealerId/stock/:stockId — full edits require the 'stock' section
+router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const patch = validateStockBody(res, req.body ?? {}, true);
+  if (!patch) return;
+  if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
+  // A stock row may only be linked to a listing of the SAME dealer
+  if (patch.listingId != null) {
+    const [lst] = await db.select({ id: listingsTable.id, dealerId: listingsTable.dealerId })
+      .from(listingsTable).where(eq(listingsTable.id, patch.listingId as number)).limit(1);
+    if (!lst || lst.dealerId !== dealer.id) { res.status(400).json({ error: "Cette annonce n'appartient pas à votre concession" }); return; }
+  }
+  try {
+    const [current] = await db.select({ status: dealerStockTable.status, listingId: dealerStockTable.listingId })
+      .from(dealerStockTable)
+      .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+    if (!current) { res.status(404).json({ error: "Stock item not found" }); return; }
+    // 'sold' is terminal while the linked listing is actually sold — prevents
+    // un-selling the ledger out from under a completed sale.
+    if (current.status === "sold" && patch.status !== undefined && patch.status !== "sold" && current.listingId != null) {
+      const [lst] = await db.select({ status: listingsTable.status }).from(listingsTable)
+        .where(eq(listingsTable.id, current.listingId)).limit(1);
+      if (lst?.status === "sold") { res.status(409).json({ error: "Ce véhicule est lié à une annonce vendue — le statut ne peut pas être modifié" }); return; }
+    }
+    const [row] = await db.update(dealerStockTable)
+      .set({ ...(patch as object), updatedAt: new Date() })
+      .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
+      .returning();
+    if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
+    res.json(row);
+  } catch (err) {
+    if (isUniquePlateViolation(err)) { res.status(409).json({ error: "Cette plaque est déjà utilisée par un autre véhicule du stock" }); return; }
+    throw err;
+  }
+});
+
+// POST /dealers/:dealerId/stock/:stockId/link — marry a stock row up to a listing.
+// Narrow operation allowed to 'annonces' staff too (they create the listings).
+// Conditional update: never relinks a row that has already been sold.
+router.post("/dealers/:dealerId/stock/:stockId/link", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "annonces"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  const listingId = Number((req.body ?? {}).listingId);
+  if (!Number.isInteger(stockId) || !Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [lst] = await db.select({ id: listingsTable.id, dealerId: listingsTable.dealerId })
+    .from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+  if (!lst || lst.dealerId !== dealer.id) { res.status(400).json({ error: "Cette annonce n'appartient pas à votre concession" }); return; }
+  const [row] = await db.update(dealerStockTable)
+    .set({ listingId, status: "listed", updatedAt: new Date() })
+    .where(and(
+      eq(dealerStockTable.id, stockId),
+      eq(dealerStockTable.dealerId, dealer.id),
+      ne(dealerStockTable.status, "sold"),
+    ))
+    .returning();
+  if (!row) { res.status(409).json({ error: "Véhicule introuvable ou déjà vendu" }); return; }
+  res.json(row);
+});
+
+// DELETE /dealers/:dealerId/stock/:stockId
+router.delete("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock"]);
+  if (!dealer) return;
+  const stockId = Number(req.params.stockId);
+  if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const [row] = await db.delete(dealerStockTable)
+    .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
+    .returning();
+  if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
+  res.json({ ok: true });
+});
+
+// POST /dealers/:dealerId/stock/import?purpose=sale|rental — Excel (.xlsx/.xls/.csv) upload
+router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock"]);
+  if (!dealer) return;
+  const user = (req as AuthenticatedRequest).user;
+  const purpose = stockPurposeParam(req);
+  if (!purpose) { res.status(400).json({ error: "purpose requis (sale|rental)" }); return; }
+
+  const declaredLen = Number(req.headers["content-length"] ?? 0);
+  if (declaredLen > 5.5 * 1024 * 1024) { res.status(400).json({ error: "Fichier trop volumineux (max 5 Mo)" }); return; }
+  let buf: Buffer;
+  try {
+    buf = await extractMultipartBinary(req, 5 * 1024 * 1024);
+  } catch (err) {
+    const msg = err instanceof Error && err.message === "FILE_TOO_LARGE" ? "Fichier trop volumineux (max 5 Mo)" : "Fichier manquant ou envoi invalide";
+    res.status(400).json({ error: msg });
+    return;
+  }
+
+  let rawRows: Record<string, unknown>[];
+  try {
+    const wb = XLSX.read(buf, { type: "buffer", sheetRows: 2002, dense: true });
+    const sheet = wb.Sheets[wb.SheetNames[0]];
+    if (!sheet) { res.status(400).json({ error: "Le fichier ne contient aucune feuille" }); return; }
+    rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: null });
+  } catch {
+    res.status(400).json({ error: "Impossible de lire le fichier — utilisez un fichier Excel (.xlsx) ou CSV" });
+    return;
+  }
+  if (rawRows.length === 0) { res.status(400).json({ error: "Le fichier est vide (aucune ligne sous les en-têtes)" }); return; }
+  if (rawRows.length > 2000) { res.status(400).json({ error: "Maximum 2000 lignes par import" }); return; }
+
+  let inserted = 0, updated = 0, skipped = 0;
+  const errors: string[] = [];
+  await db.transaction(async (tx) => {
+    for (let i = 0; i < rawRows.length; i++) {
+      const parsed = parseStockRow(rawRows[i]);
+      const line = i + 2; // 1-based + header row
+      if (!parsed.plate && !parsed.vin && !parsed.make && !parsed.model) { skipped++; continue; }
+      if (!parsed.plate) {
+        errors.push(`Ligne ${line} : immatriculation manquante`);
+        skipped++;
+        continue;
+      }
+      const [existing] = await tx.select({ id: dealerStockTable.id, status: dealerStockTable.status, purpose: dealerStockTable.purpose }).from(dealerStockTable)
+        .where(and(eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.plate, parsed.plate))).limit(1);
+      const fields = {
+        purpose,
+        vin: parsed.vin, make: parsed.make, model: parsed.model, year: parsed.year,
+        color: parsed.color, condition: parsed.condition, mileage: parsed.mileage,
+        price: parsed.price, dailyRate: parsed.dailyRate, note: parsed.note,
+      };
+      if (existing && existing.purpose !== purpose) {
+        errors.push(`Ligne ${line} : la plaque ${parsed.plate} est déjà dans le stock ${existing.purpose === "rental" ? "location" : "vente"} — retirez-la d'abord pour la déplacer`);
+        skipped++;
+        continue;
+      }
+      if (existing) {
+        // Re-importing a sold plate = the vehicle was re-acquired: back in stock, unlinked
+        const restock = existing.status === "sold" ? { status: "in_stock" as const, listingId: null } : {};
+        await tx.update(dealerStockTable).set({ ...fields, ...restock, updatedAt: new Date() }).where(eq(dealerStockTable.id, existing.id));
+        updated++;
+      } else {
+        await tx.insert(dealerStockTable).values({ dealerId: dealer.id, plate: parsed.plate, createdBy: user.id, ...fields });
+        inserted++;
+      }
+    }
+    await logFinanceAudit(tx, dealer.id, user, "imported", "stock", null,
+      `Import stock ${purpose === "rental" ? "location" : "vente"} : ${inserted} ajouté(s), ${updated} mis à jour, ${skipped} ignoré(s)`);
+  });
+  res.json({ inserted, updated, skipped, errors: errors.slice(0, 50) });
+});
+
 
 export default router;

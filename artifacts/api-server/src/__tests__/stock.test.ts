@@ -1,0 +1,244 @@
+/**
+ * Dealer vehicle stock ledger:
+ *  - Excel import (xlsx) with tolerant French headers, upsert by plate
+ *  - CRUD + plate uniqueness per dealer
+ *  - Marry-up: marking a linked listing sold flips the stock row to 'sold'
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import request from "supertest";
+import crypto from "node:crypto";
+import * as XLSX from "xlsx";
+import app from "../app.js";
+import {
+  db,
+  dealersTable,
+  dealerStockTable,
+  listingsTable,
+  sessionsTable,
+  usersTable,
+} from "@workspace/db";
+import { eq } from "@workspace/db";
+
+vi.mock("web-push", () => ({
+  default: { setVapidDetails: vi.fn(), sendNotification: vi.fn().mockResolvedValue({ statusCode: 201 }) },
+}));
+vi.mock("../lib/twilio.js", () => ({
+  sendWhatsAppOtp: vi.fn().mockResolvedValue(undefined),
+  sendSms: vi.fn().mockResolvedValue(undefined),
+  generateOtp: vi.fn().mockReturnValue("123456"),
+  twilioConfigured: false,
+}));
+
+async function createUser() {
+  const phone = `+2250${Math.floor(Math.random() * 1e9)}`;
+  const [user] = await db.insert(usersTable).values({ phone, role: "user" }).returning();
+  return user;
+}
+
+async function createSession(userId: number) {
+  const token = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const [session] = await db.insert(sessionsTable).values({ userId, token, expiresAt }).returning();
+  return session;
+}
+
+async function createDealer(userId: number) {
+  const [dealer] = await db.insert(dealersTable).values({
+    userId,
+    name: `Stock Test Dealer ${crypto.randomUUID().slice(0, 8)}`,
+    location: "Abidjan",
+    status: "approved",
+  } as typeof dealersTable.$inferInsert).returning();
+  return dealer;
+}
+
+function xlsxBuffer(rows: (string | number | null)[][]): Buffer {
+  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Stock");
+  return XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+}
+
+let userIds: number[] = [];
+let dealerIds: number[] = [];
+let listingIds: number[] = [];
+
+beforeEach(() => { userIds = []; dealerIds = []; listingIds = []; });
+
+afterEach(async () => {
+  for (const id of dealerIds) {
+    await db.delete(dealerStockTable).where(eq(dealerStockTable.dealerId, id));
+    // dealer_finance_audit is append-only; rows are removed via the dealer FK cascade below
+  }
+  for (const id of listingIds) await db.delete(listingsTable).where(eq(listingsTable.id, id));
+  for (const id of dealerIds) await db.delete(dealersTable).where(eq(dealersTable.id, id));
+  for (const id of userIds) await db.delete(usersTable).where(eq(usersTable.id, id));
+});
+
+describe("dealer stock ledger", () => {
+  it("imports an Excel file with French headers, normalizes values, and upserts by plate", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const buf = xlsxBuffer([
+      ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Note"],
+      ["1234 ab 01", "vf1rfb00x12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", "45 000", "6 500 000", "1er lot"],
+      [null, "NOPLATEVIN123", "Kia", "Rio", 2020, null, "Neuf", null, null, null], // missing plate → error line
+      ["5678CD01", null, "Suzuki", "Swift", "2018", "Rouge", "neuf", 12000, 4200000, null],
+    ]);
+
+    const res = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/import?purpose=sale`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .attach("file", buf, "stock.xlsx");
+    expect(res.status).toBe(200);
+    expect(res.body.inserted).toBe(2);
+    expect(res.body.updated).toBe(0);
+    expect(res.body.skipped).toBe(1);
+    expect(res.body.errors.length).toBe(1);
+
+    const list = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock?purpose=sale`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(list.body.length).toBe(2);
+    const corolla = list.body.find((r: { plate: string }) => r.plate === "1234AB01");
+    expect(corolla).toMatchObject({ vin: "VF1RFB00X12345678", make: "Toyota", year: 2021, condition: "used", mileage: 45000, price: 6500000, status: "in_stock" });
+    const swift = list.body.find((r: { plate: string }) => r.plate === "5678CD01");
+    expect(swift.condition).toBe("new");
+
+    // Re-import same plate → update, not duplicate
+    const buf2 = xlsxBuffer([
+      ["Immatriculation", "Marque", "Modèle", "Prix"],
+      ["1234AB01", "Toyota", "Corolla", 6_000_000],
+    ]);
+    const res2 = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/import?purpose=sale`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .attach("file", buf2, "stock.xlsx");
+    expect(res2.body).toMatchObject({ inserted: 0, updated: 1 });
+
+    const list2 = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock?purpose=sale`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(list2.body.length).toBe(2);
+    expect(list2.body.find((r: { plate: string }) => r.plate === "1234AB01").price).toBe(6_000_000);
+  });
+
+  it("keeps sale and rental imports separate and serves purpose-specific templates", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const buf = xlsxBuffer([
+      ["Immatriculation", "Marque", "Modèle", "Tarif journalier"],
+      ["9999ZZ01", "Hyundai", "Accent", 30000],
+    ]);
+    const res = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/import?purpose=rental`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .attach("file", buf, "location.xlsx");
+    expect(res.body.inserted).toBe(1);
+
+    const rental = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock?purpose=rental`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(rental.body.length).toBe(1);
+    expect(rental.body[0].dailyRate).toBe(30000);
+
+    const sale = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock?purpose=sale`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(sale.body.length).toBe(0);
+
+    const tpl = await request(app)
+      .get(`/api/dealers/${dealer.id}/stock/template?purpose=rental`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(tpl.status).toBe(200);
+    expect(tpl.headers["content-type"]).toContain("spreadsheetml");
+  });
+
+  it("rejects duplicate plates on manual create and flips the stock row to sold with its listing", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const created = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ purpose: "sale", plate: "ab 123 cd", make: "Peugeot", model: "208", price: 5_000_000 });
+    expect(created.status).toBe(201);
+    expect(created.body.plate).toBe("AB123CD");
+
+    const dup = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ purpose: "sale", plate: "AB123CD", make: "Peugeot" });
+    expect(dup.status).toBe(409);
+
+    // Marry up to a live listing, then mark it sold
+    const [listing] = await db.insert(listingsTable).values({
+      userId: owner.id, dealerId: dealer.id, title: "Peugeot 208 2020",
+      make: "Peugeot", model: "208", year: 2020, price: 5_000_000,
+      location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "live", durationDays: 30,
+    }).returning();
+    listingIds.push(listing.id);
+
+    const linked = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/${created.body.id}/link`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ listingId: listing.id });
+    expect(linked.body.status).toBe("listed");
+
+    // Cannot link to a listing of another dealer
+    const otherOwner = await createUser();
+    userIds.push(otherOwner.id);
+    const otherDealer = await createDealer(otherOwner.id);
+    dealerIds.push(otherDealer.id);
+    const [foreignListing] = await db.insert(listingsTable).values({
+      userId: otherOwner.id, dealerId: otherDealer.id, title: "Foreign",
+      make: "Honda", model: "Civic", year: 2019, price: 4_000_000,
+      location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "live", durationDays: 30,
+    }).returning();
+    listingIds.push(foreignListing.id);
+    const crossLink = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/${created.body.id}/link`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ listingId: foreignListing.id });
+    expect(crossLink.status).toBe(400);
+
+    const soldRes = await request(app)
+      .post(`/api/listings/${listing.id}/sold`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({});
+    expect([200, 201]).toContain(soldRes.status);
+
+    const [stockRow] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, created.body.id));
+    expect(stockRow.status).toBe("sold");
+
+    // sold is terminal for linking
+    const relink = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/${created.body.id}/link`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ listingId: listing.id });
+    expect(relink.status).toBe(409);
+
+    // importing the same plate under the other purpose is rejected, not moved
+    const buf = xlsxBuffer([["Immatriculation", "Marque"], ["AB123CD", "Peugeot"]]);
+    const crossImport = await request(app)
+      .post(`/api/dealers/${dealer.id}/stock/import?purpose=rental`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .attach("file", buf, "stock.xlsx");
+    expect(crossImport.body.inserted).toBe(0);
+    expect(crossImport.body.skipped).toBe(1);
+    expect(crossImport.body.errors.length).toBe(1);
+  });
+});

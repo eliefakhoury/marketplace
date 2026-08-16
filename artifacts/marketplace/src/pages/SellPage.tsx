@@ -1046,6 +1046,40 @@ export default function SellPage() {
   const wizardVideoInputRef = useRef<HTMLInputElement>(null);
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
+
+  // ── Prefill from the dealer stock ledger (?stock=<id>&stockDealer=<dealerId>) ──
+  const [stockSource, setStockSource] = useState<{ dealerId: number; stockId: number } | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const sid = Number(params.get('stock'));
+    const did = Number(params.get('stockDealer'));
+    if (!Number.isInteger(sid) || sid <= 0 || !Number.isInteger(did) || did <= 0 || !token) return;
+    (async () => {
+      try {
+        const res = await fetch(`/api/dealers/${did}/stock/${sid}`, { headers: { Authorization: `Bearer ${token}` } });
+        if (!res.ok) return;
+        const item = await res.json();
+        setStockSource({ dealerId: did, stockId: sid });
+        setFormData(f => ({
+          ...f,
+          make: item.make ?? f.make,
+          model: item.model ?? f.model,
+          year: item.year != null ? String(item.year) : f.year,
+          color: item.color ?? f.color,
+          mileage: item.mileage != null ? String(item.mileage) : f.mileage,
+          condition: item.condition ?? f.condition,
+          vin: item.vin ?? f.vin,
+          listingType: item.purpose === 'rental' ? 'rental' : f.listingType,
+          price: item.purpose !== 'rental' && item.price != null ? String(item.price) : f.price,
+          dailyRate: item.purpose === 'rental' && item.dailyRate != null ? String(item.dailyRate) : f.dailyRate,
+        }));
+        if (item.make) setExtraMakes(prev => prev.includes(item.make) ? prev : [...prev, item.make]);
+        if (item.make && item.model) setExtraModels(prev => ({ ...prev, [item.make]: [...new Set([...(prev[item.make] ?? []), item.model])] }));
+        toast({ title: 'Formulaire pré-rempli depuis votre stock', description: [item.make, item.model, item.plate].filter(Boolean).join(' · ') });
+      } catch { /* prefill is best-effort */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token]);
   const [feeMap, setFeeMap] = useState<FeeMap>({});
 
   useEffect(() => {
@@ -1364,6 +1398,17 @@ export default function SellPage() {
           } as any
         }, { onSuccess: resolve, onError: reject });
       });
+
+      // Marry the new listing up to its stock-ledger row (best-effort)
+      if (stockSource) {
+        try {
+          await fetch(`/api/dealers/${stockSource.dealerId}/stock/${stockSource.stockId}/link`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+            body: JSON.stringify({ listingId: listing.id }),
+          });
+        } catch { /* the stock row can be linked manually later */ }
+      }
 
       const orderedImages = mainImageId
         ? [...images.filter(m => m.id === mainImageId), ...images.filter(m => m.id !== mainImageId)]

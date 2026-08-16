@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { DealerMarketplaceContent } from '@/pages/DealerMarketplacePage';
 import AccountsPanel from '@/pages/dealer/AccountsPanel';
+import StockPanel from './dealer/StockPanel';
 import ReportingPanel from '@/pages/dealer/ReportingPanel';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { BUYER_PAYMENT_METHODS } from '@/data/paymentMethods';
@@ -31,6 +32,7 @@ import {
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, AlertTriangle, ArrowUpDown, HelpCircle,
   Download, FileUp, TrendingUp, Calendar, Minus, KeyRound,
+  Warehouse,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -9792,12 +9794,13 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'compta' | 'rapports';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'compta' | 'rapports' | 'stock';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
   { id: 'dashboard',   label: 'Tableau de bord',  icon: LayoutDashboard },
   { id: 'annonces',    label: 'Annonces',         icon: Car },
+  { id: 'stock',       label: 'Stock véhicules',  icon: Warehouse },
   { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
   { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
@@ -9825,7 +9828,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace', 'compta', 'rapports'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stock', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace', 'compta', 'rapports'];
 // Contenu — blog & guide posts
 const CONTENT_SECTIONS: Section[] = ['blog', 'guide'];
 // Team / subscription categories
@@ -11384,6 +11387,7 @@ const STAFF_SECTIONS: { id: Section; label: string }[] = [
   { id: 'pages',       label: 'Pages' },
   { id: 'content',     label: 'Contenu' },
   { id: 'annonces',    label: 'Annonces' },
+  { id: 'stock',       label: 'Stock véhicules' },
   { id: 'rendez-vous', label: 'Rendez-vous' },
   { id: 'leads',       label: 'Leads' },
   { id: 'stats',       label: 'Statistiques' },
@@ -14392,7 +14396,7 @@ export default function DealerDashboardPage() {
   const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
-  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','compta','rapports'];
+  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','stock','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','compta','rapports'];
   const [section, setSection] = useState<Section>(() =>
     ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
@@ -14913,6 +14917,7 @@ export default function DealerDashboardPage() {
 
           {/* ── COMPTES ── */}
           {section === 'compta' && hasDealer && dealerId && <AccountsPanel dealerId={dealerId} />}
+          {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} />}
 
           {/* ── FINANCES & RAPPORTS ── */}
           {section === 'rapports' && hasDealer && dealerId && <ReportingPanel dealerId={dealerId} />}
