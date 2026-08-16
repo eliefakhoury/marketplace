@@ -100,11 +100,11 @@ function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staff
     setSaving(true);
     setError('');
     try {
-      const r = await customFetch(`/api/dealers/${dealerId}/staff/me/pin`, {
+      // customFetch resolves on 2xx and throws ApiError otherwise
+      await customFetch(`/api/dealers/${dealerId}/staff/me/pin`, {
         method: 'PUT',
         body: JSON.stringify({ pin: p1 }),
-      }) as Response;
-      if (!r.ok) throw new Error();
+      });
       toast({ title: 'Code PIN enregistré', description: 'Votre code PIN est maintenant actif.' });
       onDone();
     } catch {
@@ -181,13 +181,15 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
     setVerifying(true);
     setError('');
     try {
-      const r = await customFetch(`/api/dealers/${dealerId}/staff/me/pin/verify`, {
+      // customFetch resolves on 2xx and throws ApiError (with .status) otherwise
+      await customFetch(`/api/dealers/${dealerId}/staff/me/pin/verify`, {
         method: 'POST',
         body: JSON.stringify({ pin: code }),
-      }) as Response;
-      if (r.ok) {
-        onUnlock();
-      } else {
+      });
+      onUnlock();
+    } catch (err: any) {
+      if (typeof err?.status === 'number' && err.status >= 400 && err.status < 500) {
+        // Wrong PIN
         const newAttempts = attempts + 1;
         setAttempts(newAttempts);
         setPin(['', '', '', '']);
@@ -197,10 +199,10 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
         } else {
           setError(`Code incorrect. ${MAX_ATTEMPTS - newAttempts} tentative${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''} restante${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''}.`);
         }
+      } else {
+        setError('Erreur réseau. Réessayez.');
+        setPin(['', '', '', '']);
       }
-    } catch {
-      setError('Erreur réseau. Réessayez.');
-      setPin(['', '', '', '']);
     } finally {
       setVerifying(false);
     }
@@ -272,18 +274,20 @@ export default function StaffPinGate({ children }: { children: React.ReactNode }
     }
     let stale = false;
     setState('init');
-    (customFetch(`/api/dealers/${dealerId}/staff/me`) as Promise<Response>)
-      .then(async r => {
-        if (stale) return;
-        if (r.status === 404) { setState('skip'); return; }
-        if (!r.ok) { setState('error'); return; }
-        const data: any = await r.json();
+    // customFetch returns the parsed body on 2xx and throws ApiError (with .status) otherwise.
+    (customFetch(`/api/dealers/${dealerId}/staff/me`) as Promise<any>)
+      .then((data: any) => {
         if (stale) return;
         if (!data?.id) { setState('skip'); return; }
         setStaffId(data.id);
         setState(data.hasPin ? 'locked' : 'setup');
       })
-      .catch(() => { if (!stale) setState('error'); });
+      .catch((err: any) => {
+        if (stale) return;
+        // Definitive "no staff record" → gate doesn't apply. Anything else fails closed.
+        if (err?.status === 404) { setState('skip'); return; }
+        setState('error');
+      });
     return () => { stale = true; };
   }, [dealerId, dealerLoading, dealerError, user?.id, isAuthenticated, authLoading, retryTick]);
 
