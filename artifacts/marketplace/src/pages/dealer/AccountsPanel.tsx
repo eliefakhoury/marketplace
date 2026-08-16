@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
@@ -183,10 +183,59 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [docSale, setDocSale] = useState<Sale | null>(null);
   const [docForm, setDocForm] = useState({ buyer: '', buyerPhone: '', price: '', conditions: '', genInvoice: true, genConsent: true, recordInvoice: true });
   const [docGenerating, setDocGenerating] = useState(false);
+  // Data pack keyed by sale id so a stale response can never leak into another sale's
+  // dialog or documents (generation refuses a pack whose saleId doesn't match).
+  const [docPack, setDocPack] = useState<{ saleId: number; data: Record<string, unknown> } | null>(null);
+  const docSaleIdRef = useRef<number | null>(null);
+  const [docPreviewKind, setDocPreviewKind] = useState<'invoice' | 'consent'>('invoice');
   const openDocDialog = (sl: Sale) => {
     setDocSale(sl);
+    setDocPack(null);
+    docSaleIdRef.current = sl.id;
+    setDocPreviewKind('invoice');
     const invSt = structOf('invoice');
-    setDocForm({ buyer: '', buyerPhone: '', price: String(sl.soldPrice ?? sl.price), conditions: invSt?.conditions || 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.', genInvoice: true, genConsent: true, recordInvoice: true });
+    const initPrice = String(sl.soldPrice ?? sl.price);
+    const initConditions = invSt?.conditions || 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.';
+    setDocForm({ buyer: '', buyerPhone: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true });
+    // Pre-populate from the sale data pack: linked invoice (buyer, phone, price) and
+    // the warranty/conditions entered when the vehicle was put up for sale.
+    // Only untouched fields are filled — user edits are never overwritten.
+    customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${sl.id}`).then(data => {
+      if (docSaleIdRef.current !== sl.id) return; // dialog moved on — drop stale response
+      setDocPack({ saleId: sl.id, data });
+      const inv = data.invoice as { number?: string; customerName?: string; customerPhone?: string | null; amount?: number } | null;
+      const garantie = String(data.garantie ?? '').trim();
+      setDocForm(f => ({
+        ...f,
+        buyer: f.buyer || inv?.customerName || '',
+        buyerPhone: f.buyerPhone || inv?.customerPhone || '',
+        price: inv?.amount && f.price === initPrice ? String(inv.amount) : f.price,
+        conditions: garantie && f.conditions === initConditions ? garantie + '\n' + initConditions : f.conditions,
+      }));
+    }).catch(() => null);
+  };
+  // Shared var-builder so the live preview matches the printed output exactly
+  const buildDocVars = (data: Record<string, unknown>, num: string): Record<string, string> => ({
+    numero: num,
+    concession: String(data.concession ?? ''),
+    concession_adresse: String(data.concession_adresse ?? ''),
+    date: (docSale?.soldAt ? String(docSale.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10)).split('-').reverse().join('/'),
+    acheteur: docForm.buyer.trim() || '____________________',
+    acheteur_tel: docForm.buyerPhone.trim() || '____________________',
+    vehicule: String(data.vehicule ?? docSale?.title ?? ''),
+    plaque: String(data.plaque || '____________________'),
+    vin: String(data.vin || '____________________'),
+    annee: String(data.annee || '____'),
+    couleur: String(data.couleur || '________'),
+    kilometrage: data.kilometrage ? new Intl.NumberFormat('fr-FR').format(Number(data.kilometrage)) : '________',
+    prix: new Intl.NumberFormat('fr-FR').format(Number(docForm.price) || Number(data.prix) || 0),
+    conditions: docForm.conditions.trim() || 'Aucune condition particulière.',
+  });
+  const fillTpl = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
+  const composedTplOf = (kind: 'invoice' | 'consent') => {
+    const st = tplStructDrafts[kind] ?? structOf(kind);
+    if (st) return composeStruct(st, kind);
+    return tplDrafts[kind] ?? docTemplates.find(t => t.kind === kind)?.body ?? '';
   };
   const printDocs = (docs: { content: string }[], head: { logo: string; name: string; address: string }) => {
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -281,7 +330,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     if (!docForm.buyer.trim()) { toast({ title: 'Nom de l\u2019acheteur requis', variant: 'destructive' }); return; }
     setDocGenerating(true);
     try {
-      const data = await customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${docSale.id}`);
+      const data = (docPack && docPack.saleId === docSale.id ? docPack.data : null) ?? await customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${docSale.id}`);
       // Official number comes from the register (idempotent: one invoice per sale);
       // without recording, the printed number is explicitly provisional.
       let num = 'PROVISOIRE';
@@ -297,28 +346,10 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         num = inv.number;
         qc.invalidateQueries({ queryKey: ['dealer-billing', dealerId] });
       }
-      const vars: Record<string, string> = {
-        numero: num,
-        concession: String(data.concession ?? ''),
-        concession_adresse: String(data.concession_adresse ?? ''),
-        date: (docSale.soldAt ? String(docSale.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10)).split('-').reverse().join('/'),
-        acheteur: docForm.buyer.trim(),
-        acheteur_tel: docForm.buyerPhone.trim() || '____________________',
-        vehicule: String(data.vehicule ?? docSale.title),
-        plaque: String(data.plaque || '____________________'),
-        vin: String(data.vin || '____________________'),
-        annee: String(data.annee || '____'),
-        couleur: String(data.couleur || '________'),
-        kilometrage: data.kilometrage ? new Intl.NumberFormat('fr-FR').format(Number(data.kilometrage)) : '________',
-        prix: new Intl.NumberFormat('fr-FR').format(Number(docForm.price) || Number(data.prix) || 0),
-        conditions: docForm.conditions.trim() || 'Aucune condition particulière.',
-      };
-      const fill = (tpl: string) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
-      const tplOf = (kind: 'invoice' | 'consent') => {
-        const st = tplStructDrafts[kind] ?? structOf(kind);
-        if (st) return composeStruct(st, kind);
-        return tplDrafts[kind] ?? docTemplates.find(t => t.kind === kind)?.body ?? '';
-      };
+      const vars = buildDocVars(data, num);
+      vars.acheteur = docForm.buyer.trim();
+      const fill = (tpl: string) => fillTpl(tpl, vars);
+      const tplOf = composedTplOf;
       const parts: { kind: 'invoice' | 'consent'; content: string }[] = [];
       if (docForm.genInvoice) parts.push({ kind: 'invoice', content: fill(tplOf('invoice')) });
       if (docForm.genConsent) parts.push({ kind: 'consent', content: fill(tplOf('consent')) });
@@ -333,7 +364,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           body: JSON.stringify({ kind: pt.kind, content: pt.content, number: pt.kind === 'invoice' ? num : null }),
         }).catch(() => null)));
       qc.invalidateQueries({ queryKey: ['sale-doc-archive', dealerId, docSale.id] });
-      setDocSale(null);
+      setDocSale(null); docSaleIdRef.current = null;
     } catch { toast({ title: 'Échec de la génération des documents', variant: 'destructive' }); }
     setDocGenerating(false);
   };
@@ -610,14 +641,17 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule *</label>
                 <Input value={saleForm.vehicle} disabled={!!saleForm.listingId} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
               </div>
+              {!saleForm.listingId && (
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
                 <Input value={saleForm.buyerName} onChange={e => setSaleForm(f => ({ ...f, buyerName: e.target.value }))} placeholder="Nom de l'acheteur" className="mt-1" />
               </div>
+              )}
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Montant (FCFA) *</label>
                 <Input type="number" min={1} value={saleForm.amount} onChange={e => setSaleForm(f => ({ ...f, amount: e.target.value }))} className="mt-1" />
               </div>
+              {!saleForm.listingId && (<>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Date</label>
                 <Input type="date" value={saleForm.date} onChange={e => setSaleForm(f => ({ ...f, date: e.target.value }))} className="mt-1" />
@@ -626,6 +660,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
                 <Input value={saleForm.note} onChange={e => setSaleForm(f => ({ ...f, note: e.target.value }))} placeholder="Mode de paiement, détail…" className="mt-1" />
               </div>
+              </>)}
+              {!!saleForm.listingId && (
+                <div className="lg:col-span-2 flex items-end pb-1">
+                  <p className="text-[11px] text-muted-foreground">Date : aujourd'hui. L'acheteur sera renseigné à la génération des documents de vente.</p>
+                </div>
+              )}
               <div className="flex gap-2 lg:col-span-3">
                 <Button type="submit" size="sm" disabled={saleSaving || (!saleForm.listingId && (!saleForm.vehicle.trim() || !Number(saleForm.amount)))}>
                   {saleSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enregistrer'}
@@ -727,6 +767,24 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 </label>
               )}
             </div>
+            {docPack && docSale && docPack.saleId === docSale.id && (
+              <div className="border border-border rounded-lg overflow-hidden">
+                <div className="flex items-center justify-between bg-muted/60 border-b border-border px-2.5 py-1.5">
+                  <p className="text-[11px] font-semibold text-muted-foreground">Aperçu</p>
+                  <div className="flex gap-1">
+                    {(['invoice', 'consent'] as const).map(k => (
+                      <button key={k} onClick={() => setDocPreviewKind(k)}
+                        className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${docPreviewKind === k ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+                        {k === 'invoice' ? 'Facture' : 'Décharge'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <pre className="max-h-56 overflow-y-auto px-3 py-2.5 text-[11px] leading-5 whitespace-pre-wrap font-serif bg-background">
+                  {fillTpl(composedTplOf(docPreviewKind), buildDocVars(docPack.data, ((docPack.data.invoice as { number?: string } | null)?.number) ?? (docForm.recordInvoice ? '(attribué à l\u2019impression)' : 'PROVISOIRE')))}
+                </pre>
+              </div>
+            )}
             {archivedDocs.length > 0 && (
               <div className="border border-border rounded-lg p-2.5 space-y-1.5 bg-muted/40">
                 <p className="text-[11px] font-semibold text-muted-foreground">Documents déjà générés</p>

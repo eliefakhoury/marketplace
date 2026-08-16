@@ -2039,6 +2039,10 @@ components:
         color:
           type: ["string", "null"]
           description: Exterior color of the vehicle
+        warrantyText:
+          type: string
+          nullable: true
+          description: Warranty / sale conditions offered by the seller
         description:
           type: ["string", "null"]
         images:
@@ -2169,6 +2173,11 @@ components:
           type: string
           nullable: true
           description: Exterior color of the vehicle
+        warrantyText:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Warranty / sale conditions offered by the seller (pre-populates sale documents)
         transmission:
           type: string
           enum: [manual, automatic]
@@ -2252,6 +2261,11 @@ components:
           type: string
           nullable: true
           description: Exterior color of the vehicle
+        warrantyText:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Warranty / sale conditions offered by the seller (pre-populates sale documents)
         transmission:
           type: string
           enum: [manual, automatic]

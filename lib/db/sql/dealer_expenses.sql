@@ -130,3 +130,6 @@ CREATE TABLE IF NOT EXISTS dealer_manual_sales (
   created_by integer,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Warranty / sale-conditions text entered when the vehicle is put up for sale
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS warranty_text text;

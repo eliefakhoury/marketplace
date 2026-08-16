@@ -3234,7 +3234,17 @@ router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (r
   // Stock row linked to this listing, if any (plate lives there)
   const [stockRow] = await db.select({ plate: dealerStockTable.plate, color: dealerStockTable.color, mileage: dealerStockTable.mileage })
     .from(dealerStockTable).where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+  // Linked official invoice, if already recorded — lets the client pre-populate buyer & price
+  const [linkedInvoice] = await db.select({
+      number: dealerInvoicesTable.number,
+      customerName: dealerInvoicesTable.customerName,
+      customerPhone: dealerInvoicesTable.customerPhone,
+      amount: dealerInvoicesTable.amount,
+    }).from(dealerInvoicesTable)
+    .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), eq(dealerInvoicesTable.listingId, listingId))).limit(1);
   res.json({
+    invoice: linkedInvoice ?? null,
+    garantie: (listing as any).warrantyText ?? "",
     logo: dealerRow?.logoUrl ?? "",
     concession: dealerRow?.name ?? "",
     concession_adresse: [dealerRow?.address, dealerRow?.city].filter(Boolean).join(", "),

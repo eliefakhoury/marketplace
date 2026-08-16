@@ -259,10 +259,15 @@ export async function markListingSold(
   // Sale mutation and its accounting audit entry commit atomically —
   // a dealer sale can never be recorded without its audit-trail line.
   const sold = await db.transaction(async (tx) => {
+    // Atomic transition: the status predicate prevents a concurrent double-sell
+    // from overwriting the sold price or duplicating audit entries (TOCTOU guard).
     const [updated] = await tx.update(listingsTable)
       .set({ status: "sold", isFeatured: false, soldAt: new Date(), soldPrice: soldPrice ?? null })
-      .where(eq(listingsTable.id, listingId))
+      .where(and(eq(listingsTable.id, listingId), eq(listingsTable.status, "live")))
       .returning();
+    if (!updated) {
+      throw Object.assign(new Error("Cette annonce a déjà été marquée vendue"), { status: 409 });
+    }
     if (existing.dealerId != null) {
       const [actor] = await tx.select({ name: usersTable.name, phone: usersTable.phone }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
       await tx.insert(dealerFinanceAuditTable).values({

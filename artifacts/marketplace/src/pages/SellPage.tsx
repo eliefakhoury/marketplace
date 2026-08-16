@@ -732,7 +732,7 @@ export default function SellPage() {
     year: new Date().getFullYear().toString(),
     price: '', minPrice: '', originalPrice: '', mileage: '', location: '',
     vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '',
-    durationDays: 0, hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '',
+    durationDays: 0, warrantyText: '', hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '',
     vin: '',
     listingType: 'sale' as 'sale' | 'rental' | 'both',
     dailyRate: '',
@@ -1204,7 +1204,7 @@ export default function SellPage() {
   }, [uploadMedia, toast]);
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '', durationDays: 0, hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '' });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '', durationDays: 0, warrantyText: '', hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '' });
     setFeatures([]);
     setPaymentMethods([]);
     setStorefrontTag('');
@@ -1387,6 +1387,7 @@ export default function SellPage() {
             ...(wantsManagedService === true ? { wantsManagedService: true } : {}),
             ...(myDealerProfile && storefrontTag ? { storefrontTag } : {}),
             ...(formData.hasWarranty ? { hasWarranty: true } : {}),
+            ...(formData.warrantyText.trim() ? { warrantyText: formData.warrantyText.trim() } : {}),
             ...(formData.firstOwner ? { firstOwner: true } : {}),
             isNegotiable: formData.isNegotiable,
             isUrgent: formData.isUrgent,
@@ -1804,6 +1805,20 @@ export default function SellPage() {
                     );
                   })}
                 </div>
+                {formData.hasWarranty && (
+                  <div className="col-span-2">
+                    <label className="text-sm font-medium">Garantie & conditions de vente <span className="text-muted-foreground font-normal">(facultatif)</span></label>
+                    <textarea
+                      value={formData.warrantyText}
+                      onChange={e => setFormData(f => ({ ...f, warrantyText: e.target.value }))}
+                      rows={2}
+                      maxLength={2000}
+                      placeholder="Ex : garantie moteur 3 mois, vendu avec contrôle technique…"
+                      className="mt-1 w-full border border-border rounded-lg px-3 py-2 text-sm bg-background resize-y"
+                    />
+                    <p className="text-xs text-muted-foreground mt-1">Pré-remplira automatiquement les documents de vente (facture, décharge) au moment de la vente.</p>
+                  </div>
+                )}
                 {formData.vehicleType !== 'ev' && (
                   <Field label="Carburant" required>
                     <Select value={formData.fuelType} onValueChange={v => setFormData(f => ({ ...f, fuelType: v }))}>

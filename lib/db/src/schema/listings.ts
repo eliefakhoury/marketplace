@@ -99,6 +99,8 @@ export const listingsTable = pgTable("listings", {
   dealBadge: text("deal_badge"),
   /** Vehicle Identification Number (17 chars). Used to prevent duplicate listings. */
   vin: text("vin"),
+  /** Warranty / default sale conditions entered by the seller when listing the vehicle. */
+  warrantyText: text("warranty_text"),
   /** Custom seller-defined tags shown on the listing (e.g. '1er propriétaire', 'Bien entretenu'). Max 5. */
   sellerTags: text("seller_tags").array().default([]),
   createdAt: timestamp("created_at").notNull().defaultNow(),

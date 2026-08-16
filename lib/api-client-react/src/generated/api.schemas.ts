@@ -120,6 +120,9 @@ export type AdminGrantProAccessBodyRole = typeof AdminGrantProAccessBodyRole[key
 export const AdminGrantProAccessBodyRole = {
   seller: 'seller',
   manager: 'manager',
+  general: 'general',
+  admin: 'admin',
+  forecourt: 'forecourt',
 } as const;
 
 export interface AdminGrantProAccessBody {
@@ -237,6 +240,8 @@ export interface Listing {
      * @nullable
      */
   color?: string | null;
+  /** Warranty / sale conditions offered by the seller */
+  warrantyText?: string | null;
   /** @nullable */
   description?: string | null;
   images?: string[];
@@ -372,6 +377,11 @@ export interface ListingInput {
   engineSize?: string | null;
   /** Exterior color of the vehicle */
   color?: string | null;
+  /**
+     * Warranty / sale conditions offered by the seller (pre-populates sale documents)
+     * @maxLength 2000
+     */
+  warrantyText?: string | null;
   /** Gearbox type — manual or automatic */
   transmission?: ListingInputTransmission;
   /** Number of doors (2, 3, 4, 5) */
@@ -455,6 +465,11 @@ export interface ListingUpdate {
   engineSize?: string | null;
   /** Exterior color of the vehicle */
   color?: string | null;
+  /**
+     * Warranty / sale conditions offered by the seller (pre-populates sale documents)
+     * @maxLength 2000
+     */
+  warrantyText?: string | null;
   /** Gearbox type — manual or automatic */
   transmission?: ListingUpdateTransmission;
   /** Number of doors (2, 3, 4, 5) */
@@ -740,6 +755,9 @@ export type DealerStaffInputRole = typeof DealerStaffInputRole[keyof typeof Deal
 export const DealerStaffInputRole = {
   seller: 'seller',
   manager: 'manager',
+  general: 'general',
+  admin: 'admin',
+  forecourt: 'forecourt',
 } as const;
 
 export interface DealerStaffInput {
@@ -754,6 +772,9 @@ export type DealerStaffMemberRole = typeof DealerStaffMemberRole[keyof typeof De
 export const DealerStaffMemberRole = {
   seller: 'seller',
   manager: 'manager',
+  general: 'general',
+  admin: 'admin',
+  forecourt: 'forecourt',
 } as const;
 
 export interface DealerStaffMember {

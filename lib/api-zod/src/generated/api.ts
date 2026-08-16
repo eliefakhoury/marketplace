@@ -168,6 +168,7 @@ export const GetUserListingsResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -244,6 +245,7 @@ export const GetListingsResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -292,6 +294,8 @@ export const createListingBodyMinPriceMin = 0;
 
 export const createListingBodyMileageMin = 0;
 
+export const createListingBodyWarrantyTextMax = 2000;
+
 export const createListingBodyDealerRadiusKmMin = 0;
 
 
@@ -311,6 +315,7 @@ export const CreateListingBody = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omit or null for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omit for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().max(createListingBodyWarrantyTextMax).nullish().describe('Warranty \/ sale conditions offered by the seller (pre-populates sale documents)'),
   "transmission": zod.enum(['manual', 'automatic']).nullish().describe('Gearbox type — manual or automatic'),
   "doors": zod.number().nullish().describe('Number of doors (2, 3, 4, 5)'),
   "description": zod.string().optional(),
@@ -339,6 +344,7 @@ export const CreateListingResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -390,6 +396,7 @@ export const GetFeaturedListingsResponseItem = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -448,6 +455,7 @@ export const GetRecentListingsResponseItem = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -539,6 +547,7 @@ export const GetMyListingsResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -598,6 +607,7 @@ export const GetListingResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -636,6 +646,8 @@ export const UpdateListingParams = zod.object({
   "listingId": zod.coerce.number()
 })
 
+export const updateListingBodyWarrantyTextMax = 2000;
+
 export const updateListingBodyDealerRadiusKmMin = 0;
 
 
@@ -656,6 +668,7 @@ export const UpdateListingBody = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omit or null for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omit for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().max(updateListingBodyWarrantyTextMax).nullish().describe('Warranty \/ sale conditions offered by the seller (pre-populates sale documents)'),
   "transmission": zod.enum(['manual', 'automatic']).nullish().describe('Gearbox type — manual or automatic'),
   "doors": zod.number().nullish().describe('Number of doors (2, 3, 4, 5)'),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes'),
@@ -684,6 +697,7 @@ export const UpdateListingResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -751,6 +765,7 @@ export const MarkListingAsSoldResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -811,6 +826,7 @@ export const RenewListingResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -870,6 +886,7 @@ export const AddListingImageResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1162,6 +1179,7 @@ export const GetDealerListingsResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1661,6 +1679,7 @@ export const SetListingOfferResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1781,6 +1800,7 @@ export const AdminGetListingsResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
@@ -1845,6 +1865,7 @@ export const AdminUpdateListingStatusResponse = zod.object({
   "fuelType": zod.enum(['essence', 'diesel', 'hybride', 'gpl', 'autre']).nullish().describe('Fuel type — omitted for electric vehicles'),
   "engineSize": zod.string().nullish().describe('Engine displacement in cc (e.g. \"1600\") — omitted for electric vehicles'),
   "color": zod.string().nullish().describe('Exterior color of the vehicle'),
+  "warrantyText": zod.string().nullish().describe('Warranty \/ sale conditions offered by the seller'),
   "description": zod.string().nullish(),
   "images": zod.array(zod.string()).optional(),
   "features": zod.array(zod.string()).optional().describe('List of vehicle option codes (e.g. aircon, abs, leather)'),
