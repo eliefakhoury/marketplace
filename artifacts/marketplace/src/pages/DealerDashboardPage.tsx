@@ -10156,6 +10156,9 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const [branches, setBranches]         = React.useState<any[]>([]);
   const [userBranch, setUserBranch]     = React.useState<string | null | 'owner'>('owner'); // 'owner' = loading
   const [branchFilter, setBranchFilter] = React.useState<string | null>(null); // null = all
+  // Dealer opening hours for schedule-based blocking
+  const [dealerOpeningHours, setDealerOpeningHours] = React.useState<string | null>(null);
+  const [dealerDispOpts,     setDealerDispOpts]     = React.useState<Record<string,any>>({});
   // Blocked slots state
   const [blockedSlots, setBlockedSlots] = React.useState<any[]>([]);
   const [blockReason, setBlockReason]   = React.useState('');
@@ -10182,6 +10185,8 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
         catch { return []; }
       })();
       setBranches(branchArr);
+      setDealerOpeningHours(dealer.openingHours ?? null);
+      try { setDealerDispOpts(dealer.displayOptions ? JSON.parse(dealer.displayOptions) : {}); } catch {}
       // Find current user's branch assignment
       const me = Array.isArray(staff) ? staff.find((m: any) => m.userId === sellerId) : null;
       const myBranch = me?.branch ?? null; // null = no branch restriction (owner / full access)
@@ -10701,6 +10706,45 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   // Time-slot blocks (startTime != null, no full-day block)
   const hasTimeSlots  = (dateStr: string) => !isBlocked(dateStr) && slotsForDay(dateStr).some(sl => sl.startTime != null);
 
+  // ── Schedule-based helpers (derived from opening hours when blockOutsideHours is on) ──
+  // JS Date.getDay(): 0=Sun,1=Mon,2=Tue,3=Wed,4=Thu,5=Fri,6=Sat
+  const _jsDayNames = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'] as const;
+  /** Resolve which opening-hours JSON + blockOutside flag applies to the current branchFilter */
+  const _activeSchedule = (() => {
+    if (branchFilter) {
+      const br = branches.find((b: any) => b.id === branchFilter);
+      if (br) return { hours: br.openingHours || null, block: !!br.blockOutsideHours };
+    }
+    return { hours: dealerOpeningHours, block: !!dealerDispOpts.blockOutsideHours };
+  })();
+  /** Parse opening hours JSON into a map: dayName → row */
+  const _parsedHours = ((): Record<string, { open: boolean; from: string; to: string }> => {
+    try {
+      if (!_activeSchedule.hours) return {};
+      const rows: Array<{ day: string; open: boolean; from: string; to: string }> = JSON.parse(_activeSchedule.hours);
+      return Object.fromEntries(rows.map(r => [r.day, r]));
+    } catch { return {}; }
+  })();
+  /** True if this date's weekday is fully closed (open: false) and auto-block is active */
+  const isScheduleClosed = (dateStr: string): boolean => {
+    if (!_activeSchedule.block) return false;
+    const dayName = _jsDayNames[new Date(dateStr + 'T12:00:00').getDay()];
+    const row = _parsedHours[dayName];
+    return !!row && !row.open;
+  };
+  /** True if this date's weekday has restricted hours and auto-block is active (but not fully closed) */
+  const isScheduleRestricted = (dateStr: string): boolean => {
+    if (!_activeSchedule.block) return false;
+    const dayName = _jsDayNames[new Date(dateStr + 'T12:00:00').getDay()];
+    const row = _parsedHours[dayName];
+    return !!row && row.open && !!(row.from && row.to);
+  };
+  /** Get the opening hours row for a date string */
+  const scheduleRowFor = (dateStr: string) => {
+    const dayName = _jsDayNames[new Date(dateStr + 'T12:00:00').getDay()];
+    return _parsedHours[dayName] ?? null;
+  };
+
   const fetchBlockedSlots = async () => {
     const _m2 = `${calMonth.getFullYear()}-${String(calMonth.getMonth()+1).padStart(2,'0')}`;
     try { const d: any = await customFetch(`/api/dealers/${dealerId}/blocked-slots?month=${_m2}`); if (Array.isArray(d)) setBlockedSlots(d); } catch {}
@@ -10842,25 +10886,30 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const dayBookings = byDay[dateStr] ?? [];
                 const hasBooking = dayBookings.length > 0;
-                const blocked  = isBlocked(dateStr);
-                const partial  = hasTimeSlots(dateStr);
-                const isToday  = dateStr === today;
-                const isSel    = selectedCalDay === dateStr;
+                const blocked        = isBlocked(dateStr);
+                const partial        = hasTimeSlots(dateStr);
+                const schedClosed    = !blocked && isScheduleClosed(dateStr);
+                const schedRestrict  = !blocked && !partial && !schedClosed && isScheduleRestricted(dateStr);
+                const isToday        = dateStr === today;
+                const isSel          = selectedCalDay === dateStr;
                 return (
                   <div key={day}
                     onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)}
                     className={[
                       'relative flex flex-col items-center justify-center h-11 w-full rounded-lg text-sm cursor-pointer transition-colors select-none',
-                      isSel      ? 'bg-primary text-primary-foreground font-bold ring-2 ring-primary ring-offset-1'
-                      : blocked   ? 'bg-red-50 border border-red-200 text-red-400'
-                      : partial   ? 'bg-amber-50 border border-amber-200 text-amber-700'
-                      : isToday   ? 'bg-accent/15 font-bold text-accent'
-                      : hasBooking ? 'bg-muted/70 font-semibold'
+                      isSel          ? 'bg-primary text-primary-foreground font-bold ring-2 ring-primary ring-offset-1'
+                      : blocked       ? 'bg-red-50 border border-red-200 text-red-400'
+                      : schedClosed   ? 'bg-red-50/70 border border-red-100 text-red-300'
+                      : partial       ? 'bg-amber-50 border border-amber-200 text-amber-700'
+                      : schedRestrict ? 'bg-amber-50/60 border border-amber-100 text-amber-600'
+                      : isToday       ? 'bg-accent/15 font-bold text-accent'
+                      : hasBooking    ? 'bg-muted/70 font-semibold'
                       : 'text-muted-foreground hover:bg-muted',
                     ].join(' ')}>
-                    <span className={blocked && !isSel ? 'line-through opacity-60' : ''}>{day}</span>
-                    {blocked && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">🔒</span>}
-                    {partial && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">⏰</span>}
+                    <span className={(blocked || schedClosed) && !isSel ? 'line-through opacity-60' : ''}>{day}</span>
+                    {blocked     && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">🔒</span>}
+                    {schedClosed && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">🚫</span>}
+                    {(partial || schedRestrict) && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">⏰</span>}
                     {hasBooking && !blocked && (
                       <span className="absolute bottom-1 flex gap-0.5">
                         {dayBookings.slice(0, 3).map((b: any) => (
@@ -10878,8 +10927,9 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Réservé par le client</span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" />Fixé par la concession</span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40" />Annulé</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-100 border border-red-200 inline-block" />Journée bloquée</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-200 inline-block" />Créneaux bloqués</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-100 border border-red-200 inline-block" />🔒 Bloqué (manuel)</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-50 border border-red-100 inline-block" />🚫 Fermé (horaires)</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-200 inline-block" />⏰ Créneaux bloqués</span>
             </div>
             {/* Day detail panel */}
             {selectedCalDay && (
@@ -10923,6 +10973,25 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                 ) : (
                   <p className="text-xs text-muted-foreground">Aucun rendez-vous ce jour.</p>
                 )}
+                {/* Schedule-derived block notice */}
+                {(isScheduleClosed(selectedCalDay) || isScheduleRestricted(selectedCalDay)) && (() => {
+                  const row = scheduleRowFor(selectedCalDay);
+                  return (
+                    <div className={`rounded-xl border p-3 flex items-start gap-2.5 ${isScheduleClosed(selectedCalDay) ? 'border-red-200 bg-red-50/60' : 'border-amber-200 bg-amber-50/60'}`}>
+                      <span className="text-base flex-shrink-0 mt-0.5">{isScheduleClosed(selectedCalDay) ? '🚫' : '⏰'}</span>
+                      <div className="min-w-0">
+                        <p className={`text-xs font-semibold ${isScheduleClosed(selectedCalDay) ? 'text-red-600' : 'text-amber-700'}`}>
+                          {isScheduleClosed(selectedCalDay) ? "Fermé ce jour — horaires d'ouverture" : 'Horaires restreints ce jour'}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                          {isScheduleClosed(selectedCalDay)
+                            ? 'Ce jour est marqué fermé dans vos horaires. Les rendez-vous clients sont automatiquement refusés.'
+                            : row ? `Ouvert de ${row.from} à ${row.to}. Les demandes hors de ces heures sont refusées.` : ''}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
                 {/* Block / unblock section */}
                 <div className="rounded-xl border border-dashed border-border p-3 space-y-3">
                   <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Blocages</p>
