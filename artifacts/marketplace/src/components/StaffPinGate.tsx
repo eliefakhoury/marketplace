@@ -252,9 +252,12 @@ export default function StaffPinGate({ children }: { children: React.ReactNode }
   const [staffId, setStaffId] = useState<number | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Fetch staff record for the current user
+  // Fetch staff record for the current user.
+  // Important: if dealerId is null (still loading), stay in 'init' — never skip early,
+  // or the portal renders without a PIN check before dealerId arrives.
   useEffect(() => {
-    if (!dealerId || !user?.id) { setState('skip'); return; }
+    if (!isAuthenticated || !user?.id) { setState('skip'); return; }
+    if (!dealerId) return; // stay in 'init'; effect re-fires when dealerId loads
     (customFetch(`/api/dealers/${dealerId}/staff/me`) as Promise<Response>)
       .then(r => r.ok ? r.json() : null)
       .then((data: any) => {
@@ -263,7 +266,7 @@ export default function StaffPinGate({ children }: { children: React.ReactNode }
         setState(data.hasPin ? 'locked' : 'setup');
       })
       .catch(() => setState('skip'));
-  }, [dealerId, user?.id]);
+  }, [dealerId, user?.id, isAuthenticated]);
 
   // Inactivity timer — only when 'active'
   const resetTimer = useCallback(() => {
