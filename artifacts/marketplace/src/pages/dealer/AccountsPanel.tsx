@@ -14,6 +14,9 @@ import {
 interface Expense {
   id: number; category: string; label: string; amount: number; date: string; note: string | null;
 }
+interface Sale {
+  id: number; title: string; model: string; vehicleType: string; price: number; soldAt: string | null;
+}
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
   currency: string; vatRate: number; net: number; taxAmount: number; gross: number;
@@ -25,13 +28,18 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
-  const [tab, setTab] = useState<'expenses' | 'invoices'>('expenses');
+  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices'>('sales');
 
   const qs = `?startDate=${range.start}&endDate=${range.end}`;
 
   const { data: expenses = [], isLoading: expLoading } = useQuery<Expense[]>({
     queryKey: ['dealer-expenses', dealerId, range.start, range.end],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/expenses${qs}`),
+    enabled: !!dealerId,
+  });
+  const { data: sales = [], isLoading: salesLoading } = useQuery<Sale[]>({
+    queryKey: ['dealer-sales', dealerId, range.start, range.end],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/sales${qs}`),
     enabled: !!dealerId,
   });
   const { data: invoiceData, isLoading: invLoading } = useQuery<{ vatRate: number; invoices: Invoice[] }>({
@@ -65,11 +73,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     onError: () => toast({ title: 'Erreur lors de la suppression', variant: 'destructive' }),
   });
 
+  const totalSales = useMemo(() => sales.reduce((a, sl) => a + sl.price, 0), [sales]);
   const totalExpenses = useMemo(() => expenses.reduce((a, e) => a + e.amount, 0), [expenses]);
   const totalInvoices = useMemo(() => invoices.reduce((a, i) => a + i.gross, 0), [invoices]);
 
   const exportCsv = () => {
-    if (tab === 'expenses') {
+    if (tab === 'sales') {
+      downloadCsv(`ventes-${range.start}-${range.end}.csv`,
+        ['Date', 'Véhicule', 'Modèle', 'Prix (XOF)'],
+        sales.map(sl => [sl.soldAt ? String(sl.soldAt).slice(0, 10) : '', sl.title, sl.model, sl.price]));
+    } else if (tab === 'expenses') {
       downloadCsv(`depenses-${range.start}-${range.end}.csv`,
         ['Date', 'Catégorie', 'Libellé', 'Montant (XOF)', 'Note'],
         expenses.map(e => [e.date, EXPENSE_CATEGORY_LABELS[e.category] ?? e.category, e.label, e.amount, e.note]));
@@ -80,14 +93,14 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     }
   };
 
-  const loading = tab === 'expenses' ? expLoading : invLoading;
+  const loading = tab === 'sales' ? salesLoading : tab === 'expenses' ? expLoading : invLoading;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold flex items-center gap-2"><BookOpenCheck className="w-5 h-5 text-accent" />Comptes</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">Registre opérationnel : dépenses manuelles et factures automatiques de la plateforme.</p>
+          <p className="text-sm text-muted-foreground mt-0.5">Registre opérationnel : ventes de véhicules, dépenses manuelles et factures automatiques de la plateforme.</p>
         </div>
         <Button variant="outline" size="sm" onClick={exportCsv} disabled={loading}>
           <Download className="w-4 h-4 mr-2" />Télécharger CSV
@@ -97,7 +110,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       <DateRangeBar preset={preset} range={range} onChange={(p, r) => { setPreset(p); setRange(r); }} />
 
       {/* Totals strip */}
-      <div className="grid grid-cols-2 gap-3 max-w-lg">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-2xl">
+        <div className="bg-card border border-border rounded-xl p-3.5">
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Ventes (période)</p>
+          <p className="text-lg font-bold mt-0.5 text-green-600">{fmtXof(totalSales)}</p>
+          <p className="text-[11px] text-muted-foreground">{sales.length} véhicule{sales.length > 1 ? 's' : ''}</p>
+        </div>
         <div className="bg-card border border-border rounded-xl p-3.5">
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Dépenses (période)</p>
           <p className="text-lg font-bold mt-0.5">{fmtXof(totalExpenses)}</p>
@@ -110,7 +128,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
       {/* Tabs */}
       <div className="flex gap-1.5 border-b border-border">
-        {([['expenses', 'Dépenses'], ['invoices', 'Factures automatiques']] as const).map(([id, label]) => (
+        {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['invoices', 'Factures automatiques']] as const).map(([id, label]) => (
           <button key={id} onClick={() => setTab(id)}
             className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
               tab === id ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -119,6 +137,33 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           </button>
         ))}
       </div>
+
+      {tab === 'sales' && (
+        <div className="bg-card border border-border rounded-xl overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Véhicule</th>
+                <th className="px-4 py-2.5">Modèle</th><th className="px-4 py-2.5 text-right">Prix</th>
+              </tr>
+            </thead>
+            <tbody>
+              {salesLoading ? (
+                <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+              ) : sales.length === 0 ? (
+                <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">Aucune vente sur cette période. Les véhicules marqués « vendus » apparaissent ici.</td></tr>
+              ) : sales.map(sl => (
+                <tr key={sl.id} className="border-b border-border/50 last:border-0">
+                  <td className="px-4 py-2.5 whitespace-nowrap">{sl.soldAt ? String(sl.soldAt).slice(0, 10) : '—'}</td>
+                  <td className="px-4 py-2.5">{sl.title}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{sl.model}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold text-green-600 whitespace-nowrap">{fmtXof(sl.price)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
       {tab === 'expenses' && (
         <div className="space-y-4">

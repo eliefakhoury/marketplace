@@ -2905,6 +2905,25 @@ router.delete("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, 
   res.json({ ok: true });
 });
 
+// GET /dealers/:dealerId/accounting/sales?startDate&endDate
+// Income side of the ledger: vehicles marked as sold by the dealer.
+router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const conds = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
+  if (start) conds.push(gte(listingsTable.soldAt, new Date(`${start}T00:00:00Z`)));
+  if (end)   conds.push(lte(listingsTable.soldAt, new Date(`${end}T23:59:59.999Z`)));
+  const rows = await db
+    .select({ id: listingsTable.id, title: listingsTable.title, model: listingsTable.model, vehicleType: listingsTable.vehicleType, price: listingsTable.price, soldAt: listingsTable.soldAt })
+    .from(listingsTable)
+    .where(and(...conds))
+    .orderBy(desc(listingsTable.soldAt));
+  res.json(rows);
+});
+
 // GET /dealers/:dealerId/accounting/invoices?startDate&endDate
 // Automated invoicing log: platform purchases (boosts, listing fees…) made by the
 // dealer's owner account, with backend-calculated VAT/Net/Gross breakdown.
