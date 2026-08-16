@@ -8916,7 +8916,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                     )}
                   </div>
                   )}
-                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="blog" displayOptions={dealer?.displayOptions} />
+                  {!onlyTab && <PageBottomSectionsEditor dealerId={dealerId} pageKey="blog" displayOptions={dealer?.displayOptions} />}
                 </div>
               )}
 
@@ -9457,7 +9457,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                     )}
                   </div>
                   )}
-                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="guide" displayOptions={dealer?.displayOptions} />
+                  {!onlyTab && <PageBottomSectionsEditor dealerId={dealerId} pageKey="guide" displayOptions={dealer?.displayOptions} />}
                 </div>
               )}
 
