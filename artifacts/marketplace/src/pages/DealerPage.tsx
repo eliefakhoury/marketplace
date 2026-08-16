@@ -1694,6 +1694,7 @@ export default function DealerPage() {
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
   const [inlineBookingBranchId, setInlineBookingBranchId] = useState('');
   const [inlineBookingPurpose, setInlineBookingPurpose] = useState('');
+  const [inlineCalMonth, setInlineCalMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [inlineAvData, setInlineAvData] = useState<{
     blocks: Array<{ date: string; startTime: string | null; endTime: string | null; branchId: string | null }>;
     openingHours: string | null;
@@ -1729,7 +1730,7 @@ export default function DealerPage() {
   // ── Fetch availability data for the inline booking form ──────────────────
   useEffect(() => {
     if (!dealerId) return;
-    const month = new Date().toISOString().slice(0, 7);
+    const month = `${inlineCalMonth.getFullYear()}-${String(inlineCalMonth.getMonth() + 1).padStart(2, '0')}`;
     const qs = new URLSearchParams({ month });
     if (inlineBookingBranchId) qs.set('branchId', inlineBookingBranchId);
     let cancelled = false;
@@ -1738,7 +1739,7 @@ export default function DealerPage() {
       .then((data: any) => { if (!cancelled && data) setInlineAvData(data); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [dealerId, inlineBookingBranchId]);
+  }, [dealerId, inlineBookingBranchId, `${inlineCalMonth.getFullYear()}-${inlineCalMonth.getMonth()}`]);
 
   // ── Sticky nav on scroll ──
   const [navScrolled, setNavScrolled] = React.useState(false);
@@ -4356,19 +4357,65 @@ export default function DealerPage() {
                         </p>
                       ) : null;
                     })()}
-                    <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
-                      onChange={e => { setInlineBookingDate(e.target.value); setInlineBookingTime(''); }} required
-                      className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${(() => { if (!inlineBookingDate || !inlineAvData) return 'border-border'; const _jsDN2b = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']; const _hm2b: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })(); const _row = _hm2b[_jsDN2b[new Date(inlineBookingDate + 'T12:00:00').getDay()]]; const _schedClosed = inlineAvData.blockOutsideHours && !!_row && !_row.open; const _manualBlocked = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null); return (_schedClosed || _manualBlocked) ? 'border-destructive/60' : 'border-border'; })()} `} />
-                    {/* Date unavailability warnings */}
-                    {inlineBookingDate && inlineAvData && (() => {
+                    {/* Inline month calendar */}
+                    <div className="rounded-xl border border-border p-3">
+                      <div className="flex items-center justify-between mb-2">
+                        <button type="button"
+                          onClick={() => setInlineCalMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+                          disabled={inlineCalMonth.getFullYear() === new Date().getFullYear() && inlineCalMonth.getMonth() === new Date().getMonth()}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
+                          <ChevronLeft className="w-4 h-4" />
+                        </button>
+                        <span className="text-sm font-semibold capitalize">
+                          {inlineCalMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                        </span>
+                        <button type="button"
+                          onClick={() => setInlineCalMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+                          className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
+                          <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-muted-foreground mb-1">
+                        {['lun','mar','mer','jeu','ven','sam','dim'].map(dw => <span key={dw}>{t(dw)}</span>)}
+                      </div>
+                      <div className="grid grid-cols-7 gap-1">
+                        {(() => {
+                          const _y = inlineCalMonth.getFullYear(), _mo = inlineCalMonth.getMonth();
+                          const _firstDow = (new Date(_y, _mo, 1).getDay() + 6) % 7; // Monday-first
+                          const _daysIn = new Date(_y, _mo + 1, 0).getDate();
+                          const _todayS = new Date().toISOString().slice(0, 10);
+                          const _cells: React.ReactNode[] = [];
+                          for (let i = 0; i < _firstDow; i++) _cells.push(<span key={`e${i}`} />);
+                          for (let _dn = 1; _dn <= _daysIn; _dn++) {
+                            const _ds = `${_y}-${String(_mo + 1).padStart(2, '0')}-${String(_dn).padStart(2, '0')}`;
+                            const _isPast = _ds < _todayS;
+                            const _unavail = computeBookingSlots(inlineAvData, _ds) === null;
+                            const _dis = _isPast || _unavail;
+                            const _sel = inlineBookingDate === _ds;
+                            _cells.push(
+                              <button key={_ds} type="button" disabled={_dis}
+                                onClick={() => { setInlineBookingDate(_ds); setInlineBookingTime(''); }}
+                                className={`h-9 md:h-10 rounded-lg text-sm font-medium transition-colors focus:outline-none ${
+                                  _sel
+                                    ? 'text-white'
+                                    : _dis
+                                      ? 'text-muted-foreground/35 line-through cursor-not-allowed'
+                                      : 'hover:bg-muted'
+                                } ${_ds === _todayS && !_sel ? 'ring-1 ring-inset ring-border font-bold' : ''}`}
+                                style={_sel ? { backgroundColor: brandCta ?? 'var(--accent)' } : undefined}>
+                                {_dn}
+                              </button>
+                            );
+                          }
+                          return _cells;
+                        })()}
+                      </div>
+                    </div>
+                    {inlineBookingDate && inlineAvData?.blockOutsideHours && (() => {
                       const _jsDN2c = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
                       const _hm2c: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })();
                       const _row2 = _hm2c[_jsDN2c[new Date(inlineBookingDate + 'T12:00:00').getDay()]];
-                      const _schedClosed2 = inlineAvData.blockOutsideHours && !!_row2 && !_row2.open;
-                      const _manualBlocked2 = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null);
-                      if (_schedClosed2) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Ce jour est fermé selon les horaires du concessionnaire.')}</p>;
-                      if (_manualBlocked2) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Ce jour n\'est pas disponible pour les rendez-vous.')}</p>;
-                      if (_row2?.open && inlineAvData.blockOutsideHours) return <p className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground"><Clock className="w-3 h-3 flex-shrink-0" />Ouvert de {_row2.from} à {_row2.to}</p>;
+                      if (_row2?.open) return <p className="flex items-center gap-1.5 mt-1.5 text-[11px] text-muted-foreground"><Clock className="w-3 h-3 flex-shrink-0" />Ouvert de {_row2.from} à {_row2.to}</p>;
                       return null;
                     })()}
                   </div>
