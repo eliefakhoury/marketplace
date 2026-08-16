@@ -206,3 +206,4 @@ ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS sale_commission integer, ADD C
 -- Consignment client details + agreed dealer margin (percent of sale price)
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS client_phone text;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS commission_percent real;
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS client_declared_price integer;

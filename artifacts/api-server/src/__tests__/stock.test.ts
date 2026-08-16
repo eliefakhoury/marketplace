@@ -331,8 +331,13 @@ describe("dealer stock ledger", () => {
       .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 10_000_000 });
     expect(badCom.status).toBe(400);
 
+    // Commission above the ANNOUNCED price is refused even when below the real amount
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 7_000_000, clientDeclaredPrice: 6_500_000 })).status).toBe(400);
+
+    // Two-price sale: really sold 9 000 000, announced 6 500 000, commission 700 000 on the announced price
     const sale = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
-      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 700_000 });
+      .send({ vehicle: "Toyota RAV4", amount: 9_000_000, date: "2026-08-16", stockId: stock.body.id, commissionAmount: 700_000, clientDeclaredPrice: 6_500_000 });
     expect(sale.status).toBe(201);
 
     // Sales list carries the consignment info
@@ -341,6 +346,7 @@ describe("dealer stock ledger", () => {
     expect(row.consignmentStockId).toBe(stock.body.id);
     expect(row.consignmentClient).toBe("M. Diabaté");
     expect(row.consignmentCommission).toBe(700_000);
+    expect(row.consignmentDeclaredPrice).toBe(6_500_000);
     expect(row.consignmentSettledAt).toBeNull();
 
     // A sold consignment row cannot be reclassified as dealer stock (payout would be hidden)
@@ -363,6 +369,7 @@ describe("dealer stock ledger", () => {
     const [st] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.body.id));
     expect(st.status).toBe("in_stock");
     expect(st.saleCommission).toBeNull();
+    expect(st.clientDeclaredPrice).toBeNull();
     expect(st.clientSettledAt).toBeNull();
 
     // Settling a non-consignment or unsold vehicle is refused

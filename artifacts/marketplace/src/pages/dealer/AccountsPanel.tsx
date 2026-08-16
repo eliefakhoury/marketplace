@@ -38,7 +38,7 @@ interface Sale {
   edited?: boolean; editedBy?: string | null; editedAt?: string | null;
   cancelledAt?: string | null; cancelledByName?: string | null; cancelReason?: string | null;
   sigStatus?: string; sigDocKind?: string; sigBuyerName?: string | null; sigCreatedAt?: string; sigSignedAt?: string | null;
-  consignmentStockId?: number; consignmentClient?: string | null; consignmentCommission?: number | null; consignmentSettledAt?: string | null;
+  consignmentStockId?: number; consignmentClient?: string | null; consignmentCommission?: number | null; consignmentDeclaredPrice?: number | null; consignmentSettledAt?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -104,7 +104,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     for (const sl of sales) {
       if (sl.cancelledAt) continue; // annulée: reste affichée barrée mais hors totaux
       // Dépôt-vente : seule la commission de la concession est un revenu taxable du vendeur
-      const base = sl.consignmentStockId != null && sl.consignmentCommission != null ? sl.consignmentCommission : sl.price;
+      const base = sl.consignmentStockId != null && sl.consignmentCommission != null
+        ? Math.max(0, sl.price - Math.max(0, (sl.consignmentDeclaredPrice ?? sl.price) - sl.consignmentCommission))
+        : sl.price;
       if (sl.amountTaxMode === 'ht') { ht += base; ttc += Math.round(base * (1 + r)); }
       else { ttc += base; ht += r > 0 ? Math.round(base / (1 + r)) : base; }
     }
@@ -272,7 +274,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     docSaleIdRef.current = docKey(sl);
     setDocPreviewKind('invoice');
     const invSt = structOf('invoice');
-    const initPrice = String(sl.soldPrice ?? sl.price);
+    // Dépôt-vente : les documents montrés au client utilisent le prix annoncé, jamais le montant réel
+    const initPrice = String(sl.consignmentStockId != null && sl.consignmentDeclaredPrice != null ? sl.consignmentDeclaredPrice : (sl.soldPrice ?? sl.price));
     const initConditions = invSt?.conditions || 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.';
     setDocForm({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true, signMode: 'print' });
     setSignatures({ vendeur: null, acheteur: null });
@@ -402,7 +405,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', amountTaxMode: 'ttc' as 'ttc' | 'ht', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', commissionAmount: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', amountTaxMode: 'ttc' as 'ttc' | 'ht', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', commissionAmount: '', declaredPrice: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
   interface LiveListing { id: number; title: string; price: number; }
   const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
     queryKey: ['dealer-live-listings', dealerId],
@@ -436,15 +439,15 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   // Switching vehicle (or closing the form) clears any stale commission and override flag
   useEffect(() => {
     setCommissionTouched(false);
-    setSaleForm(f => f.commissionAmount === '' ? f : { ...f, commissionAmount: '' });
+    setSaleForm(f => (f.commissionAmount === '' && f.declaredPrice === '') ? f : { ...f, commissionAmount: '', declaredPrice: '' });
   }, [consignmentStock?.id, showSaleForm]);
   useEffect(() => {
     if (!showSaleForm || !consignmentStock || consignmentStock.commissionPercent == null || commissionTouched) return;
-    const amt = Number(saleForm.amount);
-    if (!(amt > 0)) return;
-    const next = String(Math.round(amt * consignmentStock.commissionPercent / 100));
+    const base = Number(saleForm.declaredPrice) > 0 ? Number(saleForm.declaredPrice) : Number(saleForm.amount);
+    if (!(base > 0)) return;
+    const next = String(Math.round(base * consignmentStock.commissionPercent / 100));
     setSaleForm(f => f.commissionAmount === next ? f : { ...f, commissionAmount: next });
-  }, [showSaleForm, consignmentStock, commissionTouched, saleForm.amount]);
+  }, [showSaleForm, consignmentStock, commissionTouched, saleForm.amount, saleForm.declaredPrice]);
 
   const [saleSaving, setSaleSaving] = useState(false);
   // Editing an existing sale (corrections are audit-logged server-side)
@@ -478,7 +481,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         saleForm.listingId
           ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null,
               buyerName: saleForm.buyerName.trim() || null, buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
-              ...(consignmentStock ? { commissionAmount: Number(saleForm.commissionAmount) } : {}) }
+              ...(consignmentStock ? { commissionAmount: Number(saleForm.commissionAmount), clientDeclaredPrice: saleForm.declaredPrice !== '' ? Number(saleForm.declaredPrice) : null } : {}) }
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
               buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
@@ -489,7 +492,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               warrantyText: saleForm.hasConditions && saleForm.hasWarranty && saleForm.warrantyText.trim() ? saleForm.warrantyText.trim() : null,
               amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
               stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
-              ...(consignmentStock ? { commissionAmount: Number(saleForm.commissionAmount) } : {}),
+              ...(consignmentStock ? { commissionAmount: Number(saleForm.commissionAmount), clientDeclaredPrice: saleForm.declaredPrice !== '' ? Number(saleForm.declaredPrice) : null } : {}),
             }
       ) });
       toast({ title: 'Vente enregistrée ✓' });
@@ -935,7 +938,14 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <div className="text-xs text-violet-800 sm:col-span-2">
                     <span className="font-semibold">Véhicule en dépôt-vente</span>
                     {consignmentStock.clientName ? <> — propriétaire : <span className="font-semibold">{consignmentStock.clientName}</span></> : null}.
-                    Seule votre commission compte comme revenu ; le reste est à reverser au client.
+                    Le prix annoncé au client peut différer du montant réel de la vente : le client ne voit que le prix annoncé.
+                    Sa part = prix annoncé − commission ; tout le reste revient à la concession.
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-semibold text-violet-800">Prix annoncé au client (FCFA)</label>
+                    <Input type="number" min={0} value={saleForm.declaredPrice}
+                      onChange={e => setSaleForm(f => ({ ...f, declaredPrice: e.target.value }))}
+                      placeholder={saleForm.amount !== '' ? `Vide = montant réel (${fmtXof(Number(saleForm.amount))})` : 'Vide = montant réel'} className="mt-1 bg-white" />
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-violet-800">Commission concession (FCFA) *{consignmentStock.commissionPercent != null ? ` — ${consignmentStock.commissionPercent}% convenu` : ''}</label>
@@ -943,11 +953,21 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                       onChange={e => { setCommissionTouched(true); setSaleForm(f => ({ ...f, commissionAmount: e.target.value })); }}
                       placeholder="Ex : 500000" className="mt-1 bg-white" />
                   </div>
-                  {Number(saleForm.amount) > 0 && saleForm.commissionAmount !== '' && Number(saleForm.commissionAmount) <= Number(saleForm.amount) && (
-                    <div className="text-xs text-violet-800 self-end pb-2">
-                      À reverser au client : <span className="font-semibold">{fmtXof(Number(saleForm.amount) - Number(saleForm.commissionAmount))}</span>
-                    </div>
-                  )}
+                  {(() => {
+                    const real = Number(saleForm.amount);
+                    const declared = Number(saleForm.declaredPrice) > 0 ? Number(saleForm.declaredPrice) : real;
+                    const com = Number(saleForm.commissionAmount);
+                    if (!(real > 0) || saleForm.commissionAmount === '' || !(com >= 0) || com > declared) return null;
+                    const payout = declared - com;
+                    return (
+                      <div className="text-xs text-violet-800 sm:col-span-2">
+                        À reverser au client : <span className="font-semibold">{fmtXof(payout)}</span>
+                        {' '}· Part concession (interne) : <span className="font-semibold">{fmtXof(Math.max(0, real - payout))}</span>
+                        {declared !== real && declared < real && <span className="text-violet-600"> (commission {fmtXof(com)} + écart de prix {fmtXof(real - declared)})</span>}
+                        {payout > real && <span className="text-red-600 font-semibold"> — attention : le reversement dépasse le montant réel encaissé (perte de {fmtXof(payout - real)})</span>}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
               <div>
@@ -1107,8 +1127,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         </span>
                       ) : (
                         <span className="ml-2 bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
-                          title={`Commission concession : ${fmtXof(sl.consignmentCommission)} — reste à reverser au client`}>
-                          à reverser : {fmtXof(sl.price - sl.consignmentCommission)}
+                          title={`Commission concession : ${fmtXof(sl.consignmentCommission)}${sl.consignmentDeclaredPrice != null && sl.consignmentDeclaredPrice !== sl.price ? ` — prix annoncé au client : ${fmtXof(sl.consignmentDeclaredPrice)}` : ''} — reste à reverser au client`}>
+                          à reverser : {fmtXof((sl.consignmentDeclaredPrice ?? sl.price) - sl.consignmentCommission)}
                         </span>
                       )
                     )}

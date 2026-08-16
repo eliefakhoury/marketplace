@@ -35,6 +35,8 @@ export const dealerStockTable = pgTable("dealer_stock", {
   clientPhone: text("client_phone"),
   /** Agreed dealer margin (percent of sale price) for depot-vente; prefills the commission at sale time */
   commissionPercent: real("commission_percent"),
+  /** Price announced to the client-owner at sale time (client-facing; real sale price stays internal) */
+  clientDeclaredPrice: integer("client_declared_price"),
   /** Dealer commission (XOF) captured when a client-owned vehicle is sold; payout = sale amount − commission */
   saleCommission:  integer("sale_commission"),
   /** When the payout was handed to the client owner */
