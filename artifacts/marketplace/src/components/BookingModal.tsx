@@ -210,7 +210,7 @@ export default function BookingModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto" style={modalRadStyle}>
+      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md md:max-w-2xl max-h-[90vh] overflow-y-auto" style={modalRadStyle}>
 
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-2">
@@ -310,7 +310,7 @@ export default function BookingModal({
                 Plus aucun créneau disponible ce jour-là. Choisissez une autre date.
               </p>
             ) : (
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 md:grid-cols-6 gap-1.5">
                 {timeSlots.map(t => (
                   <button key={t} type="button" onClick={() => setTime(prev => prev === t ? '' : t)}
                     className={`px-2 py-2 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
