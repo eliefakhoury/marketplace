@@ -175,7 +175,7 @@ export default function BookingModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !timeOk || needsBranch || hardBlock) return;
+    if (!date || !timeOk || needsBranch || hardBlock || !note.trim()) return;
     setSaving(true);
     try {
       const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
@@ -387,11 +387,14 @@ export default function BookingModal({
           </div>
 
           <div>
-            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Message (optionnel)</label>
-            <textarea value={note} onChange={e => setNote(e.target.value)}
-              placeholder="Ex : Je souhaite venir avec un mécanicien…"
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Motif du rendez-vous *</label>
+            <textarea value={note} onChange={e => setNote(e.target.value)} required
+              placeholder="Ex : Essai routier, inspection avant achat, venir avec un mécanicien…"
               rows={3} maxLength={400}
               className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
+            {!note.trim() && (
+              <p className="text-[11px] text-muted-foreground mt-1">Indiquez la raison de votre visite pour envoyer la demande.</p>
+            )}
           </div>
           </div>
           </div>
@@ -400,7 +403,7 @@ export default function BookingModal({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}
               style={brandCta ? { borderRadius: brandCtaRadius } : undefined}>Annuler</Button>
             {brandCta ? (
-              <button type="submit" disabled={!date || !timeOk || needsBranch || saving || hardBlock}
+              <button type="submit" disabled={!date || !timeOk || needsBranch || saving || hardBlock || !note.trim()}
                 className={`flex-1 flex items-center justify-center text-sm font-semibold py-2.5 disabled:opacity-50 focus:outline-none ${hoverCls}`}
                 style={brandCtaKind === 'modern'
                   ? { color: brandCta, border: `2px solid ${brandCta}`, backgroundColor: 'transparent', borderRadius: '9999px' }
@@ -409,7 +412,7 @@ export default function BookingModal({
                 Envoyer la demande
               </button>
             ) : (
-              <Button type="submit" className="flex-1" disabled={!date || !timeOk || needsBranch || saving || hardBlock}>
+              <Button type="submit" className="flex-1" disabled={!date || !timeOk || needsBranch || saving || hardBlock || !note.trim()}>
                 {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
                 Envoyer la demande
               </Button>

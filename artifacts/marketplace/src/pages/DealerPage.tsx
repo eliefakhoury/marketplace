@@ -4271,7 +4271,7 @@ export default function DealerPage() {
                 <form
                   onSubmit={async e => {
                     e.preventDefault();
-                    if (!inlineBookingDate || !inlineBookingTime) return;
+                    if (!inlineBookingDate || !inlineBookingTime || !inlineBookingNote.trim()) return;
                     { const _s = computeBookingSlots(inlineAvData, inlineBookingDate); if (!_s || !_s.includes(inlineBookingTime)) { setInlineBookingTime(''); return; } }
                     if (branches.length > 1 && !inlineBookingBranchId) return;
                     setInlineBookingSaving(true);
@@ -4445,14 +4445,14 @@ export default function DealerPage() {
                     })()}
                   </div>
                   <div>
-                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Message (optionnel)')}</label>
-                    <textarea {...proseProps} value={inlineBookingNote} onChange={e => setInlineBookingNote(e.target.value)}
+                    <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Motif du rendez-vous *')}</label>
+                    <textarea {...proseProps} value={inlineBookingNote} onChange={e => setInlineBookingNote(e.target.value)} required
                       onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setInlineBookingNote(v); }}
-                      placeholder={t('Ex : Je souhaite venir avec un mécanicien…')}
+                      placeholder={t('Ex : Essai routier, inspection avant achat, venir avec un mécanicien…')}
                       rows={3} maxLength={400}
                       className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" />
                   </div>
-                  <button type="submit" disabled={!inlineBookingDate || !inlineBookingTime || inlineBookingSaving || (!!inlineAvData && !!inlineBookingDate && (() => { const _jsDN4 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']; const _hm4: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })(); const _r4 = _hm4[_jsDN4[new Date(inlineBookingDate + 'T12:00:00').getDay()]]; return (inlineAvData.blockOutsideHours && !!_r4 && !_r4.open) || inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null); })())}
+                  <button type="submit" disabled={!inlineBookingDate || !inlineBookingTime || !inlineBookingNote.trim() || inlineBookingSaving || (!!inlineAvData && !!inlineBookingDate && (() => { const _jsDN4 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']; const _hm4: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })(); const _r4 = _hm4[_jsDN4[new Date(inlineBookingDate + 'T12:00:00').getDay()]]; return (inlineAvData.blockOutsideHours && !!_r4 && !_r4.open) || inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null); })())}
                     className="w-full flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-sm text-white disabled:opacity-50 transition-opacity hover:opacity-90"
                     style={{ backgroundColor: brandCta ?? 'var(--accent)' }}
                   >
