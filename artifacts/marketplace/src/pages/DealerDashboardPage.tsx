@@ -10200,6 +10200,15 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const sellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() >= now || b.status === 'pending');
   const pastSellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() < now && b.status !== 'pending');
 
+  const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
+
+  // Statement download state
+  const [statementMonth, setStatementMonth] = React.useState<string>(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  });
+  const [statementLoading, setStatementLoading] = React.useState(false);
+
   if (loading) return (
     <div className="flex justify-center py-16">
       <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -10304,15 +10313,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
       </div>
     );
   };
-
-  const [statsPeriod, setStatsPeriod] = React.useState<'7j' | '30j' | '90j'>('30j');
-
-  // Statement download state
-  const [statementMonth, setStatementMonth] = React.useState<string>(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  });
-  const [statementLoading, setStatementLoading] = React.useState(false);
 
   const handleDownloadStatement = React.useCallback(async () => {
     if (!dealerId) return;
