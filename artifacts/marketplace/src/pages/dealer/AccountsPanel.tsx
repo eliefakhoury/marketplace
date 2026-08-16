@@ -1,12 +1,13 @@
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useMemo, useState, useRef, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
+import SignaturePad from './SignaturePad';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import DocTemplatesEditor from './DocTemplatesEditor';
 import { DocTemplate, TplStruct, parseTpl, DEFAULT_STRUCT, composeStruct } from './docTemplates';
-import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X, ShieldCheck, FileText, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
+import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X, ShieldCheck, FileText, CheckCircle2, Clock, AlertTriangle, MessageCircle } from 'lucide-react';
 import {
   DateRangeBar, presetRange, fmtXof, downloadCsv,
   EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS, uploadReceiptImage,
@@ -145,7 +146,50 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   // ── Per-sale document generation dialog ──
   const [docSale, setDocSale] = useState<Sale | null>(null);
-  const [docForm, setDocForm] = useState({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: '', conditions: '', genInvoice: true, genConsent: true, recordInvoice: true });
+  const [docForm, setDocForm] = useState({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: '', conditions: '', genInvoice: true, genConsent: true, recordInvoice: true, signMode: 'print' as 'print' | 'electronic' });
+  // Electronic signatures drawn in the dialog (data-URL PNGs), embedded in the printed/archived documents
+  const [signatures, setSignatures] = useState<{ vendeur: string | null; acheteur: string | null }>({ vendeur: null, acheteur: null });
+  // Remote WhatsApp signing: token of the pending request; polled until the buyer signs
+  const [waSign, setWaSign] = useState<{ token: string; signature: string | null; content: string | null } | null>(null);
+  const [waCreating, setWaCreating] = useState(false);
+  const waToastShown = useRef(false);
+  const { data: waStatus } = useQuery<{ status: string; signature: string | null; content?: string | null }>({
+    queryKey: ['wa-sign', dealerId, waSign?.token],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/signature-requests/${waSign!.token}`),
+    enabled: !!waSign && !waSign.signature && docSale != null,
+    refetchInterval: (q) => (q.state.data?.status === 'signed' ? false : 4000),
+  });
+  useEffect(() => {
+    if (waStatus?.status === 'signed' && waStatus.signature && !waToastShown.current) {
+      waToastShown.current = true;
+      // The remote signature stays bound to the exact snapshot the buyer signed —
+      // it is never mixed into the editable pad state.
+      setWaSign(w => (w ? { ...w, signature: waStatus.signature, content: waStatus.content ?? w.content } : w));
+      toast({ title: 'Signature de l\u2019acheteur reçue ✓', description: 'La décharge signée sera utilisée telle quelle à la génération.' });
+    }
+  }, [waStatus]); // eslint-disable-line react-hooks/exhaustive-deps
+  const requestWaSignature = async () => {
+    if (!docSale) return;
+    if (!docForm.buyer.trim()) { toast({ title: 'Renseignez d\u2019abord le nom de l\u2019acheteur', variant: 'destructive' }); return; }
+    setWaCreating(true);
+    try {
+      const data = (docPack && docPack.saleId === docKey(docSale) ? docPack.data : null) ?? await customFetch<Record<string, unknown>>(docBase(docSale));
+      const vars = buildDocVars(data, 'PROVISOIRE');
+      vars.acheteur = docForm.buyer.trim();
+      const content = fillTpl(composedTplOf('consent'), vars).replace(/\[\[SIGNATURE:/g, '[[SIGNATURE :');
+      const { token } = await customFetch<{ token: string }>(`/api/dealers/${dealerId}/signature-requests`, {
+        method: 'POST',
+        body: JSON.stringify({ content, buyerName: docForm.buyer.trim(), buyerPhone: docForm.buyerPhone.trim() || null }),
+      });
+      waToastShown.current = false;
+      setWaSign({ token, signature: null, content });
+      const link = `${window.location.origin}/signer/${token}`;
+      const msg = encodeURIComponent(`Bonjour ${docForm.buyer.trim()}, merci de lire et signer votre document de vente en ligne : ${link}`);
+      const digits = docForm.buyerPhone.replace(/\D/g, '');
+      window.open(digits ? `https://wa.me/${digits}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
+    } catch { toast({ title: 'Impossible de créer le lien de signature', variant: 'destructive' }); }
+    setWaCreating(false);
+  };
   const [docGenerating, setDocGenerating] = useState(false);
   // Data pack keyed by sale id so a stale response can never leak into another sale's
   // dialog or documents (generation refuses a pack whose saleId doesn't match).
@@ -163,7 +207,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     const invSt = structOf('invoice');
     const initPrice = String(sl.soldPrice ?? sl.price);
     const initConditions = invSt?.conditions || 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.';
-    setDocForm({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true });
+    setDocForm({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true, signMode: 'print' });
+    setSignatures({ vendeur: null, acheteur: null });
+    setWaSign(null); waToastShown.current = false;
     // Pre-populate from the sale data pack: linked invoice (buyer, phone, price) and
     // the warranty/conditions entered when the vehicle was put up for sale.
     // Only untouched fields are filled — user edits are never overwritten.
@@ -246,8 +292,21 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         .lh-n{font-size:19px;font-weight:bold;letter-spacing:.4px}
         .lh-a{font-size:11px;color:#555;margin-top:2px}
         .ft{margin-top:26px;border-top:1px solid #999;padding-top:6px;font-size:10px;color:#777;text-align:center}
-      </style></head><body>${docs.map(d =>
-        `<div class="doc">${letterhead}<pre>${esc(d.content)}</pre><div class="ft">${esc(head.name)}${head.address ? ' — ' + esc(head.address) : ''} — Document généré via AutoMoto</div></div>`).join('')}</body></html>`);
+        .sig{margin:10px 0 2px}
+        .sig img{height:64px;width:auto;max-width:260px;display:block;border-bottom:1px solid #999;padding-bottom:2px}
+        .sig-l{font-size:11px;color:#555;margin-top:2px}
+      </style></head><body>${docs.map(d => {
+        // Electronic-signature markers become images; everything else stays escaped text
+        const SIG_RE = /\[\[SIGNATURE:([^:\]]*):(data:image\/png;base64,[A-Za-z0-9+/=]+)\]\]/g;
+        let html = ''; let last = 0; let m: RegExpExecArray | null;
+        while ((m = SIG_RE.exec(d.content)) !== null) {
+          html += `<pre>${esc(d.content.slice(last, m.index))}</pre>`;
+          html += `<div class="sig"><img src="${escAttr(m[2])}" alt="" /><div class="sig-l">${esc(m[1])}</div></div>`;
+          last = m.index + m[0].length;
+        }
+        html += `<pre>${esc(d.content.slice(last))}</pre>`;
+        return `<div class="doc">${letterhead}${html}<div class="ft">${esc(head.name)}${head.address ? ' — ' + esc(head.address) : ''} — Document généré via AutoMoto</div></div>`;
+      }).join('')}</body></html>`);
     w.document.close();
     w.focus();
     setTimeout(() => w.print(), 400);
@@ -351,6 +410,31 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       if (docForm.genInvoice) parts.push({ kind: 'invoice', content: fill(tplOf('invoice')) });
       if (docForm.genConsent) parts.push({ kind: 'consent', content: fill(tplOf('consent')) });
       if (!parts.length) { toast({ title: 'Choisissez au moins un document', variant: 'destructive' }); setDocGenerating(false); return; }
+      // Anti-forgery: neutralize signature-marker lookalikes coming from templates or
+      // buyer-typed fields so only the genuine markers appended below render as signatures.
+      parts.forEach(pt => { pt.content = pt.content.replace(/\[\[SIGNATURE:/g, '[[SIGNATURE :'); });
+      if (docForm.signMode === 'electronic') {
+        const remote = waSign?.signature ? waSign : null;
+        if (!signatures.vendeur && !signatures.acheteur && !remote) {
+          toast({ title: 'Dessinez au moins une signature (ou choisissez la signature manuscrite)', variant: 'destructive' });
+          setDocGenerating(false); return;
+        }
+        const stamp = `Document signé électroniquement le ${new Date().toLocaleString('fr-FR')} via AutoMoto.`;
+        parts.forEach(pt => {
+          const lines: string[] = [];
+          if (signatures.vendeur) lines.push(`[[SIGNATURE:Signature du vendeur:${signatures.vendeur}]]`);
+          if (pt.kind === 'consent' && remote) {
+            // The buyer remotely signed an exact snapshot: archive/print THAT text,
+            // never the (possibly re-edited) form content, and attach the remote
+            // signature only to this consent — never to the invoice.
+            if (remote.content) pt.content = remote.content;
+            lines.push(`[[SIGNATURE:Signature de l\u2019acheteur (signée à distance):${remote.signature}]]`);
+          } else if (signatures.acheteur) {
+            lines.push(`[[SIGNATURE:Signature de l\u2019acheteur:${signatures.acheteur}]]`);
+          }
+          if (lines.length) pt.content += '\n' + lines.join('\n') + '\n' + stamp;
+        });
+      }
       const head = { logo: String(data.logo ?? ''), name: String(data.concession ?? ''), address: String(data.concession_adresse ?? '') };
       setDocHead(head);
       if (!printDocs(parts, head)) { setDocGenerating(false); return; }
@@ -362,7 +446,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         }).catch(() => null)));
       qc.invalidateQueries({ queryKey: ['sale-doc-archive', dealerId, docKey(docSale)] });
       qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
-      setDocSale(null); docSaleIdRef.current = null;
+      setDocSale(null); docSaleIdRef.current = null; setWaSign(null);
     } catch { toast({ title: 'Échec de la génération des documents', variant: 'destructive' }); }
     setDocGenerating(false);
   };
@@ -810,14 +894,14 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       )}
 
       {docSale && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => !docGenerating && setDocSale(null)}>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => { if (!docGenerating) { setDocSale(null); setWaSign(null); } }}>
           <div className="bg-background rounded-2xl shadow-xl w-full max-w-lg p-5 space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="font-bold">Documents de vente</h3>
                 <p className="text-xs text-muted-foreground">{docSale.title} — {fmtXof(docSale.soldPrice ?? docSale.price)}</p>
               </div>
-              <button onClick={() => setDocSale(null)} className="text-muted-foreground hover:text-foreground p-1"><X className="w-4 h-4" /></button>
+              <button onClick={() => { setDocSale(null); setWaSign(null); }} className="text-muted-foreground hover:text-foreground p-1"><X className="w-4 h-4" /></button>
             </div>
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground">Nom de l'acheteur *</label>
@@ -860,6 +944,52 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <input type="checkbox" checked={docForm.recordInvoice} onChange={e => setDocForm(f => ({ ...f, recordInvoice: e.target.checked }))} /> Enregistrer aussi la facture dans la Facturation
                 </label>
               )}
+              <div className="pt-2 border-t border-border mt-1">
+                <p className="text-[11px] font-semibold text-muted-foreground mb-1.5">Signature des documents</p>
+                <div className="flex gap-4 text-sm">
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="docSignMode" checked={docForm.signMode === 'print'}
+                      onChange={() => { setDocForm(f => ({ ...f, signMode: 'print' })); setSignatures({ vendeur: null, acheteur: null }); setWaSign(null); }} />
+                    Manuscrite à l’impression
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input type="radio" name="docSignMode" checked={docForm.signMode === 'electronic'}
+                      onChange={() => setDocForm(f => ({ ...f, signMode: 'electronic' }))} />
+                    Électronique
+                  </label>
+                </div>
+                {docForm.signMode === 'electronic' && (
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <SignaturePad label="Signature du vendeur" onChange={d => setSignatures(sg => ({ ...sg, vendeur: d }))} />
+                    {waSign?.signature ? (
+                      <div className="border border-green-600/40 bg-green-50 rounded-lg p-3 flex flex-col items-start justify-center">
+                        <p className="text-[11px] font-semibold text-muted-foreground mb-1">Signature de l’acheteur</p>
+                        <img src={waSign.signature} alt="Signature de l’acheteur" className="h-14" />
+                      </div>
+                    ) : (
+                      <SignaturePad label="Signature de l’acheteur" onChange={d => setSignatures(sg => ({ ...sg, acheteur: d }))} />
+                    )}
+                    <div className="sm:col-span-2">
+                      {waSign?.signature ? (
+                        <p className="text-xs text-green-600 font-semibold flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Signature de l’acheteur reçue via WhatsApp — elle sera intégrée aux documents.
+                        </p>
+                      ) : waSign ? (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> En attente de la signature de l’acheteur… Laissez cette fenêtre ouverte, elle s’ajoutera automatiquement.
+                        </p>
+                      ) : (
+                        <button type="button" onClick={requestWaSignature} disabled={waCreating}
+                          className="flex items-center gap-1.5 text-xs font-semibold text-green-700 border border-green-600/40 bg-green-50 hover:bg-green-100 rounded-lg px-3 py-1.5 disabled:opacity-50">
+                          {waCreating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
+                          Faire signer l’acheteur à distance via WhatsApp
+                        </button>
+                      )}
+                      {!waSign && <p className="text-[10px] text-muted-foreground mt-1">Envoie la décharge par WhatsApp : l’acheteur la lit, signe sur son téléphone et sa signature revient automatiquement ici.</p>}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
             {docPack && docSale && docPack.saleId === docKey(docSale) && (
               <div className="border border-border rounded-lg overflow-hidden">
@@ -896,7 +1026,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               </div>
             )}
             <div className="flex justify-end gap-2 pt-1">
-              <Button variant="outline" size="sm" onClick={() => setDocSale(null)} disabled={docGenerating}>Annuler</Button>
+              <Button variant="outline" size="sm" onClick={() => { setDocSale(null); setWaSign(null); }} disabled={docGenerating}>Annuler</Button>
               <Button size="sm" onClick={generateDocs} disabled={docGenerating}>
                 {docGenerating ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Printer className="w-4 h-4 mr-1.5" />} Générer et imprimer
               </Button>

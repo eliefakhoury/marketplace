@@ -4,7 +4,7 @@ import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable, saleSignatureRequestsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -3362,7 +3362,7 @@ router.post("/dealers/:dealerId/documents/sale/:listingId/archive", requireAuth,
   if (listing.status !== "sold" || !listing.soldAt) { res.status(409).json({ error: "Le véhicule n'est pas marqué vendu" }); return; }
   const { kind, content, number } = req.body ?? {};
   if (kind !== "invoice" && kind !== "consent") { res.status(400).json({ error: "Invalid kind" }); return; }
-  if (typeof content !== "string" || !content.trim() || content.length > 40_000) { res.status(400).json({ error: "Invalid content" }); return; }
+  if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
   const user = (req as AuthenticatedRequest).user;
   // Append-only: every generation is archived as a new immutable row (audit trail of issued documents)
   const row = await db.transaction(async (tx) => {
@@ -3505,7 +3505,7 @@ router.post("/dealers/:dealerId/documents/manual-sale/:saleId/archive", requireA
   const { dealer, sale } = ctx;
   const { kind, content, number } = req.body ?? {};
   if (kind !== "invoice" && kind !== "consent") { res.status(400).json({ error: "Invalid kind" }); return; }
-  if (typeof content !== "string" || !content.trim() || content.length > 40_000) { res.status(400).json({ error: "Invalid content" }); return; }
+  if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
   const user = (req as AuthenticatedRequest).user;
   const row = await db.transaction(async (tx) => {
     const [inserted] = await tx.insert(dealerSaleDocumentsTable).values({
@@ -4375,5 +4375,88 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
   res.json({ inserted, updated, skipped, errors: errors.slice(0, 50) });
 });
 
+
+
+// ── Remote (WhatsApp) buyer signature requests ────────────────────────────────
+// The dealer creates a request with a snapshot of the consent document; the buyer
+// receives a public signing link (sent via WhatsApp), draws a signature on the
+// public page, and the dealer's dialog polls until it is returned.
+
+// Signing links are bearer URLs: they expire after 7 days to limit exposure if forwarded or logged.
+const SIGN_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const signSubmitRateLimit = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  keyGenerator: (req) => `sign:ip:${ipKeyGenerator(req.ip ?? "")}`,
+  handler: (_req, res) => { res.status(429).json({ error: "Trop de tentatives. Réessayez plus tard." }); },
+});
+
+// POST /dealers/:dealerId/signature-requests — create a signing link (compta staff only)
+router.post("/dealers/:dealerId/signature-requests", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const { content, buyerName, buyerPhone } = req.body ?? {};
+  if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const token = randomBytes(24).toString("hex");
+  const [row] = await db.insert(saleSignatureRequestsTable).values({
+    dealerId: dealer.id,
+    token,
+    // Anti-forgery: a remote-signed snapshot must not carry marker lookalikes either
+    content: content.replace(/\[\[SIGNATURE:/g, "[[SIGNATURE :"),
+    buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 120) : null,
+    buyerPhone: typeof buyerPhone === "string" && buyerPhone.trim() ? buyerPhone.trim().slice(0, 30) : null,
+    createdBy: user.id,
+  }).returning();
+  res.status(201).json({ token: row.token, id: row.id });
+});
+
+// GET /dealers/:dealerId/signature-requests/:token — dealer-side polling
+router.get("/dealers/:dealerId/signature-requests/:token", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const [row] = await db.select().from(saleSignatureRequestsTable)
+    .where(and(eq(saleSignatureRequestsTable.token, String(req.params.token)), eq(saleSignatureRequestsTable.dealerId, dealer.id))).limit(1);
+  if (!row) { res.status(404).json({ error: "Not found" }); return; }
+  res.json({ status: row.status, signature: row.status === "signed" ? row.signature : null, content: row.status === "signed" ? row.content : null, signedAt: row.signedAt, buyerName: row.buyerName });
+});
+
+// GET /sign/:token — public: what the buyer sees on the signing page
+router.get("/sign/:token", async (req, res): Promise<void> => {
+  const [row] = await db.select().from(saleSignatureRequestsTable)
+    .where(eq(saleSignatureRequestsTable.token, String(req.params.token))).limit(1);
+  if (!row) { res.status(404).json({ error: "Lien de signature introuvable ou expiré" }); return; }
+  if (row.status === "pending" && Date.now() - new Date(row.createdAt).getTime() > SIGN_LINK_TTL_MS) {
+    res.status(410).json({ error: "Ce lien de signature a expiré. Demandez un nouveau lien au vendeur." }); return;
+  }
+  const [dealer] = await db.select({ name: dealersTable.name, logoUrl: dealersTable.logoUrl, address: dealersTable.address, city: dealersTable.city })
+    .from(dealersTable).where(eq(dealersTable.id, row.dealerId)).limit(1);
+  res.json({
+    status: row.status,
+    signedAt: row.signedAt,
+    buyerName: row.buyerName,
+    content: row.content,
+    dealer: dealer ? { name: dealer.name, logoUrl: dealer.logoUrl, address: [dealer.address, dealer.city].filter(Boolean).join(", ") } : null,
+  });
+});
+
+// POST /sign/:token — public: the buyer submits their drawn signature (one-shot)
+router.post("/sign/:token", signSubmitRateLimit, async (req, res): Promise<void> => {
+  const { signature } = req.body ?? {};
+  if (typeof signature !== "string" || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) || signature.length > 300_000) {
+    res.status(400).json({ error: "Signature invalide" }); return;
+  }
+  const [row] = await db.update(saleSignatureRequestsTable)
+    .set({ status: "signed", signature, signedAt: new Date() })
+    .where(and(
+      eq(saleSignatureRequestsTable.token, String(req.params.token)),
+      eq(saleSignatureRequestsTable.status, "pending"),
+      gte(saleSignatureRequestsTable.createdAt, new Date(Date.now() - SIGN_LINK_TTL_MS)),
+    ))
+    .returning({ id: saleSignatureRequestsTable.id });
+  if (!row) { res.status(409).json({ error: "Ce document a déjà été signé ou le lien est invalide" }); return; }
+  res.json({ ok: true });
+});
 
 export default router;

@@ -160,3 +160,19 @@ ALTER TABLE dealer_sale_documents ADD CONSTRAINT dealer_sale_docs_target_chk CHE
 
 -- Buyer captured at mark-sold time (pre-fills sale documents)
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS sold_buyer_name text, ADD COLUMN IF NOT EXISTS sold_buyer_phone text, ADD COLUMN IF NOT EXISTS sold_buyer_id_type text, ADD COLUMN IF NOT EXISTS sold_buyer_id_number text;
+
+-- Remote (WhatsApp) buyer signature requests for sale documents
+CREATE TABLE IF NOT EXISTS sale_signature_requests (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  token text NOT NULL UNIQUE,
+  content text NOT NULL,
+  buyer_name text,
+  buyer_phone text,
+  status text NOT NULL DEFAULT 'pending',
+  signature text,
+  signed_at timestamptz,
+  created_by integer,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_sig_req_dealer ON sale_signature_requests(dealer_id);

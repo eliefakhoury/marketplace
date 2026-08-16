@@ -47,6 +47,7 @@ import { lazy, Suspense } from 'react';
 import StaffPinGate from '@/components/StaffPinGate';
 
 const CarValuePage = lazy(() => import('@/pages/CarValuePage'));
+const SignDocumentPage = lazy(() => import('@/pages/SignDocumentPage'));
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 30000, retry: 1 } },
@@ -66,6 +67,7 @@ function MarketplaceRouter() {
       <Route path="/login" component={LoginPage} />
       <Route path="/onboarding" component={() => <ProtectedRoute><OnboardingPage /></ProtectedRoute>} />
       <Route path="/account" component={() => <ProtectedRoute><ErrorBoundary><AccountPage /></ErrorBoundary></ProtectedRoute>} />
+      <Route path="/signer/:token" component={SignDocumentPage} />
       <Route path="/listings" component={ListingsPage} />
       <Route path="/listings/:id" component={() => <ErrorBoundary><ListingDetailPage /></ErrorBoundary>} />
       <Route path="/dealers" component={DealersPage} />

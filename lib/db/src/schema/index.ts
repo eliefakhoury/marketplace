@@ -49,3 +49,4 @@ export * from "./dealerStock";
 export * from "./dealerDocTemplates";
 export * from "./dealerSaleDocuments";
 export * from "./dealerManualSales";
+export * from "./saleSignatureRequests";
