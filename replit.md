@@ -146,3 +146,4 @@ All amounts stored as integers (no decimals). Currency always `XOF`.
 - Wouter (not React Router) in web frontends
 - Tailwind CSS v4 + shadcn/ui for component styling
 - All user-facing text in French (Francophone West Africa target market)
+- Chat with the user in English — the app UI stays French, but replies to the user must be in English
