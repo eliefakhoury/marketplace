@@ -3,7 +3,7 @@ import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -3020,6 +3020,191 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     .where(and(...conds))
     .orderBy(desc(listingsTable.soldAt));
   res.json(rows);
+});
+
+// ─── Sale document templates (invoice + consent form) ───────────────────────
+// Editable per dealer; {{placeholders}} are filled at generation time on the client.
+
+const DOC_TEMPLATE_KINDS = ["invoice", "consent"] as const;
+type DocTemplateKind = (typeof DOC_TEMPLATE_KINDS)[number];
+
+export const DEFAULT_DOC_TEMPLATES: Record<DocTemplateKind, string> = {
+  invoice: `FACTURE DE VENTE N° {{numero}}
+
+{{concession}}
+{{concession_adresse}}
+
+Date : {{date}}
+
+Client : {{acheteur}}
+Téléphone : {{acheteur_tel}}
+
+VÉHICULE VENDU
+Désignation : {{vehicule}}
+Immatriculation : {{plaque}}
+N° de châssis (VIN) : {{vin}}
+Année : {{annee}} — Couleur : {{couleur}} — Kilométrage : {{kilometrage}} km
+
+PRIX DE VENTE : {{prix}} FCFA
+
+CONDITIONS DE LA VENTE
+{{conditions}}
+
+Fait à ____________________, le {{date}}
+
+Signature du vendeur                    Signature de l'acheteur
+`,
+  consent: `DÉCHARGE ET FORMULAIRE DE CONSENTEMENT
+
+{{concession}}
+{{concession_adresse}}
+
+Je soussigné(e) {{acheteur}}, joignable au {{acheteur_tel}}, reconnais avoir acheté ce jour, {{date}}, le véhicule suivant auprès de {{concession}} :
+
+Désignation : {{vehicule}}
+Immatriculation : {{plaque}}
+N° de châssis (VIN) : {{vin}}
+Année : {{annee}} — Couleur : {{couleur}} — Kilométrage : {{kilometrage}} km
+Prix : {{prix}} FCFA
+
+Je déclare :
+- avoir inspecté le véhicule et l'accepter dans l'état où il se trouve ;
+- avoir pris connaissance des conditions de la vente ci-dessous ;
+- décharger le vendeur de toute responsabilité postérieure à la livraison, sauf vices cachés prévus par la loi.
+
+CONDITIONS PARTICULIÈRES
+{{conditions}}
+
+Fait à ____________________, le {{date}}
+
+Signature de l'acheteur (précédée de « lu et approuvé »)
+`,
+};
+
+// GET /dealers/:dealerId/doc-templates — both kinds, defaults when not customized
+router.get("/dealers/:dealerId/doc-templates", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const rows = await db.select().from(dealerDocTemplatesTable).where(eq(dealerDocTemplatesTable.dealerId, dealer.id));
+  const byKind = new Map(rows.map(r => [r.kind, r]));
+  res.json(DOC_TEMPLATE_KINDS.map(kind => ({
+    kind,
+    body: byKind.get(kind)?.body ?? DEFAULT_DOC_TEMPLATES[kind],
+    isCustom: byKind.has(kind),
+    updatedAt: byKind.get(kind)?.updatedAt ?? null,
+  })));
+});
+
+// PUT /dealers/:dealerId/doc-templates/:kind — upsert; empty body resets to default
+router.put("/dealers/:dealerId/doc-templates/:kind", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const kind = String(req.params.kind);
+  if (!(DOC_TEMPLATE_KINDS as readonly string[]).includes(kind)) { res.status(400).json({ error: "Invalid template kind" }); return; }
+  const body = (req.body ?? {}).body;
+  const user = (req as AuthenticatedRequest).user;
+  if (body === null || body === "" || body === undefined) {
+    // reset to default
+    await db.transaction(async (tx) => {
+      await tx.delete(dealerDocTemplatesTable)
+        .where(and(eq(dealerDocTemplatesTable.dealerId, dealer.id), eq(dealerDocTemplatesTable.kind, kind)));
+      await logFinanceAudit(tx, dealer.id, user, "updated", "docTemplate", null,
+        `Modèle ${kind === "invoice" ? "facture de vente" : "décharge/consentement"} réinitialisé au modèle par défaut`);
+    });
+    res.json({ kind, body: DEFAULT_DOC_TEMPLATES[kind as DocTemplateKind], isCustom: false });
+    return;
+  }
+  if (typeof body !== "string" || body.length > 20_000) { res.status(400).json({ error: "Invalid template body (max 20 000 caractères)" }); return; }
+  const row = await db.transaction(async (tx) => {
+    const [saved] = await tx.insert(dealerDocTemplatesTable)
+      .values({ dealerId: dealer.id, kind, body, updatedAt: new Date() })
+      .onConflictDoUpdate({
+        target: [dealerDocTemplatesTable.dealerId, dealerDocTemplatesTable.kind],
+        set: { body, updatedAt: new Date() },
+      }).returning();
+    await logFinanceAudit(tx, dealer.id, user, "updated", "docTemplate", saved.id,
+      `Modèle ${kind === "invoice" ? "facture de vente" : "décharge/consentement"} modifié`);
+    return saved;
+  });
+  res.json({ kind: row.kind, body: row.body, isCustom: true });
+});
+
+// GET /dealers/:dealerId/documents/sale/:listingId — data pack for filling templates
+router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const listingId = Number(req.params.listingId);
+  if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid listing id" }); return; }
+  const [listing] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id))).limit(1);
+  if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (listing.status !== "sold" || !listing.soldAt) { res.status(409).json({ error: "Les documents de vente ne peuvent être générés que pour un véhicule vendu" }); return; }
+  const [dealerRow] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+  // Stock row linked to this listing, if any (plate lives there)
+  const [stockRow] = await db.select({ plate: dealerStockTable.plate, color: dealerStockTable.color, mileage: dealerStockTable.mileage })
+    .from(dealerStockTable).where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
+  res.json({
+    concession: dealerRow?.name ?? "",
+    concession_adresse: [dealerRow?.address, dealerRow?.city].filter(Boolean).join(", "),
+    vehicule: listing.title,
+    plaque: stockRow?.plate ?? "",
+    vin: listing.vin ?? "",
+    annee: listing.year ?? "",
+    couleur: listing.color ?? stockRow?.color ?? "",
+    kilometrage: listing.mileage ?? stockRow?.mileage ?? "",
+    prix: listing.soldPrice ?? listing.price,
+    soldAt: listing.soldAt,
+  });
+});
+
+// POST /dealers/:dealerId/documents/sale/:listingId/invoice — record the official
+// sale invoice in Facturation. Idempotent: one issued invoice per listing
+// (UNIQUE dealer_invoices.listing_id); repeat calls return the existing invoice
+// so the printed number always matches the register.
+router.post("/dealers/:dealerId/documents/sale/:listingId/invoice", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const listingId = Number(req.params.listingId);
+  if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid listing id" }); return; }
+  const [listing] = await db.select().from(listingsTable)
+    .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id))).limit(1);
+  if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (listing.status !== "sold" || !listing.soldAt) { res.status(409).json({ error: "Le véhicule n'est pas marqué vendu" }); return; }
+  const { customerName, customerPhone, amount } = req.body ?? {};
+  if (typeof customerName !== "string" || !customerName.trim()) { res.status(400).json({ error: "customerName is required" }); return; }
+  const amt = Number(amount ?? (listing.soldPrice ?? listing.price));
+  if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const issueDate = new Date().toISOString().slice(0, 10);
+  const year = issueDate.slice(0, 4);
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(853211, ${dealer.id})`);
+    const [existing] = await tx.select().from(dealerInvoicesTable)
+      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), eq(dealerInvoicesTable.listingId, listingId))).limit(1);
+    if (existing) return { invoice: existing, created: false };
+    const [{ count: n }] = await tx.select({ count: sql<number>`count(*)::int` })
+      .from(dealerInvoicesTable)
+      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), sql`${dealerInvoicesTable.number} LIKE ${"FAC-" + year + "-%"}`));
+    const number = `FAC-${year}-${String(n + 1).padStart(4, "0")}`;
+    const [inserted] = await tx.insert(dealerInvoicesTable).values({
+      dealerId: dealer.id,
+      direction: "issued",
+      number,
+      customerName: customerName.trim().slice(0, 200),
+      customerPhone: typeof customerPhone === "string" && customerPhone.trim() ? customerPhone.trim().slice(0, 30) : null,
+      label: `Vente ${listing.title}`.slice(0, 200),
+      amount: Math.round(amt),
+      issueDate,
+      dueDate: issueDate,
+      note: "Générée depuis les documents de vente",
+      listingId,
+      createdBy: user.id,
+    }).returning();
+    await logFinanceAudit(tx, dealer.id, user, "created", "invoice", inserted.id,
+      `Facture de vente ${inserted.number} : ${inserted.customerName} — ${inserted.amount} XOF (annonce #${listingId})`);
+    return { invoice: inserted, created: true };
+  });
+  res.status(result.created ? 201 : 200).json(result.invoice);
 });
 
 // ─── Customer invoices (Facturation) ─────────────────────────────────────────

@@ -91,3 +91,16 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_dealer_stock_plate ON dealer_stock(dealer_i
 -- Per-vehicle expense tracking: tie an expense to a stock-ledger vehicle
 ALTER TABLE dealer_expenses ADD COLUMN IF NOT EXISTS stock_id integer REFERENCES dealer_stock(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_dealer_expenses_stock ON dealer_expenses (stock_id);
+
+-- Sale document templates (invoice + consent/discharge form)
+CREATE TABLE IF NOT EXISTS dealer_doc_templates (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  kind text NOT NULL,
+  body text NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT uq_dealer_doc_templates UNIQUE (dealer_id, kind)
+);
+
+-- Link a sale invoice to its listing (idempotent sale-invoice generation)
+ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS listing_id integer UNIQUE REFERENCES listings(id) ON DELETE SET NULL;

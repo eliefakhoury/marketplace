@@ -56,7 +56,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
-  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices' | 'billing' | 'audit'>('sales');
+  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices' | 'billing' | 'documents' | 'audit'>('sales');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
 
@@ -100,6 +100,94 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   });
   const stockLabel = (o: StockOption) => [o.plate, [o.make, o.model].filter(Boolean).join(' '), o.year ?? ''].filter(Boolean).join(' — ');
   const stockById = useMemo(() => new Map(stockOptions.map(o => [o.id, o])), [stockOptions]);
+
+  // ── Sale document templates (invoice + consent form) ──
+  interface DocTemplate { kind: 'invoice' | 'consent'; body: string; isCustom: boolean; updatedAt: string | null; }
+  const { data: docTemplates = [] } = useQuery<DocTemplate[]>({
+    queryKey: ['dealer-doc-templates', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/doc-templates`),
+    enabled: tab === 'documents' || tab === 'sales',
+    staleTime: 60_000,
+  });
+  const [tplDrafts, setTplDrafts] = useState<Record<string, string>>({});
+  const [savingTpl, setSavingTpl] = useState<string | null>(null);
+  const saveTemplate = async (kind: 'invoice' | 'consent', body: string | null) => {
+    setSavingTpl(kind);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/doc-templates/${kind}`, { method: 'PUT', body: JSON.stringify({ body }) });
+      toast({ title: body === null ? 'Modèle réinitialisé' : 'Modèle enregistré ✓' });
+      setTplDrafts(d => { const n = { ...d }; delete n[kind]; return n; });
+      qc.invalidateQueries({ queryKey: ['dealer-doc-templates', dealerId] });
+    } catch { toast({ title: 'Échec de l\u2019enregistrement du modèle', variant: 'destructive' }); }
+    setSavingTpl(null);
+  };
+
+  // ── Per-sale document generation dialog ──
+  const [docSale, setDocSale] = useState<Sale | null>(null);
+  const [docForm, setDocForm] = useState({ buyer: '', buyerPhone: '', price: '', conditions: '', genInvoice: true, genConsent: true, recordInvoice: true });
+  const [docGenerating, setDocGenerating] = useState(false);
+  const openDocDialog = (sl: Sale) => {
+    setDocSale(sl);
+    setDocForm({ buyer: '', buyerPhone: '', price: String(sl.soldPrice ?? sl.price), conditions: 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.', genInvoice: true, genConsent: true, recordInvoice: true });
+  };
+  const generateDocs = async () => {
+    if (!docSale) return;
+    if (!docForm.buyer.trim()) { toast({ title: 'Nom de l\u2019acheteur requis', variant: 'destructive' }); return; }
+    setDocGenerating(true);
+    try {
+      const data = await customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${docSale.id}`);
+      // Official number comes from the register (idempotent: one invoice per sale);
+      // without recording, the printed number is explicitly provisional.
+      let num = 'PROVISOIRE';
+      if (docForm.genInvoice && docForm.recordInvoice) {
+        const inv = await customFetch<{ number: string }>(`/api/dealers/${dealerId}/documents/sale/${docSale.id}/invoice`, {
+          method: 'POST',
+          body: JSON.stringify({
+            customerName: docForm.buyer.trim(),
+            customerPhone: docForm.buyerPhone.trim() || null,
+            amount: Number(docForm.price) || undefined,
+          }),
+        });
+        num = inv.number;
+        qc.invalidateQueries({ queryKey: ['dealer-billing', dealerId] });
+      }
+      const vars: Record<string, string> = {
+        numero: num,
+        concession: String(data.concession ?? ''),
+        concession_adresse: String(data.concession_adresse ?? ''),
+        date: (docSale.soldAt ? String(docSale.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10)).split('-').reverse().join('/'),
+        acheteur: docForm.buyer.trim(),
+        acheteur_tel: docForm.buyerPhone.trim() || '____________________',
+        vehicule: String(data.vehicule ?? docSale.title),
+        plaque: String(data.plaque || '____________________'),
+        vin: String(data.vin || '____________________'),
+        annee: String(data.annee || '____'),
+        couleur: String(data.couleur || '________'),
+        kilometrage: data.kilometrage ? new Intl.NumberFormat('fr-FR').format(Number(data.kilometrage)) : '________',
+        prix: new Intl.NumberFormat('fr-FR').format(Number(docForm.price) || Number(data.prix) || 0),
+        conditions: docForm.conditions.trim() || 'Aucune condition particulière.',
+      };
+      const fill = (tpl: string) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
+      const tplOf = (kind: 'invoice' | 'consent') => tplDrafts[kind] ?? docTemplates.find(t => t.kind === kind)?.body ?? '';
+      const parts: string[] = [];
+      if (docForm.genInvoice) parts.push(fill(tplOf('invoice')));
+      if (docForm.genConsent) parts.push(fill(tplOf('consent')));
+      if (!parts.length) { toast({ title: 'Choisissez au moins un document', variant: 'destructive' }); setDocGenerating(false); return; }
+      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const w = window.open('', '_blank');
+      if (!w) { toast({ title: 'Autorisez les pop-ups pour imprimer les documents', variant: 'destructive' }); setDocGenerating(false); return; }
+      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Documents de vente</title>
+        <style>body{font-family:Georgia,serif;margin:2.5cm;font-size:13px;line-height:1.65;color:#111}
+        pre{white-space:pre-wrap;font-family:inherit;margin:0}
+        .doc{page-break-after:always}.doc:last-child{page-break-after:auto}</style></head><body>${
+        parts.map(pt => `<div class="doc"><pre>${esc(pt)}</pre></div>`).join('')}</body></html>`);
+      w.document.close();
+      w.focus();
+      setTimeout(() => w.print(), 300);
+      setDocSale(null);
+    } catch { toast({ title: 'Échec de la génération des documents', variant: 'destructive' }); }
+    setDocGenerating(false);
+  };
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
@@ -313,7 +401,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       {/* Tabs + search */}
       <div className="flex flex-wrap items-center gap-3 border-b border-border">
         <div className="flex gap-1.5">
-          {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['billing', 'Facturation'], ['invoices', 'Factures automatiques'], ['audit', 'Journal']] as const).map(([id, label]) => (
+          {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['billing', 'Facturation'], ['invoices', 'Factures automatiques'], ['documents', 'Documents'], ['audit', 'Journal']] as const).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)}
               className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
                 tab === id ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -336,13 +424,14 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
                 <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Véhicule</th>
                 <th className="px-4 py-2.5">Modèle</th><th className="px-4 py-2.5 text-right">Prix</th>
+                <th className="px-2 py-2.5 print:hidden"></th>
               </tr>
             </thead>
             <tbody>
               {salesLoading ? (
-                <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
               ) : filteredSales.length === 0 ? (
-                <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">Aucune vente sur cette période. Les véhicules marqués « vendus » apparaissent ici.</td></tr>
+                <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">Aucune vente sur cette période. Les véhicules marqués « vendus » apparaissent ici.</td></tr>
               ) : filteredSales.map(sl => (
                 <tr key={sl.id} className="border-b border-border/50 last:border-0">
                   <td className="px-4 py-2.5 whitespace-nowrap">{sl.soldAt ? String(sl.soldAt).slice(0, 10) : '—'}</td>
@@ -354,10 +443,102 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     )}
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
                   </td>
+                  <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
+                    <button onClick={() => openDocDialog(sl)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                      title="Générer la facture de vente et la décharge">
+                      <FileText className="w-3.5 h-3.5" /> Documents
+                    </button>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {docSale && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4" onClick={() => !docGenerating && setDocSale(null)}>
+          <div className="bg-background rounded-2xl shadow-xl w-full max-w-lg p-5 space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="font-bold">Documents de vente</h3>
+                <p className="text-xs text-muted-foreground">{docSale.title} — {fmtXof(docSale.soldPrice ?? docSale.price)}</p>
+              </div>
+              <button onClick={() => setDocSale(null)} className="text-muted-foreground hover:text-foreground p-1"><X className="w-4 h-4" /></button>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Nom de l'acheteur *</label>
+              <Input value={docForm.buyer} onChange={e => setDocForm(f => ({ ...f, buyer: e.target.value }))} placeholder="Nom complet" className="mt-1" />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Téléphone</label>
+                <Input value={docForm.buyerPhone} onChange={e => setDocForm(f => ({ ...f, buyerPhone: e.target.value }))} placeholder="+225…" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Prix de vente (FCFA)</label>
+                <Input type="number" value={docForm.price} onChange={e => setDocForm(f => ({ ...f, price: e.target.value }))} className="mt-1" />
+              </div>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Conditions de la vente</label>
+              <textarea value={docForm.conditions} onChange={e => setDocForm(f => ({ ...f, conditions: e.target.value }))}
+                rows={4} className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y"
+                placeholder="Garantie éventuelle, modalités de paiement, réserves…" />
+              <p className="text-[10px] text-muted-foreground mt-0.5">Ces conditions sont insérées dans la facture ET dans la décharge.</p>
+            </div>
+            <div className="space-y-1.5 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={docForm.genInvoice} onChange={e => setDocForm(f => ({ ...f, genInvoice: e.target.checked }))} /> Facture de vente</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={docForm.genConsent} onChange={e => setDocForm(f => ({ ...f, genConsent: e.target.checked }))} /> Décharge / formulaire de consentement</label>
+              {docForm.genInvoice && (
+                <label className="flex items-center gap-2 text-xs text-muted-foreground pl-5">
+                  <input type="checkbox" checked={docForm.recordInvoice} onChange={e => setDocForm(f => ({ ...f, recordInvoice: e.target.checked }))} /> Enregistrer aussi la facture dans la Facturation
+                </label>
+              )}
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <Button variant="outline" size="sm" onClick={() => setDocSale(null)} disabled={docGenerating}>Annuler</Button>
+              <Button size="sm" onClick={generateDocs} disabled={docGenerating}>
+                {docGenerating ? <Loader2 className="w-4 h-4 mr-1.5 animate-spin" /> : <Printer className="w-4 h-4 mr-1.5" />} Générer et imprimer
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {tab === 'documents' && (
+        <div className="space-y-4">
+          <div className="bg-muted/60 border border-border rounded-xl p-3 text-xs text-muted-foreground">
+            <p className="font-semibold text-foreground mb-1">Modèles de documents de vente</p>
+            <p>Personnalisez la facture de vente et la décharge / formulaire de consentement générés depuis l'onglet Ventes. Les champs suivants sont remplis automatiquement :</p>
+            <p className="mt-1 font-mono text-[11px] leading-5">{'{{numero}} {{concession}} {{concession_adresse}} {{date}} {{acheteur}} {{acheteur_tel}} {{vehicule}} {{plaque}} {{vin}} {{annee}} {{couleur}} {{kilometrage}} {{prix}} {{conditions}}'}</p>
+          </div>
+          {(['invoice', 'consent'] as const).map(kind => {
+            const tpl = docTemplates.find(t => t.kind === kind);
+            const draft = tplDrafts[kind] ?? tpl?.body ?? '';
+            const dirty = tplDrafts[kind] !== undefined && tplDrafts[kind] !== tpl?.body;
+            return (
+              <div key={kind} className="bg-card border border-border rounded-xl p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-sm font-bold">{kind === 'invoice' ? 'Facture de vente' : 'Décharge / formulaire de consentement'}</h3>
+                  <span className="text-[10px] text-muted-foreground">{tpl?.isCustom ? 'Modèle personnalisé' : 'Modèle par défaut'}</span>
+                </div>
+                <textarea value={draft} onChange={e => setTplDrafts(d => ({ ...d, [kind]: e.target.value }))}
+                  rows={14} className="w-full border border-border rounded-lg px-3 py-2 text-xs font-mono bg-background resize-y leading-5" />
+                <div className="flex gap-2">
+                  <Button size="sm" onClick={() => saveTemplate(kind, draft)} disabled={savingTpl === kind || !dirty}>
+                    {savingTpl === kind ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null} Enregistrer
+                  </Button>
+                  {tpl?.isCustom && (
+                    <Button size="sm" variant="outline" onClick={() => saveTemplate(kind, null)} disabled={savingTpl === kind}>
+                      Rétablir le modèle par défaut
+                    </Button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
 
