@@ -13324,7 +13324,7 @@ export default function DealerDashboardPage() {
         <Car className="absolute right-36 -top-8 w-24 h-24 text-white/[0.03] rotate-[10deg] pointer-events-none hidden lg:block" />
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/60 to-transparent pointer-events-none" />
 
-        <div className="relative max-w-[1400px] mx-auto px-4 pt-3 pb-4">
+        <div className="relative w-full px-4 sm:px-6 pt-3 pb-4">
           {/* Row 1: identity + actions */}
           <div className="flex items-center gap-3">
             <button
@@ -13382,21 +13382,21 @@ export default function DealerDashboardPage() {
       </div>
 
       {/* ── Body: sidebar + content ── */}
-      <div className="flex flex-1 max-w-[1400px] mx-auto w-full">
+      <div className="flex flex-1 w-full">
 
         {/* ── Sidebar ── */}
-        <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-gradient-to-b from-[#040e24] to-[#071633] min-h-full">
-          <nav className="flex flex-col gap-0.5 p-3 pt-6">
+        <aside className="hidden md:flex flex-col w-64 flex-shrink-0 bg-gradient-to-b from-[#040e24] via-[#061530] to-[#071633] min-h-full border-r border-white/5">
+          <nav className="flex flex-col gap-1 p-4 pt-6">
             {/* ── Activité category ── */}
             {sidebarOperationalNav.length > 0 && (
               <>
-                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Activité</p>
+                <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Activité</p>
                 {sidebarOperationalNav.map(({ id, label, icon: Icon, badge, leadsBadge }) => (
                   <button
                     key={id}
                     onClick={() => setSection(id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13413,20 +13413,20 @@ export default function DealerDashboardPage() {
                     )}
                   </button>
                 ))}
-                <div className="h-px bg-white/10 my-2 mx-1" />
+                <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
               </>
             )}
 
             {/* ── Vitrine category (collapsible) ── */}
             {sidebarSettingsNav.length > 0 && (
               <>
-                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Vitrine</p>
+                <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Vitrine</p>
                 <button
                   onClick={() => setSettingsOpen(o => !o)}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
                     isSettingsActive && !settingsOpen
-                      ? 'bg-white/15 text-white'
-                      : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                      ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20'
+                      : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                   }`}
                 >
                   <Settings2 className="w-4 h-4 flex-shrink-0" />
@@ -13437,8 +13437,8 @@ export default function DealerDashboardPage() {
                   <button
                     key={id}
                     onClick={() => setSection(id)}
-                    className={`flex items-center gap-3 pl-7 pr-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    className={`flex items-center gap-3 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13451,14 +13451,14 @@ export default function DealerDashboardPage() {
             {/* ── Équipe category ── */}
             {sidebarTeamNav.length > 0 && (
               <>
-                <div className="h-px bg-white/10 my-2 mx-1" />
-                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Équipe</p>
+                <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
+                <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Équipe</p>
                 {sidebarTeamNav.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     onClick={() => setSection(id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13471,14 +13471,14 @@ export default function DealerDashboardPage() {
             {/* ── Abonnement category ── */}
             {sidebarSubNav.length > 0 && (
               <>
-                <div className="h-px bg-white/10 my-2 mx-1" />
-                <p className="px-3 pt-1 pb-1.5 text-[10px] font-bold uppercase tracking-wider text-white/35">Abonnement</p>
+                <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
+                <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Abonnement</p>
                 {sidebarSubNav.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     onClick={() => setSection(id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13491,13 +13491,13 @@ export default function DealerDashboardPage() {
             {/* ── Admin ── */}
             {sidebarAdminNav.length > 0 && (
               <>
-                <div className="h-px bg-white/10 my-2 mx-1" />
+                <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
                 {sidebarAdminNav.map(({ id, label, icon: Icon }) => (
                   <button
                     key={id}
                     onClick={() => setSection(id)}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13548,7 +13548,7 @@ export default function DealerDashboardPage() {
         </div>
 
         {/* ── Content panel ── */}
-        <main className="flex-1 min-w-0 p-6 md:p-8 space-y-6">
+        <main className="flex-1 min-w-0 p-6 md:p-8 xl:px-12 space-y-6">
 
           {/* ── PLACE DE MARCHÉ ── */}
           {section === 'marketplace' && <DealerMarketplaceContent />}
