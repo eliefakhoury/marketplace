@@ -9465,7 +9465,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
 
       </div>
 
-      {/* Custom pages */}
+      {/* Custom pages — hidden in the dedicated Blog/Guides sections */}
+      {!onlyTab && (
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -9624,8 +9625,10 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
           </DndContext>
         )}
       </div>
+      )}
 
-      {/* ── Liens dans le footer ── */}
+      {/* ── Liens dans le footer — hidden in the dedicated Blog/Guides sections ── */}
+      {!onlyTab && (
       <div>
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -9730,6 +9733,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
           )}
         </div>
       </div>
+      )}
 
     </div>
   );
