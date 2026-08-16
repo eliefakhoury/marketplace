@@ -152,6 +152,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   // Remote WhatsApp signing: token of the pending request; polled until the buyer signs
   const [waSign, setWaSign] = useState<{ token: string; signature: string | null; content: string | null; docKind: 'invoice' | 'consent' } | null>(null);
   const [waCreating, setWaCreating] = useState(false);
+  // In-app sending safety: the accounts person re-types the phone number, and the
+  // matched account's name is shown so it can be compared with the buyer's ID.
+  const [confirmPhone, setConfirmPhone] = useState('');
   const waToastShown = useRef(false);
   const { data: waStatus } = useQuery<{ status: string; signature: string | null; content?: string | null }>({
     queryKey: ['wa-sign', dealerId, waSign?.token],
@@ -239,10 +242,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
   // "Send on AutoMoto" only works when the buyer's phone matches an account
   const buyerDigits = docForm.buyerPhone.replace(/\D/g, '');
-  const { data: buyerAccount } = useQuery<{ exists: boolean }>({
+  const confirmDigits = confirmPhone.replace(/\D/g, '');
+  const phoneConfirmed = buyerDigits.length >= 8 && buyerDigits === confirmDigits;
+  const { data: buyerAccount } = useQuery<{ exists: boolean; name: string | null }>({
     queryKey: ['buyer-account', dealerId, buyerDigits],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/buyer-account?phone=${encodeURIComponent(docForm.buyerPhone.trim())}`),
-    enabled: docSale != null && docForm.signMode === 'inapp' && buyerDigits.length >= 8,
+    enabled: docSale != null && docForm.signMode === 'inapp' && phoneConfirmed,
   });
   const [docGenerating, setDocGenerating] = useState(false);
   // Data pack keyed by sale id so a stale response can never leak into another sale's
@@ -264,6 +269,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     setDocForm({ buyer: '', buyerPhone: '', buyerIdType: '', buyerIdNumber: '', price: initPrice, conditions: initConditions, genInvoice: true, genConsent: true, recordInvoice: true, signMode: 'print' });
     setSignatures({ vendeur: null, acheteur: null });
     setWaSign(null); waToastShown.current = false;
+    setConfirmPhone('');
     // Pre-populate from the sale data pack: linked invoice (buyer, phone, price) and
     // the warranty/conditions entered when the vehicle was put up for sale.
     // Only untouched fields are filled — user edits are never overwritten.
@@ -1015,10 +1021,29 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                       onChange={() => { setDocForm(f => ({ ...f, signMode: 'inapp' })); setSignatures({ vendeur: null, acheteur: null }); setWaSign(null); waToastShown.current = false; }} />
                     Envoyer sur AutoMoto pour signature électronique <span className="text-[10px] text-muted-foreground">(l’acheteur a un compte)</span>
                   </label>
-                  {docForm.signMode === 'inapp' && buyerDigits.length >= 8 && buyerAccount && (
-                    buyerAccount.exists
-                      ? <p className="text-[10px] text-green-600 pl-5">Compte AutoMoto trouvé pour ce numéro ✓</p>
-                      : <p className="text-[10px] text-red-600 pl-5">Aucun compte AutoMoto avec ce numéro — utilisez WhatsApp ou l’impression.</p>
+                  {docForm.signMode === 'inapp' && (
+                    <div className="pl-5 space-y-1">
+                      <input
+                        type="tel"
+                        value={confirmPhone}
+                        onChange={e => setConfirmPhone(e.target.value)}
+                        placeholder="Confirmez le numéro de l’acheteur"
+                        className="w-full sm:w-64 border border-border rounded-lg px-2.5 py-1.5 text-xs bg-background"
+                      />
+                      {confirmDigits.length >= 8 && !phoneConfirmed && (
+                        <p className="text-[10px] text-red-600">Les deux numéros ne correspondent pas — vérifiez avant d’envoyer.</p>
+                      )}
+                      {phoneConfirmed && buyerAccount && (
+                        buyerAccount.exists ? (
+                          <p className="text-[10px] text-green-700">
+                            Compte AutoMoto trouvé : <span className="font-bold">{buyerAccount.name || 'Nom non renseigné'}</span>
+                            {' '}— comparez ce nom avec la pièce d’identité de l’acheteur avant d’envoyer.
+                          </p>
+                        ) : (
+                          <p className="text-[10px] text-red-600">Aucun compte AutoMoto avec ce numéro — utilisez WhatsApp ou l’impression.</p>
+                        )
+                      )}
+                    </div>
                   )}
                   <label className="flex items-center gap-2">
                     <input type="radio" name="docSignMode" checked={docForm.signMode === 'whatsapp'}
@@ -1052,7 +1077,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                           <Loader2 className="w-3.5 h-3.5 animate-spin" /> En attente de la signature de l’acheteur… Laissez cette fenêtre ouverte, elle s’ajoutera automatiquement.
                         </p>
                       ) : (
-                        <button type="button" onClick={requestWaSignature} disabled={waCreating || (docForm.signMode === 'inapp' && buyerAccount?.exists === false)}
+                        <button type="button" onClick={requestWaSignature} disabled={waCreating || (docForm.signMode === 'inapp' && (!phoneConfirmed || buyerAccount?.exists !== true))}
                           className="flex items-center gap-1.5 text-xs font-semibold text-green-700 border border-green-600/40 bg-green-50 hover:bg-green-100 rounded-lg px-3 py-1.5 disabled:opacity-50">
                           {waCreating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MessageCircle className="w-3.5 h-3.5" />}
                           {docForm.signMode === 'inapp' ? 'Envoyer la demande de signature sur AutoMoto' : 'Faire signer l’acheteur à distance via WhatsApp'}

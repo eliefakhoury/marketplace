@@ -4400,12 +4400,12 @@ const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 // only: the full digit string as given (international) or with the Côte d'Ivoire
 // country code prepended (local format). Never suffix-match — different country
 // codes can share trailing digits, which would deliver the document to a stranger.
-async function findUserByPhone(phone: string): Promise<{ id: number } | null> {
+async function findUserByPhone(phone: string): Promise<{ id: number; name: string | null } | null> {
   let d = phone.replace(/\D/g, "");
   if (d.startsWith("00")) d = d.slice(2); // international 00 prefix
   if (d.length < 8) return null;
   const variants = [...new Set([d, d.startsWith("225") ? d : `225${d}`])];
-  const rows = await db.select({ id: usersTable.id }).from(usersTable)
+  const rows = await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable)
     .where(inArray(sql`regexp_replace(${usersTable.phone}, '[^0-9]', '', 'g')`, variants))
     .limit(2);
   // Ambiguous match (should not happen with unique phones) → refuse rather than guess
@@ -4522,7 +4522,9 @@ router.get("/dealers/:dealerId/buyer-account", requireAuth, async (req, res): Pr
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
   const found = await findUserByPhone(String(req.query.phone ?? ""));
-  res.json({ exists: !!found });
+  // The account holder's name is returned so the accounts person can compare it
+  // with the buyer's ID document before sending (compta-gated route).
+  res.json({ exists: !!found, name: found?.name ?? null });
 });
 
 // GET /dealers/:dealerId/signature-requests — recent requests (compta staff only)
