@@ -22,7 +22,7 @@ import {
 } from '@workspace/api-client-react';
 import {
   ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText, BookOpen, GripVertical,
-  ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
+  ExternalLink, Settings2, Sparkles, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, CheckCircle2, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
@@ -14257,6 +14257,7 @@ export default function DealerDashboardPage() {
     )
   );
   const [vitrinePubOpen, setVitrinePubOpen] = useState<boolean>(true);
+  const [myAutolabsOpen, setMyAutolabsOpen] = useState<boolean>(false);
   // Auto-open settings group when navigating into a settings section from anywhere
   useEffect(() => {
     if (SETTINGS_SECTIONS.includes(section)) { setSettingsOpen(true); setVitrinePubOpen(true); }
@@ -14561,6 +14562,18 @@ export default function DealerDashboardPage() {
                         <span className="flex-1">{label}</span>
                       </button>
                     ))}
+                    {/* My Autolabs — nested group */}
+                    <button
+                      onClick={() => setMyAutolabsOpen(o => !o)}
+                      className="flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none text-white/55 hover:text-white hover:bg-white/[0.07]"
+                    >
+                      <Sparkles className="w-4 h-4 flex-shrink-0" />
+                      <span className="flex-1">My Autolabs</span>
+                      <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${myAutolabsOpen ? '' : '-rotate-90'}`} />
+                    </button>
+                    {myAutolabsOpen && (
+                      <p className="pl-12 pr-3.5 py-1.5 text-[12px] text-white/35">Bientôt disponible</p>
+                    )}
                     {/* Vitrine marketplace */}
                     <button
                       onClick={() => setSection('marketplace')}
