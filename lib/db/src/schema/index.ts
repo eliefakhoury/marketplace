@@ -47,3 +47,4 @@ export * from "./dealerFinanceAudit";
 export * from "./dealerInvoices";
 export * from "./dealerStock";
 export * from "./dealerDocTemplates";
+export * from "./dealerSaleDocuments";

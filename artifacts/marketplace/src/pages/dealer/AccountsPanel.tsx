@@ -130,6 +130,52 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     setDocSale(sl);
     setDocForm({ buyer: '', buyerPhone: '', price: String(sl.soldPrice ?? sl.price), conditions: 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.', genInvoice: true, genConsent: true, recordInvoice: true });
   };
+  const printDocs = (docs: { content: string }[], head: { logo: string; name: string; address: string }) => {
+    const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const escAttr = (t: string) => esc(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    // Only http(s) or same-origin paths may reach the img src attribute
+    const safeLogo = /^(https?:\/\/|\/)/i.test(head.logo.trim()) ? head.logo.trim() : '';
+    const w = window.open('', '_blank');
+    if (!w) { toast({ title: 'Autorisez les pop-ups pour imprimer les documents', variant: 'destructive' }); return false; }
+    const letterhead = `<div class="lh">${safeLogo ? `<img src="${escAttr(safeLogo)}" alt="" />` : ''}<div class="lh-t"><div class="lh-n">${esc(head.name)}</div>${head.address ? `<div class="lh-a">${esc(head.address)}</div>` : ''}</div></div>`;
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Documents de vente</title>
+      <style>
+        body{font-family:Georgia,'Times New Roman',serif;margin:2cm 2.2cm;font-size:13px;line-height:1.65;color:#1a1a1a}
+        pre{white-space:pre-wrap;font-family:inherit;margin:0}
+        .doc{page-break-after:always}.doc:last-child{page-break-after:auto}
+        .lh{display:flex;align-items:center;gap:14px;border-bottom:3px double #1a1a1a;padding-bottom:12px;margin-bottom:20px}
+        .lh img{height:56px;width:auto;max-width:140px;object-fit:contain}
+        .lh-n{font-size:19px;font-weight:bold;letter-spacing:.4px}
+        .lh-a{font-size:11px;color:#555;margin-top:2px}
+        .ft{margin-top:26px;border-top:1px solid #999;padding-top:6px;font-size:10px;color:#777;text-align:center}
+      </style></head><body>${docs.map(d =>
+        `<div class="doc">${letterhead}<pre>${esc(d.content)}</pre><div class="ft">${esc(head.name)}${head.address ? ' — ' + esc(head.address) : ''} — Document généré via AutoMoto</div></div>`).join('')}</body></html>`);
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 400);
+    return true;
+  };
+
+  // Archived documents for the sale currently open in the dialog
+  interface ArchivedDoc { id: number; kind: 'invoice' | 'consent'; number: string | null; content: string; createdAt: string; }
+  const { data: archivedDocs = [] } = useQuery<ArchivedDoc[]>({
+    queryKey: ['sale-doc-archive', dealerId, docSale?.id],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/documents/sale/${docSale!.id}/archive`),
+    enabled: docSale != null,
+  });
+  const [docHead, setDocHead] = useState<{ logo: string; name: string; address: string } | null>(null);
+  const reprintArchived = async (doc: ArchivedDoc) => {
+    let head = docHead;
+    if (!head) {
+      try {
+        const data = await customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${docSale!.id}`);
+        head = { logo: String(data.logo ?? ''), name: String(data.concession ?? ''), address: String(data.concession_adresse ?? '') };
+        setDocHead(head);
+      } catch { head = { logo: '', name: '', address: '' }; }
+    }
+    printDocs([{ content: doc.content }], head);
+  };
+
   const generateDocs = async () => {
     if (!docSale) return;
     if (!docForm.buyer.trim()) { toast({ title: 'Nom de l\u2019acheteur requis', variant: 'destructive' }); return; }
@@ -169,21 +215,20 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       };
       const fill = (tpl: string) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
       const tplOf = (kind: 'invoice' | 'consent') => tplDrafts[kind] ?? docTemplates.find(t => t.kind === kind)?.body ?? '';
-      const parts: string[] = [];
-      if (docForm.genInvoice) parts.push(fill(tplOf('invoice')));
-      if (docForm.genConsent) parts.push(fill(tplOf('consent')));
+      const parts: { kind: 'invoice' | 'consent'; content: string }[] = [];
+      if (docForm.genInvoice) parts.push({ kind: 'invoice', content: fill(tplOf('invoice')) });
+      if (docForm.genConsent) parts.push({ kind: 'consent', content: fill(tplOf('consent')) });
       if (!parts.length) { toast({ title: 'Choisissez au moins un document', variant: 'destructive' }); setDocGenerating(false); return; }
-      const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      const w = window.open('', '_blank');
-      if (!w) { toast({ title: 'Autorisez les pop-ups pour imprimer les documents', variant: 'destructive' }); setDocGenerating(false); return; }
-      w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Documents de vente</title>
-        <style>body{font-family:Georgia,serif;margin:2.5cm;font-size:13px;line-height:1.65;color:#111}
-        pre{white-space:pre-wrap;font-family:inherit;margin:0}
-        .doc{page-break-after:always}.doc:last-child{page-break-after:auto}</style></head><body>${
-        parts.map(pt => `<div class="doc"><pre>${esc(pt)}</pre></div>`).join('')}</body></html>`);
-      w.document.close();
-      w.focus();
-      setTimeout(() => w.print(), 300);
+      const head = { logo: String(data.logo ?? ''), name: String(data.concession ?? ''), address: String(data.concession_adresse ?? '') };
+      setDocHead(head);
+      if (!printDocs(parts, head)) { setDocGenerating(false); return; }
+      // Archive exact copies so they can be reprinted identically later
+      await Promise.all(parts.map(pt =>
+        customFetch(`/api/dealers/${dealerId}/documents/sale/${docSale.id}/archive`, {
+          method: 'POST',
+          body: JSON.stringify({ kind: pt.kind, content: pt.content, number: pt.kind === 'invoice' ? num : null }),
+        }).catch(() => null)));
+      qc.invalidateQueries({ queryKey: ['sale-doc-archive', dealerId, docSale.id] });
       setDocSale(null);
     } catch { toast({ title: 'Échec de la génération des documents', variant: 'destructive' }); }
     setDocGenerating(false);
@@ -497,6 +542,22 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 </label>
               )}
             </div>
+            {archivedDocs.length > 0 && (
+              <div className="border border-border rounded-lg p-2.5 space-y-1.5 bg-muted/40">
+                <p className="text-[11px] font-semibold text-muted-foreground">Documents déjà générés</p>
+                {archivedDocs.map(d => (
+                  <div key={d.id} className="flex items-center justify-between text-xs">
+                    <span>
+                      {d.kind === 'invoice' ? 'Facture' : 'Décharge'}{d.number ? ` ${d.number}` : ''}
+                      <span className="text-muted-foreground"> — {String(d.createdAt).slice(0, 10)}</span>
+                    </span>
+                    <button onClick={() => reprintArchived(d)} className="text-primary font-semibold hover:underline inline-flex items-center gap-1">
+                      <Printer className="w-3 h-3" /> Réimprimer
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-1">
               <Button variant="outline" size="sm" onClick={() => setDocSale(null)} disabled={docGenerating}>Annuler</Button>
               <Button size="sm" onClick={generateDocs} disabled={docGenerating}>

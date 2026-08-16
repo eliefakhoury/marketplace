@@ -3,7 +3,7 @@ import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -3144,6 +3144,7 @@ router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (r
   const [stockRow] = await db.select({ plate: dealerStockTable.plate, color: dealerStockTable.color, mileage: dealerStockTable.mileage })
     .from(dealerStockTable).where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id))).limit(1);
   res.json({
+    logo: dealerRow?.logoUrl ?? "",
     concession: dealerRow?.name ?? "",
     concession_adresse: [dealerRow?.address, dealerRow?.city].filter(Boolean).join(", "),
     vehicule: listing.title,
@@ -3205,6 +3206,50 @@ router.post("/dealers/:dealerId/documents/sale/:listingId/invoice", requireAuth,
     return { invoice: inserted, created: true };
   });
   res.status(result.created ? 201 : 200).json(result.invoice);
+});
+
+// POST /dealers/:dealerId/documents/sale/:listingId/archive — store the exact
+// generated document (upsert per listing+kind) so it can be reprinted later.
+router.post("/dealers/:dealerId/documents/sale/:listingId/archive", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const listingId = Number(req.params.listingId);
+  if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid listing id" }); return; }
+  const [listing] = await db.select({ id: listingsTable.id, status: listingsTable.status, soldAt: listingsTable.soldAt })
+    .from(listingsTable).where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id))).limit(1);
+  if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
+  if (listing.status !== "sold" || !listing.soldAt) { res.status(409).json({ error: "Le véhicule n'est pas marqué vendu" }); return; }
+  const { kind, content, number } = req.body ?? {};
+  if (kind !== "invoice" && kind !== "consent") { res.status(400).json({ error: "Invalid kind" }); return; }
+  if (typeof content !== "string" || !content.trim() || content.length > 40_000) { res.status(400).json({ error: "Invalid content" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  // Append-only: every generation is archived as a new immutable row (audit trail of issued documents)
+  const row = await db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(dealerSaleDocumentsTable).values({
+      dealerId: dealer.id,
+      listingId,
+      kind,
+      number: typeof number === "string" && number.trim() ? number.trim().slice(0, 40) : null,
+      content,
+      createdBy: user.id,
+    }).returning();
+    await logFinanceAudit(tx, dealer.id, user, "created", "saleDocument", inserted.id,
+      `Document de vente archivé : ${kind === "invoice" ? "facture" : "décharge"}${inserted.number ? " " + inserted.number : ""} (annonce #${listingId})`);
+    return inserted;
+  });
+  res.status(201).json(row);
+});
+
+// GET /dealers/:dealerId/documents/sale/:listingId/archive — stored documents for a sale
+router.get("/dealers/:dealerId/documents/sale/:listingId/archive", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const listingId = Number(req.params.listingId);
+  if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid listing id" }); return; }
+  const rows = await db.select().from(dealerSaleDocumentsTable)
+    .where(and(eq(dealerSaleDocumentsTable.dealerId, dealer.id), eq(dealerSaleDocumentsTable.listingId, listingId)))
+    .orderBy(desc(dealerSaleDocumentsTable.createdAt));
+  res.json(rows);
 });
 
 // ─── Customer invoices (Facturation) ─────────────────────────────────────────

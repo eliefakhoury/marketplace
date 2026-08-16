@@ -104,3 +104,15 @@ CREATE TABLE IF NOT EXISTS dealer_doc_templates (
 
 -- Link a sale invoice to its listing (idempotent sale-invoice generation)
 ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS listing_id integer UNIQUE REFERENCES listings(id) ON DELETE SET NULL;
+
+-- Archived copies of generated sale documents (exact reprint later)
+CREATE TABLE IF NOT EXISTS dealer_sale_documents (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  listing_id integer NOT NULL REFERENCES listings(id) ON DELETE CASCADE,
+  kind text NOT NULL,
+  number text,
+  content text NOT NULL,
+  created_by integer,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
