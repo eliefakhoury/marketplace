@@ -14,7 +14,7 @@ import {
 } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { MessageCircle, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2, ImagePlus, X } from 'lucide-react';
+import { MessageCircle, ChevronLeft, Send, Loader2, Ban, Flag, AlertTriangle, Search, CheckCheck, Trash2, ImagePlus, X, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { proseProps, plainProps, capSentences } from '@/lib/textAssist';
 
@@ -540,6 +540,17 @@ export default function MessagesPage() {
                       <div className={`flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
                         {!mine && avatarNode}
                         <div className="flex flex-col gap-1 max-w-[72%]">
+                          {(msg as any).documentUrl && (
+                            <a
+                              href={(msg as any).documentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-2 rounded-lg bg-black/10 px-2.5 py-2 mb-1 text-xs font-medium underline-offset-2 hover:underline"
+                            >
+                              <FileText className="w-4 h-4 flex-shrink-0" />
+                              <span className="truncate max-w-[200px]">{(msg as any).documentName ?? 'Document'}</span>
+                            </a>
+                          )}
                           {msg.imageUrl && (
                             <img
                               src={msg.imageUrl}

@@ -286,6 +286,54 @@ router.post("/conversations/upload-attachment", requireAuth, async (req, res): P
   }
 });
 
+// POST /conversations/upload-document — upload a document attachment (PDF/Word) for messages
+router.post("/conversations/upload-document", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+
+  let fileBuffer: Buffer;
+  let contentType: string;
+  try {
+    const result = await extractMultipartImageBuffer(req); // generic first-file multipart extractor
+    fileBuffer = result.buffer;
+    contentType = result.contentType;
+  } catch (err: any) {
+    res.status(400).json({ error: `Failed to read uploaded file: ${err?.message ?? 'unknown error'}` });
+    return;
+  }
+
+  if (fileBuffer.length > 15 * 1024 * 1024) {
+    res.status(400).json({ error: "Document trop volumineux (max 15 Mo)" });
+    return;
+  }
+
+  const allowedDocs: Record<string, string> = {
+    'application/pdf': 'pdf',
+    'application/msword': 'doc',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
+    'application/vnd.ms-excel': 'xls',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xlsx',
+  };
+  const ext = allowedDocs[contentType];
+  if (!ext) {
+    res.status(400).json({ error: "Type de fichier non supporté. Utilisez PDF, Word ou Excel." });
+    return;
+  }
+
+  // Sanitize the display filename (passed as ?name=)
+  const rawName = typeof req.query.name === 'string' ? req.query.name : '';
+  const safeName = rawName.replace(/[^\w\-. À-ÿ]/g, '').slice(0, 120) || `document.${ext}`;
+
+  try {
+    const objectStorage = new ObjectStorageService();
+    const subPath = `message-attachments/${user.id}/${randomUUID()}.${ext}`;
+    await objectStorage.uploadBuffer(subPath, fileBuffer, contentType);
+    const url = `/api/storage/objects/${subPath}`;
+    res.status(200).json({ url, name: safeName });
+  } catch (err: any) {
+    res.status(500).json({ error: "Échec du téléchargement du document" });
+  }
+});
+
 // POST /conversations/:id/messages  — send a message
 router.post("/conversations/:id/messages", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
@@ -293,8 +341,13 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
   if (isNaN(convId)) { res.status(400).json({ error: "Invalid id" }); return; }
   const body = String(req.body?.body ?? "").trim();
   const imageUrl = req.body?.imageUrl ? String(req.body.imageUrl).trim() : null;
+  const documentUrl = req.body?.documentUrl ? String(req.body.documentUrl).trim() : null;
+  const documentName = req.body?.documentName ? String(req.body.documentName).trim().slice(0, 120) : null;
+  // Only accept attachment URLs produced by our own upload endpoints
+  const validAttachment = (u: string | null) => !u || u.startsWith('/api/storage/objects/message-attachments/');
+  if (!validAttachment(imageUrl) || !validAttachment(documentUrl)) { res.status(400).json({ error: "URL de pièce jointe invalide" }); return; }
 
-  if (!body && !imageUrl) { res.status(400).json({ error: "body required" }); return; }
+  if (!body && !imageUrl && !documentUrl) { res.status(400).json({ error: "body required" }); return; }
   if (body.length > 2000) { res.status(400).json({ error: "Message trop long (2000 caractères max)" }); return; }
 
   const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
@@ -315,7 +368,7 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
 
   const [message] = await db
     .insert(messagesTable)
-    .values({ conversationId: convId, senderId: user.id, body: body || ' ', ...(imageUrl ? { imageUrl } : {}) })
+    .values({ conversationId: convId, senderId: user.id, body: body || ' ', ...(imageUrl ? { imageUrl } : {}), ...(documentUrl ? { documentUrl, documentName: documentName || 'Document' } : {}) })
     .returning();
 
   // Update lastMessageAt on the conversation

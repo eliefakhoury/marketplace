@@ -13071,6 +13071,29 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
   const [openConvId, setOpenConvId] = React.useState<number | null>(null);
   const [reply, setReply] = React.useState('');
   const [sending, setSending] = React.useState(false);
+  const [attach, setAttach] = React.useState<{ kind: 'image' | 'document'; url: string; name: string } | null>(null);
+  const [uploadingAttach, setUploadingAttach] = React.useState(false);
+  const imgInputRef = React.useRef<HTMLInputElement>(null);
+  const docInputRef = React.useRef<HTMLInputElement>(null);
+
+  const uploadAttachment = async (file: File, kind: 'image' | 'document') => {
+    setUploadingAttach(true);
+    try {
+      const token = localStorage.getItem('automoto_token') ?? '';
+      const fd = new FormData();
+      fd.append('file', file);
+      const endpoint = kind === 'image'
+        ? '/api/conversations/upload-attachment'
+        : `/api/conversations/upload-document?name=${encodeURIComponent(file.name)}`;
+      const r = await fetch(endpoint, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: fd });
+      if (!r.ok) { const b = await r.json().catch(() => ({})); throw new Error(b.error ?? `Erreur ${r.status}`); }
+      const data = await r.json();
+      setAttach({ kind, url: data.url, name: kind === 'document' ? (data.name ?? file.name) : file.name });
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    }
+    setUploadingAttach(false);
+  };
 
   const { data: conversations, isLoading } = useQuery<any[]>({
     queryKey: ['dealerConversations', dealerId],
@@ -13117,14 +13140,19 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
 
   const sendReply = async () => {
     const body = reply.trim();
-    if (!body || openConvId == null) return;
+    if ((!body && !attach) || openConvId == null) return;
     setSending(true);
     try {
       await customFetch(`/api/dealers/${dealerId}/conversations/${openConvId}/messages`, {
         method: 'POST',
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({
+          body,
+          ...(attach?.kind === 'image' ? { imageUrl: attach.url } : {}),
+          ...(attach?.kind === 'document' ? { documentUrl: attach.url, documentName: attach.name } : {}),
+        }),
       });
       setReply('');
+      setAttach(null);
       qc.invalidateQueries({ queryKey: ['dealerConversationThread', dealerId, openConvId] });
       qc.invalidateQueries({ queryKey: ['dealerConversations', dealerId] });
     } catch {
@@ -13262,6 +13290,17 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                               </p>
                               <div className={`rounded-2xl px-3 py-2 text-sm ${m.fromBuyer ? 'bg-background border border-border rounded-bl-sm' : 'bg-accent text-accent-foreground rounded-br-sm'}`}>
                                 {m.imageUrl && <img src={m.imageUrl} alt="" className="rounded-lg mb-1 max-h-48" />}
+                                {m.documentUrl && (
+                                  <a
+                                    href={m.documentUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={`flex items-center gap-2 rounded-lg px-2.5 py-2 mb-1 text-xs font-medium underline-offset-2 hover:underline ${m.fromBuyer ? 'bg-muted text-foreground' : 'bg-accent-foreground/10'}`}
+                                  >
+                                    <FileText className="w-4 h-4 flex-shrink-0" />
+                                    <span className="truncate max-w-[200px]">{m.documentName ?? 'Document'}</span>
+                                  </a>
+                                )}
                                 <p className="whitespace-pre-wrap break-words">{m.body}</p>
                                 <p className={`text-[10px] mt-0.5 ${m.fromBuyer ? 'text-muted-foreground' : 'text-accent-foreground/70'}`}>
                                   {new Date(m.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
@@ -13277,7 +13316,32 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                       <p className="text-[11px] font-semibold text-accent flex items-center gap-1.5">
                         <Store className="w-3.5 h-3.5" />Vous répondez au nom de la concession — à {buyerName}
                       </p>
+                      {attach && (
+                        <div className="flex items-center gap-2 rounded-lg bg-muted px-2.5 py-1.5 text-xs">
+                          {attach.kind === 'image'
+                            ? <img src={attach.url} alt="" className="w-8 h-8 rounded object-cover" />
+                            : <FileText className="w-4 h-4 text-accent flex-shrink-0" />}
+                          <span className="truncate flex-1 font-medium">{attach.name}</span>
+                          <button type="button" onClick={() => setAttach(null)} className="text-muted-foreground hover:text-red-500 focus:outline-none"><X className="w-3.5 h-3.5" /></button>
+                        </div>
+                      )}
+                      <input ref={imgInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) uploadAttachment(f, 'image'); e.target.value = ''; }} />
+                      <input ref={docInputRef} type="file" accept=".pdf,.doc,.docx,.xls,.xlsx" className="hidden"
+                        onChange={e => { const f = e.target.files?.[0]; if (f) uploadAttachment(f, 'document'); e.target.value = ''; }} />
                       <div className="flex gap-2 items-end">
+                        <div className="flex flex-col gap-1.5">
+                          <button type="button" onClick={() => imgInputRef.current?.click()} disabled={uploadingAttach}
+                            title="Joindre une photo"
+                            className="w-9 h-9 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-accent hover:border-accent/50 transition-colors disabled:opacity-50 focus:outline-none">
+                            {uploadingAttach ? <Loader2 className="w-4 h-4 animate-spin" /> : <Camera className="w-4 h-4" />}
+                          </button>
+                          <button type="button" onClick={() => docInputRef.current?.click()} disabled={uploadingAttach}
+                            title="Joindre un document (PDF, Word, Excel)"
+                            className="w-9 h-9 rounded-lg border border-border bg-background flex items-center justify-center text-muted-foreground hover:text-accent hover:border-accent/50 transition-colors disabled:opacity-50 focus:outline-none">
+                            <FileText className="w-4 h-4" />
+                          </button>
+                        </div>
                         <textarea
                           value={reply}
                           onChange={e => setReply(e.target.value)}
@@ -13289,7 +13353,7 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                         <button
                           type="button"
                           onClick={sendReply}
-                          disabled={sending || !reply.trim()}
+                          disabled={sending || uploadingAttach || (!reply.trim() && !attach)}
                           className="px-5 py-3 rounded-xl bg-accent text-accent-foreground text-sm font-semibold disabled:opacity-50 hover:bg-accent/90 transition-colors flex items-center gap-1.5"
                         >
                           {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Envoyer</>}

@@ -1600,7 +1600,12 @@ router.post('/dealers/:dealerId/conversations/:convId/messages', requireAuth, as
   const convId = parseInt(String(req.params.convId), 10);
   if (isNaN(dealerId) || isNaN(convId)) { res.status(400).json({ error: 'Invalid id' }); return; }
   const body = String(req.body?.body ?? '').trim();
-  if (!body) { res.status(400).json({ error: 'body required' }); return; }
+  const imageUrl = req.body?.imageUrl ? String(req.body.imageUrl).trim() : null;
+  const documentUrl = req.body?.documentUrl ? String(req.body.documentUrl).trim() : null;
+  const documentName = req.body?.documentName ? String(req.body.documentName).trim().slice(0, 120) : null;
+  const validAttachment = (u: string | null) => !u || u.startsWith('/api/storage/objects/message-attachments/');
+  if (!validAttachment(imageUrl) || !validAttachment(documentUrl)) { res.status(400).json({ error: 'URL de pièce jointe invalide' }); return; }
+  if (!body && !imageUrl && !documentUrl) { res.status(400).json({ error: 'body required' }); return; }
   if (body.length > 2000) { res.status(400).json({ error: 'Message trop long (2000 caractères max)' }); return; }
 
   const user = (req as AuthenticatedRequest).user;
@@ -1624,7 +1629,11 @@ router.post('/dealers/:dealerId/conversations/:convId/messages', requireAuth, as
   // The reply is sent in the dealership's voice: the conversation's seller
   // participant (the listing owner), so the buyer sees one consistent contact.
   const [message] = await db.insert(messagesTable)
-    .values({ conversationId: convId, senderId: conv.sellerId, body })
+    .values({
+      conversationId: convId, senderId: conv.sellerId, body: body || ' ',
+      ...(imageUrl ? { imageUrl } : {}),
+      ...(documentUrl ? { documentUrl, documentName: documentName || 'Document' } : {}),
+    })
     .returning();
   await db.update(conversationsTable)
     .set({ lastMessageAt: new Date() })
@@ -1632,7 +1641,7 @@ router.post('/dealers/:dealerId/conversations/:convId/messages', requireAuth, as
 
   // Notify the buyer (in-app + push, respecting their message preferences)
   const notifTitle = '💬 Nouveau message';
-  const notifBody = body.length > 80 ? body.slice(0, 77) + '…' : body;
+  const notifBody = body ? (body.length > 80 ? body.slice(0, 77) + '…' : body) : (documentUrl ? '📎 Document' : '📷 Photo');
   const notifUrl = `/messages/${convId}`;
   await createNotification({ userId: conv.buyerId, type: 'message', title: notifTitle, body: notifBody, url: notifUrl });
   ;(async () => {
