@@ -150,6 +150,15 @@ function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staff
         <p className="text-[11px] text-muted-foreground text-center">
           Ce code vous sera demandé après 5 minutes d'inactivité dans le portail.
         </p>
+
+        <button
+          onClick={() => { window.location.href = '/'; }}
+          disabled={saving}
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
+          data-testid="button-pin-setup-exit-personal"
+        >
+          Retour à mon espace personnel
+        </button>
       </div>
     </div>
   );
@@ -170,11 +179,12 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
     if (pin.every(d => d !== '')) handleVerify(pin.join(''));
   }, [pin]);
 
-  const forceLogout = async () => {
+  // The PIN only guards the professional portal — never lock the user out of
+  // their personal account. Too many attempts (or a manual exit) just leaves
+  // the portal and returns to the personal space.
+  const exitToPersonal = () => {
     setLoggingOut(true);
-    try { await customFetch('/api/auth/logout', { method: 'DELETE' }); } catch { /* ignore */ }
-    localStorage.removeItem('automoto_token');
-    window.location.href = '/login';
+    window.location.href = '/';
   };
 
   const handleVerify = async (code: string) => {
@@ -194,8 +204,8 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
         setAttempts(newAttempts);
         setPin(['', '', '', '']);
         if (newAttempts >= MAX_ATTEMPTS) {
-          setError('Trop de tentatives. Déconnexion en cours…');
-          setTimeout(forceLogout, 1500);
+          setError('Trop de tentatives. Retour à votre espace personnel…');
+          setTimeout(exitToPersonal, 1500);
         } else {
           setError(`Code incorrect. ${MAX_ATTEMPTS - newAttempts} tentative${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''} restante${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''}.`);
         }
@@ -237,8 +247,17 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
           </div>
         )}
         {loggingOut && (
-          <p className="text-sm text-destructive text-center">Déconnexion en cours…</p>
+          <p className="text-sm text-destructive text-center">Retour à votre espace personnel…</p>
         )}
+
+        <button
+          onClick={exitToPersonal}
+          disabled={loggingOut}
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
+          data-testid="button-pin-exit-personal"
+        >
+          Retour à mon espace personnel
+        </button>
       </div>
     </div>
   );
