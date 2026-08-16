@@ -488,14 +488,19 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
   // In-app confirmation (window.confirm is blocked in the embedded preview); cancelling
   // keeps the row visible, struck through, and writes a journal entry server-side.
-  const [saleCancelConfirmId, setSaleCancelConfirmId] = useState<number | null>(null);
+  const [saleCancelConfirmId, setSaleCancelConfirmId] = useState<string | null>(null);
   const [saleCancelling, setSaleCancelling] = useState(false);
-  const cancelManualSale = async (id: number) => {
+  const cancelSale = async (sl: Sale) => {
     setSaleCancelling(true);
     try {
-      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales/${id}/cancel`, { method: 'POST' });
-      toast({ title: 'Vente annulée ✓', description: 'La ligne reste visible barrée et l\u2019annulation est inscrite au journal.' });
+      await customFetch(sl.source === 'manual'
+        ? `/api/dealers/${dealerId}/accounting/manual-sales/${sl.id}/cancel`
+        : `/api/dealers/${dealerId}/accounting/sales/listing/${sl.id}/cancel`, { method: 'POST' });
+      toast({ title: 'Vente annulée ✓', description: sl.source === 'manual'
+        ? 'La ligne reste visible barrée et l\u2019annulation est inscrite au journal.'
+        : 'La ligne reste barrée, l\u2019annonce est remise en vente et l\u2019annulation est inscrite au journal.' });
       qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+      qc.invalidateQueries({ queryKey: ['dealer-listings', dealerId] });
     } catch { toast({ title: 'Échec de l\u2019annulation', variant: 'destructive' }); }
     setSaleCancelConfirmId(null);
     setSaleCancelling(false);
@@ -1035,11 +1040,11 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
-                    {sl.source === 'manual' && saleCancelConfirmId === sl.id ? (
+                    {saleCancelConfirmId === `${sl.source}-${sl.id}` ? (
                       <span className="inline-flex items-center gap-2 text-xs no-underline [text-decoration:none]">
-                        <span className="font-semibold text-destructive">Annuler cette vente ?</span>
+                        <span className="font-semibold text-destructive">{sl.source === 'listing' ? 'Annuler cette vente ? L\u2019annonce sera remise en vente.' : 'Annuler cette vente ?'}</span>
                         <Button type="button" size="sm" variant="destructive" className="h-7 px-2.5 text-xs" disabled={saleCancelling}
-                          onClick={() => cancelManualSale(sl.id)}>
+                          onClick={() => cancelSale(sl)}>
                           {saleCancelling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Oui, annuler'}
                         </Button>
                         <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-xs" disabled={saleCancelling}
@@ -1056,9 +1061,10 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                             <Pencil className="w-3.5 h-3.5" />
                           </button>
                         )}
-                        {sl.source === 'manual' && !sl.cancelledAt && (
-                          <button onClick={() => setSaleCancelConfirmId(sl.id)}
-                            className="text-muted-foreground hover:text-destructive p-1 mr-1" title="Annuler cette vente (la ligne restera visible barrée)">
+                        {!sl.cancelledAt && (
+                          <button onClick={() => setSaleCancelConfirmId(`${sl.source}-${sl.id}`)}
+                            className="text-muted-foreground hover:text-destructive p-1 mr-1"
+                            title={sl.source === 'manual' ? 'Annuler cette vente (la ligne restera visible barrée)' : 'Annuler cette vente (l\u2019annonce sera remise en vente, la ligne restera barrée)'}>
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         )}

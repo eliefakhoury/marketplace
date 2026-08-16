@@ -295,10 +295,56 @@ describe("Sale corrections (audit-logged)", () => {
     expect(row.cancelledAt).toBeTruthy();
     const again = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({});
     expect(again.status).toBe(409);
+    // Cancelled lines are immutable at the API level: no edit, no delete
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth).send({ amount: 999 })).status).toBe(409);
+    expect((await request(app).delete(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth)).status).toBe(409);
     const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
     const entry = audit.find(a => a.entity === "manualSale" && a.action === "cancelled");
     expect(entry?.details).toContain("annulée");
     expect(entry?.actorUserId).toBe(owner.id);
+  });
+
+  it("cancels a listing sale: listing back on sale, ledger row stays struck through, journaled, 409 on repeat", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+    const future = new Date(Date.now() + 20 * 86400000);
+    const [listing] = await db.insert(listingsTable).values({
+      userId: owner.id, dealerId: dealer.id, title: "Toyota Yaris", make: "Toyota", model: "Yaris",
+      year: 2022, price: 7_000_000, location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "sold", soldAt: new Date(), soldPrice: 6_900_000, expiresAt: future, durationDays: 30,
+    } as typeof listingsTable.$inferInsert).returning();
+    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({});
+    expect(cancel.status).toBe(200);
+    const [after] = await db.select().from(listingsTable).where(eq(listingsTable.id, listing.id));
+    expect(after.status).toBe("live"); // expiry in the future → back online
+    expect(after.soldAt).toBeNull();   // sold state fully reset for a future re-sale
+    // The cancelled sale survives as its own immutable ledger line
+    const list = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
+    const snap = list.body.sales.find((x: any) => x.source === "manual" && x.cancelledAt && x.title === "Toyota Yaris");
+    expect(snap).toBeTruthy();
+    expect(snap.price).toBe(6_900_000);
+    // Repeat is 409 (listing no longer sold); journal has the entry
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({})).status).toBe(409);
+    const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
+    const entry = audit.find(a => a.entity === "listingSale" && a.action === "cancelled");
+    expect(entry?.details).toContain("6900000");
+    expect(entry?.actorUserId).toBe(owner.id);
+    // Re-sell: the new sale appears alongside the preserved cancelled line
+    await db.update(listingsTable).set({ status: "sold", soldAt: new Date(), soldPrice: 7_100_000 }).where(eq(listingsTable.id, listing.id));
+    const list2 = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
+    const yaris = list2.body.sales.filter((x: any) => x.title === "Toyota Yaris");
+    expect(yaris.length).toBe(2);
+    expect(yaris.some((x: any) => x.cancelledAt)).toBe(true);
+    expect(yaris.some((x: any) => !x.cancelledAt && x.price === 7_100_000)).toBe(true);
+    // The cancelled snapshot line is immutable too
+    const snapId = yaris.find((x: any) => x.cancelledAt).id;
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${snapId}`).set(auth).send({ amount: 1 })).status).toBe(409);
+    expect((await request(app).delete(`/api/dealers/${dealer.id}/accounting/manual-sales/${snapId}`).set(auth)).status).toBe(409);
+    await db.delete(listingsTable).where(eq(listingsTable.id, listing.id));
   });
 
   it("journals an unbroken before → after chain under concurrent corrections", async () => {

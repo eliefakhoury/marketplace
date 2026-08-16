@@ -264,6 +264,8 @@ export async function markListingSold(
     const [updated] = await tx.update(listingsTable)
       .set({
         status: "sold", isFeatured: false, soldAt: new Date(), soldPrice: soldPrice ?? null,
+        // Re-selling after a cancelled sale starts a fresh sale record
+        saleCancelledAt: null, saleCancelledBy: null,
         // Buyer captured at mark-sold time — pre-fills the sale documents in Comptes
         soldBuyerName: opts?.buyer?.name ?? null,
         soldBuyerPhone: opts?.buyer?.phone ?? null,

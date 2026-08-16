@@ -189,3 +189,7 @@ ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS recipient_user_id I
 -- Soft-cancel for direct sales: row stays (struck through in UI), journal keeps the trail
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancelled_by INTEGER;
+
+-- Cancelled listing sale: listing goes back on sale, but the sale line stays (struck through) in Comptes
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS sale_cancelled_at TIMESTAMPTZ;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS sale_cancelled_by INTEGER;

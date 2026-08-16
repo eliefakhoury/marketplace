@@ -105,6 +105,9 @@ export const listingsTable = pgTable("listings", {
   sellerTags: text("seller_tags").array().default([]),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   soldAt: timestamp('sold_at', { withTimezone: true }),
+  /** Sale cancelled from Comptes: listing returned on sale; the sold row stays visible struck through. */
+  saleCancelledAt: timestamp('sale_cancelled_at', { withTimezone: true }),
+  saleCancelledBy: integer('sale_cancelled_by'),
   /** Actual negotiated final sale price; falls back to asking price when null. */
   soldPrice: integer('sold_price'),
   // Buyer captured at mark-sold time (optional; pre-fills sale documents)

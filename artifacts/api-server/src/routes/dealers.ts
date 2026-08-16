@@ -3,7 +3,7 @@ import { Router, type IRouter, type Response } from "express";
 import { scryptSync, randomBytes, timingSafeEqual, createHash } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
-import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
+import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, isNotNull, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
 import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable, saleSignatureRequestsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
@@ -3012,11 +3012,16 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
   const pr = parseDateRange(req, res);
   if (!pr) return;
   const { start, end } = pr;
-  const conds = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
+  // A cancelled listing sale reverts the listing's status, but the sale line must
+  // stay in the ledger (struck through) — hence the OR on the cancellation marker.
+  const conds = [
+    eq(listingsTable.dealerId, dealer.id),
+    or(eq(listingsTable.status, "sold" as const), isNotNull(listingsTable.saleCancelledAt))!,
+  ];
   if (start) conds.push(gte(listingsTable.soldAt, new Date(`${start}T00:00:00Z`)));
   if (end)   conds.push(lte(listingsTable.soldAt, new Date(`${end}T23:59:59.999Z`)));
   const rows = await db
-    .select({ id: listingsTable.id, title: listingsTable.title, model: listingsTable.model, vehicleType: listingsTable.vehicleType, price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, askingPrice: listingsTable.price, soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt })
+    .select({ id: listingsTable.id, title: listingsTable.title, model: listingsTable.model, vehicleType: listingsTable.vehicleType, price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, askingPrice: listingsTable.price, soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt, cancelledAt: listingsTable.saleCancelledAt })
     .from(listingsTable)
     .where(and(...conds))
     .orderBy(desc(listingsTable.soldAt));
@@ -3045,7 +3050,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     return { edited: !!e, editedBy: e?.by ?? null, editedAt: e?.at ?? null };
   };
   const merged = [
-    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, cancelledAt: null as Date | null, ...editInfo("listing", r.id) })),
+    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id) })),
     ...manual.map(m => ({
       id: m.id, title: m.vehicle, model: m.buyerName ?? "", vehicleType: "manual",
       price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
@@ -3199,6 +3204,7 @@ router.patch("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth, 
       .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id)))
       .limit(1).for("update");
     if (!before) return null;
+    if (before.cancelledAt) return "cancelled" as const; // cancelled lines are immutable
     const [updated] = await tx.update(dealerManualSalesTable).set(patch)
       .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id))).returning();
     const changes: string[] = [];
@@ -3215,6 +3221,7 @@ router.patch("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth, 
       `Vente directe ${updated.vehicle} corrigée${changes.length ? " — " + changes.join(", ") : ""}`);
     return updated;
   });
+  if (row === "cancelled") { res.status(409).json({ error: "Une vente annulée ne peut plus être modifiée" }); return; }
   if (!row) { res.status(404).json({ error: "Sale not found" }); return; }
   res.json(row);
 });
@@ -3288,6 +3295,56 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
   res.json({ ok: true });
 });
 
+// POST /dealers/:dealerId/accounting/sales/listing/:listingId/cancel — cancel a listing sale:
+// the listing goes back on sale (live if not expired, else expired) and the sale line
+// stays in the ledger struck through; journaled.
+router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const listingId = Number(req.params.listingId);
+  if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const outcome = await db.transaction(async (tx) => {
+    const [lst] = await tx.select({ id: listingsTable.id, title: listingsTable.title, status: listingsTable.status, price: listingsTable.price, soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt, expiresAt: listingsTable.expiresAt, saleCancelledAt: listingsTable.saleCancelledAt })
+      .from(listingsTable).where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id)))
+      .limit(1).for("update");
+    if (!lst) return "notfound" as const;
+    if (lst.saleCancelledAt) return "already" as const;
+    if (lst.status !== "sold") return "notsold" as const;
+    const revertStatus = lst.expiresAt && lst.expiresAt.getTime() > Date.now() ? "live" as const : "expired" as const;
+    const amount = lst.soldPrice ?? lst.price;
+    // Snapshot the cancelled sale into its own immutable ledger line (manual-sales
+    // table) BEFORE reverting the listing: a later re-sale of the same listing
+    // overwrites soldAt/soldPrice, so the listing row cannot serve as the record.
+    const [buyerRow] = await tx.select({ soldBuyerName: listingsTable.soldBuyerName, soldBuyerIdType: listingsTable.soldBuyerIdType, soldBuyerIdNumber: listingsTable.soldBuyerIdNumber })
+      .from(listingsTable).where(eq(listingsTable.id, listingId)).limit(1);
+    const now = new Date();
+    await tx.insert(dealerManualSalesTable).values({
+      dealerId: dealer.id,
+      vehicle: lst.title.slice(0, 200),
+      buyerName: buyerRow?.soldBuyerName ?? null,
+      buyerIdType: buyerRow?.soldBuyerIdType ?? null,
+      buyerIdNumber: buyerRow?.soldBuyerIdNumber ?? null,
+      amount,
+      saleDate: (lst.soldAt ?? now).toISOString().slice(0, 10),
+      note: `Vente annulée — annonce n°${listingId} remise ${revertStatus === "live" ? "en vente" : "en statut expiré"}`,
+      cancelledAt: now,
+      cancelledBy: user.id,
+      createdBy: user.id,
+    });
+    await tx.update(listingsTable)
+      .set({ status: revertStatus, soldAt: null, soldPrice: null, soldBuyerName: null, soldBuyerPhone: null, soldBuyerIdType: null, soldBuyerIdNumber: null, saleCancelledAt: null, saleCancelledBy: null })
+      .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id)));
+    await logFinanceAudit(tx, dealer.id, user, "cancelled", "listingSale", listingId,
+      `Vente ${lst.title} annulée (montant ${amount} XOF${lst.soldAt ? `, vendue le ${lst.soldAt.toISOString().slice(0, 10)}` : ""}) — annonce remise ${revertStatus === "live" ? "en ligne" : "en statut expiré"}, la ligne annulée est conservée barrée dans le registre`);
+    return "ok" as const;
+  });
+  if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
+  if (outcome === "already") { res.status(409).json({ error: "Cette vente est déjà annulée" }); return; }
+  if (outcome === "notsold") { res.status(409).json({ error: "Cette annonce n'est pas marquée vendue" }); return; }
+  res.json({ ok: true });
+});
+
 // DELETE /dealers/:dealerId/accounting/manual-sales/:saleId
 router.delete("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
@@ -3296,12 +3353,17 @@ router.delete("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth,
   if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid id" }); return; }
   const user = (req as AuthenticatedRequest).user;
   const deleted = await db.transaction(async (tx) => {
+    const [locked] = await tx.select({ cancelledAt: dealerManualSalesTable.cancelledAt }).from(dealerManualSalesTable)
+      .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id)))
+      .limit(1).for("update");
+    if (locked?.cancelledAt) return "cancelled" as const; // cancelled lines are immutable
     const [row] = await tx.delete(dealerManualSalesTable)
       .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id))).returning();
     if (row) await logFinanceAudit(tx, dealer.id, user, "deleted", "manualSale", row.id,
       `Vente directe supprimée : ${row.vehicle} — ${row.amount} XOF (${row.saleDate})`);
     return row;
   });
+  if (deleted === "cancelled") { res.status(409).json({ error: "Une vente annulée ne peut plus être supprimée" }); return; }
   if (!deleted) { res.status(404).json({ error: "Sale not found" }); return; }
   res.json({ ok: true });
 });
