@@ -39,3 +39,4 @@
 - [Display-options save pipeline](display-options-save-pipeline.md) — every displayOptions write: cache-first base + pre-publish to both caches + per-dealer serialized PATCH queue; stale render-prop bases silently erase concurrent saves
 - [Dealer route authz model](dealer-authz-model.md) — hasDealerSection enforces staff permission lists server-side; visibleNav is cosmetic; listings status leak fixed; last-owner guard
 - [Staff onboarding & roles](staff-onboarding.md) — OTP-consent add flow, branch column, staff_role enum values must be synced to prod DB
+- [Dealer blocked slots](dealer-blocked-slots.md) — dealer_blocked_slots table; routes GET/POST/DELETE /dealers/:id/blocked-slots; calendar IIFE must be replaced with line-range Python rewrite (string match fails on indentation)

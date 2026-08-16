@@ -2,7 +2,7 @@ import { Router, type IRouter } from "express";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -2418,5 +2418,100 @@ router.delete("/dealers/:dealerId/tasks/:taskId", requireAuth, async (req, res):
   if (!deleted) { res.status(404).json({ error: "Task not found" }); return; }
   res.json({ ok: true });
 });
+
+// ── Blocked slots (dealer blocks dates from client bookings) ─────────────────
+
+// GET /dealers/:id/blocked-slots?month=YYYY-MM  (or no month = all future)
+router.get("/dealers/:dealerId/blocked-slots", requireAuth, async (req, res): Promise<void> => {
+  const rawDid = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(rawDid, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealer id" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  // Must be a staff member or admin
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (user.role !== 'admin') {
+    const staffRow = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id))).limit(1);
+    if (!staffRow.length && dealer.userId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  }
+  const month = typeof req.query.month === 'string' ? req.query.month : null; // 'YYYY-MM'
+  let rows;
+  if (month) {
+    rows = await db.select().from(dealerBlockedSlotsTable)
+      .where(and(eq(dealerBlockedSlotsTable.dealerId, dealerId), sql`${dealerBlockedSlotsTable.date} LIKE ${month + '-%'}`));
+  } else {
+    rows = await db.select().from(dealerBlockedSlotsTable).where(eq(dealerBlockedSlotsTable.dealerId, dealerId));
+  }
+  res.json(rows);
+});
+
+// POST /dealers/:id/blocked-slots  { date: 'YYYY-MM-DD', branchId?, reason? }
+router.post("/dealers/:dealerId/blocked-slots", requireAuth, async (req, res): Promise<void> => {
+  const rawDid2 = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(rawDid2, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealer id" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (user.role !== 'admin') {
+    const staffRow = await db.select({ id: dealerStaffTable.id, role: dealerStaffTable.role }).from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id))).limit(1);
+    const isOwner = dealer.userId === user.id;
+    if (!isOwner && (!staffRow.length || !['owner','manager','admin'].includes(staffRow[0].role))) {
+      res.status(403).json({ error: "Forbidden" }); return;
+    }
+  }
+  const { date, branchId, reason } = req.body as { date: string; branchId?: string; reason?: string };
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: "date must be YYYY-MM-DD" }); return; }
+  // Upsert — avoid duplicates for same dealer+branch+date
+  const existing = await db.select({ id: dealerBlockedSlotsTable.id }).from(dealerBlockedSlotsTable)
+    .where(and(
+      eq(dealerBlockedSlotsTable.dealerId, dealerId),
+      eq(dealerBlockedSlotsTable.date, date),
+      branchId ? eq(dealerBlockedSlotsTable.branchId, branchId) : sql`${dealerBlockedSlotsTable.branchId} IS NULL`,
+    )).limit(1);
+  if (existing.length) {
+    // update reason
+    const [updated] = await db.update(dealerBlockedSlotsTable)
+      .set({ reason: reason?.trim().slice(0, 200) ?? null })
+      .where(eq(dealerBlockedSlotsTable.id, existing[0].id))
+      .returning();
+    res.json(updated);
+    return;
+  }
+  const [created] = await db.insert(dealerBlockedSlotsTable).values({
+    dealerId,
+    branchId: branchId ?? null,
+    date,
+    reason: reason?.trim().slice(0, 200) ?? null,
+  }).returning();
+  res.status(201).json(created);
+});
+
+// DELETE /dealers/:id/blocked-slots/:slotId
+router.delete("/dealers/:dealerId/blocked-slots/:slotId", requireAuth, async (req, res): Promise<void> => {
+  const rawDid3 = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const rawSid  = Array.isArray(req.params.slotId)   ? req.params.slotId[0]   : req.params.slotId;
+  const dealerId = parseInt(rawDid3, 10);
+  const slotId   = parseInt(rawSid, 10);
+  if (isNaN(dealerId) || isNaN(slotId)) { res.status(400).json({ error: "Invalid params" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db.select({ id: dealersTable.id, userId: dealersTable.userId }).from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (user.role !== 'admin') {
+    const staffRow = await db.select({ id: dealerStaffTable.id, role: dealerStaffTable.role }).from(dealerStaffTable)
+      .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id))).limit(1);
+    const isOwner = dealer.userId === user.id;
+    if (!isOwner && (!staffRow.length || !['owner','manager','admin'].includes(staffRow[0].role))) {
+      res.status(403).json({ error: "Forbidden" }); return;
+    }
+  }
+  const [deleted] = await db.delete(dealerBlockedSlotsTable)
+    .where(and(eq(dealerBlockedSlotsTable.id, slotId), eq(dealerBlockedSlotsTable.dealerId, dealerId))).returning();
+  if (!deleted) { res.status(404).json({ error: "Slot not found" }); return; }
+  res.json({ ok: true });
+});
+
 
 export default router;

@@ -10156,16 +10156,23 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const [branches, setBranches]         = React.useState<any[]>([]);
   const [userBranch, setUserBranch]     = React.useState<string | null | 'owner'>('owner'); // 'owner' = loading
   const [branchFilter, setBranchFilter] = React.useState<string | null>(null); // null = all
+  // Blocked slots state
+  const [blockedSlots, setBlockedSlots] = React.useState<any[]>([]);
+  const [blockReason, setBlockReason]   = React.useState('');
+  const [blockingDay, setBlockingDay]   = React.useState<string | null>(null);
 
   React.useEffect(() => {
     // Fetch bookings, dealer branches, and current user's staff record in parallel
+    const _m = `${new Date().getFullYear()}-${String(new Date().getMonth()+1).padStart(2,'0')}`;
     Promise.all([
       customFetch('/api/bookings/my'),
       customFetch(`/api/dealers/${dealerId}`),
       customFetch(`/api/dealers/${dealerId}/staff`),
-    ]).then(([data, dealer, staff]: any[]) => {
+      customFetch(`/api/dealers/${dealerId}/blocked-slots?month=${_m}`).catch(() => []),
+    ]).then(([data, dealer, staff, slots]: any[]) => {
       setBookings(data);
       onPendingCount?.(data.filter((b: any) => b.role === 'seller' && b.status === 'pending').length);
+      if (Array.isArray(slots)) setBlockedSlots(slots);
       // Parse branches from dealer
       const branchArr: any[] = (() => {
         try { return Array.isArray(dealer.branches) ? dealer.branches : JSON.parse(dealer.branches ?? '[]'); }
@@ -10191,6 +10198,15 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const [savingNote, setSavingNote] = React.useState(false);
   const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [selectedCalDay, setSelectedCalDay] = React.useState<string | null>(null);
+
+  // Re-fetch blocked slots whenever the visible month changes
+  React.useEffect(() => {
+    if (!dealerId) return;
+    const _m3 = `${calMonth.getFullYear()}-${String(calMonth.getMonth()+1).padStart(2,'0')}`;
+    customFetch(`/api/dealers/${dealerId}/blocked-slots?month=${_m3}`)
+      .then((d: any) => { if (Array.isArray(d)) setBlockedSlots(d); })
+      .catch(() => {});
+  }, [calMonth, dealerId]);
 
   const updateStatus = async (id: number, status: 'confirmed' | 'cancelled', sellerNote?: string) => {
     setUpdating(id);
@@ -10673,6 +10689,38 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     return bookedByDealer(b) ? 'bg-orange-500' : 'bg-blue-500';
   };
 
+  // Blocked date helpers
+  const isBlocked = (dateStr: string) =>
+    blockedSlots.some(sl => sl.date === dateStr && (!branchFilter || !sl.branchId || sl.branchId === branchFilter));
+  const blockedSlot = (dateStr: string) =>
+    blockedSlots.find(sl => sl.date === dateStr && (!branchFilter || !sl.branchId || sl.branchId === branchFilter)) ?? null;
+
+  const fetchBlockedSlots = async () => {
+    const _m2 = `${calMonth.getFullYear()}-${String(calMonth.getMonth()+1).padStart(2,'0')}`;
+    try { const d: any = await customFetch(`/api/dealers/${dealerId}/blocked-slots?month=${_m2}`); if (Array.isArray(d)) setBlockedSlots(d); } catch {}
+  };
+
+  const toggleBlock = async (dateStr: string) => {
+    setBlockingDay(dateStr);
+    const existing = blockedSlot(dateStr);
+    try {
+      if (existing) {
+        await customFetch(`/api/dealers/${dealerId}/blocked-slots/${existing.id}`, { method: 'DELETE' });
+        setBlockedSlots(prev => prev.filter(sl => sl.id !== existing.id));
+        toast({ title: 'Journée débloquée' });
+      } else {
+        const created: any = await customFetch(`/api/dealers/${dealerId}/blocked-slots`, {
+          method: 'POST',
+          body: JSON.stringify({ date: dateStr, branchId: branchFilter ?? undefined, reason: blockReason.trim() || undefined }),
+        });
+        setBlockedSlots(prev => [...prev, created]);
+        setBlockReason('');
+        toast({ title: 'Journée bloquée 🔒' });
+      }
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setBlockingDay(null);
+  };
+
   const saveInternalNote = async () => {
     if (!calSel) return;
     setSavingNote(true);
@@ -10748,24 +10796,26 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
         const year = calMonth.getFullYear();
         const month = calMonth.getMonth();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
-        const firstDay = (new Date(year, month, 1).getDay() + 6) % 7; // Mon=0
+        const firstDay = (new Date(year, month, 1).getDay() + 6) % 7;
         const byDay: Record<string, any[]> = {};
         for (const b of [...sellerBookings, ...pastSellerBookings]) {
           const k = new Date(b.scheduledAt).toISOString().slice(0, 10);
           (byDay[k] = byDay[k] || []).push(b);
         }
-        const prev = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() - 1); return n; });
-        const next = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() + 1); return n; });
+        const prevM = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() - 1); return n; });
+        const nextM = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() + 1); return n; });
         const today = new Date().toISOString().slice(0, 10);
         return (
           <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
+            {/* Month header */}
             <div className="flex items-center justify-between">
-              <button type="button" onClick={prev} className="p-1 rounded hover:bg-muted focus:outline-none"><ChevronLeft className="w-4 h-4" /></button>
+              <button type="button" onClick={prevM} className="p-1 rounded hover:bg-muted focus:outline-none"><ChevronLeft className="w-4 h-4" /></button>
               <p className="text-sm font-semibold capitalize">
                 {calMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
               </p>
-              <button type="button" onClick={next} className="p-1 rounded hover:bg-muted focus:outline-none"><ChevronRight className="w-4 h-4" /></button>
+              <button type="button" onClick={nextM} className="p-1 rounded hover:bg-muted focus:outline-none"><ChevronRight className="w-4 h-4" /></button>
             </div>
+            {/* Day grid */}
             <div className="grid grid-cols-7 gap-0.5 text-center">
               {['L','M','M','J','V','S','D'].map((d, i) => (
                 <div key={i} className="text-[10px] font-semibold text-muted-foreground py-1">{d}</div>
@@ -10776,14 +10826,26 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const dayBookings = byDay[dateStr] ?? [];
                 const hasBooking = dayBookings.length > 0;
+                const blocked = isBlocked(dateStr);
                 const isToday = dateStr === today;
+                const isSel = selectedCalDay === dateStr;
                 return (
-                  <div key={day} onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)} className={`relative flex flex-col items-center justify-center h-11 w-full rounded-lg text-sm cursor-pointer transition-colors ${selectedCalDay === dateStr ? 'bg-primary text-primary-foreground font-bold' : isToday ? 'bg-accent/15 font-bold text-accent' : hasBooking ? 'bg-muted/70 font-semibold' : 'text-muted-foreground hover:bg-muted'}`}>
-                    {day}
-                    {hasBooking && (
+                  <div key={day}
+                    onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)}
+                    className={[
+                      'relative flex flex-col items-center justify-center h-11 w-full rounded-lg text-sm cursor-pointer transition-colors select-none',
+                      isSel    ? 'bg-primary text-primary-foreground font-bold ring-2 ring-primary ring-offset-1'
+                      : blocked ? 'bg-red-50 border border-red-200 text-red-400'
+                      : isToday ? 'bg-accent/15 font-bold text-accent'
+                      : hasBooking ? 'bg-muted/70 font-semibold'
+                      : 'text-muted-foreground hover:bg-muted',
+                    ].join(' ')}>
+                    <span className={blocked && !isSel ? 'line-through opacity-60' : ''}>{day}</span>
+                    {blocked && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">🔒</span>}
+                    {hasBooking && !blocked && (
                       <span className="absolute bottom-1 flex gap-0.5">
                         {dayBookings.slice(0, 3).map((b: any) => (
-                          <span key={b.id} className={`w-1.5 h-1.5 rounded-full ${chipColor(b)} ${selectedCalDay === dateStr ? 'ring-1 ring-primary-foreground/60' : ''}`} />
+                          <span key={b.id} className={`w-1.5 h-1.5 rounded-full ${chipColor(b)} ${isSel ? 'ring-1 ring-primary-foreground/60' : ''}`} />
                         ))}
                         {dayBookings.length > 3 && <span className="text-[8px] leading-none font-bold">+</span>}
                       </span>
@@ -10792,24 +10854,93 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                 );
               })}
             </div>
-            <div className="flex items-center justify-center gap-4 flex-wrap pt-1">
+            {/* Legend */}
+            <div className="flex items-center justify-center gap-3 flex-wrap pt-1 border-t border-border">
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Réservé par le client</span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" />Fixé par la concession</span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40" />Annulé</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-100 border border-red-200 inline-block" />Journée bloquée</span>
             </div>
-            {selectedCalDay && (byDay[selectedCalDay] ?? []).length > 0 && (
-              <div className="space-y-1.5 border-t border-border pt-3">
-                {(byDay[selectedCalDay] ?? []).sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()).map((b: any) => (
-                  <button key={b.id} type="button" onClick={() => { setCalSel(b); setNoteDraft(b.sellerNote ?? ''); }}
-                    className={`w-full text-left flex items-center gap-2.5 rounded-xl border px-3 py-2 hover:bg-muted/40 transition-colors focus:outline-none ${b.status === 'cancelled' ? 'opacity-50 border-border' : bookedByDealer(b) ? 'border-orange-200 bg-orange-50/50' : 'border-blue-200 bg-blue-50/50'}`}>
-                    <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${chipColor(b)}`} />
-                    <span className="text-xs font-semibold flex-shrink-0">{new Date(b.scheduledAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
-                    <span className="text-xs truncate flex-1">{b.buyer?.name ?? '—'} — {b.listing?.title ?? 'Visite concessionnaire'}</span>
-                    <span className={`text-[10px] font-medium flex-shrink-0 ${b.status === 'confirmed' ? 'text-green-600' : b.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-amber-600'}`}>
-                      {b.status === 'confirmed' ? 'Confirmé' : b.status === 'cancelled' ? 'Annulé' : 'En attente'}
-                    </span>
-                  </button>
-                ))}
+            {/* Day detail panel */}
+            {selectedCalDay && (
+              <div className="border-t border-border pt-3 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-bold capitalize">
+                    {new Date(selectedCalDay + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                  </p>
+                  <button type="button" onClick={() => setSelectedCalDay(null)} className="text-muted-foreground hover:text-foreground text-xs flex-shrink-0 focus:outline-none">✕</button>
+                </div>
+                {/* Bookings for this day */}
+                {(byDay[selectedCalDay] ?? []).length > 0 ? (
+                  <div className="space-y-1.5">
+                    {(byDay[selectedCalDay] ?? [])
+                      .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
+                      .map((b: any) => (
+                      <button key={b.id} type="button"
+                        onClick={() => { setCalSel(b); setNoteDraft(b.sellerNote ?? ''); }}
+                        className={[
+                          'w-full text-left rounded-xl border px-3 py-2.5 hover:shadow-sm transition-all focus:outline-none space-y-1',
+                          b.status === 'cancelled' ? 'opacity-50 border-border bg-muted/30'
+                          : bookedByDealer(b) ? 'border-orange-200 bg-orange-50/50'
+                          : 'border-blue-200 bg-blue-50/50',
+                        ].join(' ')}>
+                        <div className="flex items-center gap-2">
+                          <span className={`w-2 h-2 rounded-full flex-shrink-0 ${chipColor(b)}`} />
+                          <span className="text-xs font-bold flex-shrink-0">
+                            {new Date(b.scheduledAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                          <span className="text-xs font-semibold truncate flex-1">{b.buyer?.name ?? '—'}</span>
+                          <span className={`text-[10px] font-medium flex-shrink-0 px-1.5 py-0.5 rounded-full ${b.status === 'confirmed' ? 'bg-green-100 text-green-700' : b.status === 'cancelled' ? 'bg-muted text-muted-foreground' : 'bg-amber-100 text-amber-700'}`}>
+                            {b.status === 'confirmed' ? 'Confirmé' : b.status === 'cancelled' ? 'Annulé' : 'En attente'}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-muted-foreground pl-4">{b.listing?.title ?? 'Visite concessionnaire'}</div>
+                        {b.note && <div className="text-[11px] italic text-muted-foreground pl-4">"{b.note}"</div>}
+                        {b.buyer?.phone && <div className="text-[11px] text-muted-foreground pl-4">📞 {b.buyer.phone}</div>}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">Aucun rendez-vous ce jour.</p>
+                )}
+                {/* Block / unblock section */}
+                <div className={`rounded-xl border p-3 space-y-2 ${isBlocked(selectedCalDay) ? 'border-red-200 bg-red-50/50' : 'border-dashed border-border'}`}>
+                  {isBlocked(selectedCalDay) ? (
+                    <>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs font-semibold text-red-600">🔒 Journée bloquée</span>
+                        {blockedSlot(selectedCalDay)?.reason && (
+                          <span className="text-[11px] text-red-500 italic">— {blockedSlot(selectedCalDay)!.reason}</span>
+                        )}
+                      </div>
+                      <Button size="sm" variant="outline"
+                        className="h-7 text-xs border-red-300 text-red-600 hover:bg-red-50"
+                        disabled={blockingDay === selectedCalDay}
+                        onClick={() => toggleBlock(selectedCalDay!)}>
+                        {blockingDay === selectedCalDay ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+                        Débloquer cette journée
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] text-muted-foreground font-medium">Bloquer cette journée (aucune réservation client)</p>
+                      <input
+                        type="text"
+                        value={blockReason}
+                        onChange={e => setBlockReason(e.target.value)}
+                        placeholder="Raison optionnelle : formation, fermeture exceptionnelle…"
+                        maxLength={200}
+                        className="w-full text-xs border border-border rounded-lg px-2.5 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                      />
+                      <Button size="sm" variant="outline" className="h-7 text-xs"
+                        disabled={blockingDay === selectedCalDay}
+                        onClick={() => toggleBlock(selectedCalDay!)}>
+                        {blockingDay === selectedCalDay ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <span className="mr-1">🔒</span>}
+                        Bloquer la journée
+                      </Button>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>

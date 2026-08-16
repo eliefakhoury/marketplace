@@ -41,3 +41,4 @@ export * from "./dealerLeads";
 export * from "./dealerTasks";
 export * from "./discountCampaigns";
 export * from "./dealerPosts";
+export * from "./dealerBlockedSlots";
