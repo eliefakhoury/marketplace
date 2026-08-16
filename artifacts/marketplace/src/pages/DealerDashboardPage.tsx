@@ -9763,7 +9763,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['dashboard', 'annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
 // Team / subscription categories
 const TEAM_SECTIONS: Section[] = ['membres'];
 const SUBSCRIPTION_SECTIONS: Section[] = ['forfait'];
@@ -13410,6 +13410,17 @@ export default function DealerDashboardPage() {
         {/* ── Sidebar ── */}
         <aside className="hidden md:flex flex-col w-64 flex-shrink-0 bg-gradient-to-b from-[#040e24] via-[#061530] to-[#071633] min-h-full border-r border-white/5">
           <nav className="flex flex-col gap-1 p-4 pt-6">
+            {/* ── Tableau de bord (standalone, above Activité) ── */}
+            <button
+              onClick={() => setSection('dashboard')}
+              className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                section === 'dashboard' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+              }`}
+            >
+              <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
+              <span className="flex-1">Tableau de bord</span>
+            </button>
+            <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
             {/* ── Activité category ── */}
             {sidebarOperationalNav.length > 0 && (
               <>
