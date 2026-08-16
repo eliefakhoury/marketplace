@@ -2015,7 +2015,7 @@ export default function DealerPage() {
   const vehiculeShowTag:   string = disp.vehiculeShowTag   ?? '';
   const vehiculesGridClass = (() => {
     switch (vehiculesColumns) {
-      case '1': return 'grid grid-cols-1 gap-4';
+      case '1': return 'grid grid-cols-1 gap-4 max-w-md mx-auto w-full';
       case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
       case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
       default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
@@ -2050,7 +2050,7 @@ export default function DealerPage() {
   const isCarousel = disp.listingsMode === 'carousel' || disp.listingsColumns === 'carousel';
   const listingsGridClass = (() => {
     switch (listingsColumns) {
-      case '1': return 'grid grid-cols-1 gap-4';
+      case '1': return 'grid grid-cols-1 gap-4 max-w-md mx-auto w-full';
       case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
       case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
       default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
