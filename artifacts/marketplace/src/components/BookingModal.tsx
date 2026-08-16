@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { X, CalendarCheck, Loader2, MapPin, AlertTriangle, Clock } from 'lucide-react';
+import { X, CalendarCheck, Loader2, MapPin, AlertTriangle, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { customFetch, ApiError } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
@@ -73,6 +73,7 @@ export default function BookingModal({
   const qc = useQueryClient();
   const [date, setDate]     = useState('');
   const [time, setTime]     = useState('');
+  const [calMonth, setCalMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [note, setNote]     = useState('');
   const [saving, setSaving] = useState(false);
   const [branchId, setBranchId] = useState<string>(
@@ -86,7 +87,7 @@ export default function BookingModal({
   // ── Fetch availability when dealerId or selected branch changes ──────────────
   useEffect(() => {
     if (!dealerId) return;
-    const month = date ? date.slice(0, 7) : new Date().toISOString().slice(0, 7);
+    const month = `${calMonth.getFullYear()}-${String(calMonth.getMonth() + 1).padStart(2, '0')}`;
     const qs = new URLSearchParams({ month });
     if (branchId) qs.set('branchId', branchId);
     let cancelled = false;
@@ -95,7 +96,7 @@ export default function BookingModal({
       .then((d: AvailData | null) => { if (!cancelled && d) setAvData(d); })
       .catch(() => {});
     return () => { cancelled = true; };
-  }, [dealerId, branchId, date ? date.slice(0, 7) : '']);
+  }, [dealerId, branchId, `${calMonth.getFullYear()}-${calMonth.getMonth()}`]);
 
   // ── Availability helpers ─────────────────────────────────────────────────────
   const hoursMap = useMemo(() => parseHoursMap(avData?.openingHours), [avData?.openingHours]);
@@ -210,7 +211,7 @@ export default function BookingModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md md:max-w-2xl max-h-[90vh] overflow-y-auto" style={modalRadStyle}>
+      <div className="relative bg-card border border-border rounded-2xl shadow-2xl w-full max-w-md md:max-w-3xl max-h-[92vh] overflow-y-auto" style={modalRadStyle}>
 
         <div className="flex items-center justify-between p-5 border-b border-border">
           <div className="flex items-center gap-2">
@@ -223,11 +224,13 @@ export default function BookingModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="p-5 md:p-6 space-y-4">
           <p className="text-sm text-muted-foreground leading-snug">
             Pour : <span className="font-semibold text-foreground">{title}</span>
           </p>
 
+          <div className="md:grid md:grid-cols-2 md:gap-6 space-y-4 md:space-y-0">
+          <div className="space-y-4">
           {/* Branch selector — only when dealer has multiple outlets */}
           {branches.length > 1 && (
             <div>
@@ -274,9 +277,60 @@ export default function BookingModal({
                 </span>
               )}
             </div>
-            <input type="date" value={date} min={todayStr()} onChange={e => setDate(e.target.value)} required
-              className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${dateBlocked ? 'border-destructive/60' : 'border-border'}`}
-              style={fieldStyle} />
+            {/* Inline month calendar */}
+            <div className="rounded-xl border border-border p-3" style={fieldStyle}>
+              <div className="flex items-center justify-between mb-2">
+                <button type="button"
+                  onClick={() => setCalMonth(m => new Date(m.getFullYear(), m.getMonth() - 1, 1))}
+                  disabled={calMonth.getFullYear() === new Date().getFullYear() && calMonth.getMonth() === new Date().getMonth()}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-muted disabled:opacity-30 transition-colors">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <span className="text-sm font-semibold capitalize">
+                  {calMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}
+                </span>
+                <button type="button"
+                  onClick={() => setCalMonth(m => new Date(m.getFullYear(), m.getMonth() + 1, 1))}
+                  className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-muted transition-colors">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-muted-foreground mb-1">
+                {['lun','mar','mer','jeu','ven','sam','dim'].map(d => <span key={d}>{d}</span>)}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {(() => {
+                  const y = calMonth.getFullYear(), mo = calMonth.getMonth();
+                  const firstDow = (new Date(y, mo, 1).getDay() + 6) % 7; // Monday-first
+                  const daysIn = new Date(y, mo + 1, 0).getDate();
+                  const cells: React.ReactNode[] = [];
+                  for (let i = 0; i < firstDow; i++) cells.push(<span key={`e${i}`} />);
+                  const today = todayStr();
+                  for (let dnum = 1; dnum <= daysIn; dnum++) {
+                    const ds = `${y}-${String(mo + 1).padStart(2, '0')}-${String(dnum).padStart(2, '0')}`;
+                    const isPast = ds < today;
+                    const unavailable = isDateFullyBlocked(ds);
+                    const disabled = isPast || unavailable;
+                    const selected = date === ds;
+                    cells.push(
+                      <button key={ds} type="button" disabled={disabled}
+                        onClick={() => { setDate(ds); setTime(''); }}
+                        className={`h-9 md:h-10 rounded-lg text-sm font-medium transition-colors focus:outline-none ${
+                          selected
+                            ? (brandPrimary ? 'text-white' : 'bg-primary text-primary-foreground')
+                            : disabled
+                              ? 'text-muted-foreground/35 line-through cursor-not-allowed'
+                              : 'hover:bg-muted'
+                        } ${ds === today && !selected ? 'ring-1 ring-inset ring-border font-bold' : ''}`}
+                        style={selected && brandPrimary ? { backgroundColor: brandPrimary } : undefined}>
+                        {dnum}
+                      </button>
+                    );
+                  }
+                  return cells;
+                })()}
+              </div>
+            </div>
             {date && isDateScheduleClosed(date) && (
               <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive">
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
@@ -296,7 +350,9 @@ export default function BookingModal({
               </p>
             )}
           </div>
+          </div>
 
+          <div className="space-y-4">
           {/* Time — selectable slots */}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Heure</label>
@@ -332,6 +388,8 @@ export default function BookingModal({
               placeholder="Ex : Je souhaite venir avec un mécanicien…"
               rows={3} maxLength={400}
               className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-primary/40" style={fieldStyle} />
+          </div>
+          </div>
           </div>
 
           <div className="flex gap-3 pt-1">
