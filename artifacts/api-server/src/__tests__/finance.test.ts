@@ -290,7 +290,7 @@ describe("Sale corrections (audit-logged)", () => {
     expect(created.status).toBe(201);
     // Reason is mandatory for the journal
     expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({})).status).toBe(400);
-    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({ reason: "Client s'est rétracté" });
+    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({ reason: "Client s'est rétracté — chèque refusé (banque)" });
     expect(cancel.status).toBe(200);
     const list = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
     const row = list.body.sales.find((x: any) => x.source === "manual" && x.id === created.body.id);
@@ -305,6 +305,10 @@ describe("Sale corrections (audit-logged)", () => {
     const entry = audit.find(a => a.entity === "manualSale" && a.action === "cancelled");
     expect(entry?.details).toContain("annulée");
     expect(entry?.details).toContain("Client s'est rétracté");
+    // Reason is stored structurally and survives delimiters intact in the API response
+    const salesList = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
+    const cRow = salesList.body.sales.find((x: any) => x.source === "manual" && x.id === created.body.id);
+    expect(cRow?.cancelReason).toBe("Client s'est rétracté — chèque refusé (banque)");
     expect(entry?.actorUserId).toBe(owner.id);
   });
 
@@ -368,6 +372,7 @@ describe("Sale corrections (audit-logged)", () => {
     const snap = list.body.sales.find((x: any) => x.source === "manual" && x.cancelledAt && x.title === "Toyota Yaris");
     expect(snap).toBeTruthy();
     expect(snap.price).toBe(6_900_000);
+    expect(snap.cancelReason).toBe("Financement refusé"); // structural, on the snapshot row
     // Repeat is 409 (listing no longer sold); journal has the entry
     expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({ reason: "encore" })).status).toBe(409);
     const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));

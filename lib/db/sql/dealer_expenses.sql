@@ -193,3 +193,6 @@ ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancelled_by INTEGER;
 -- Cancelled listing sale: listing goes back on sale, but the sale line stays (struck through) in Comptes
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS sale_cancelled_at TIMESTAMPTZ;
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS sale_cancelled_by INTEGER;
+
+-- Cancellation reason stored structurally (not parsed from journal text)
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancel_reason text;

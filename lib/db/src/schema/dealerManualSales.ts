@@ -26,6 +26,7 @@ export const dealerManualSalesTable = pgTable("dealer_manual_sales", {
   /** Soft-cancel: the sale stays visible (struck through) and journaled, but is excluded from totals. */
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   cancelledBy: integer("cancelled_by"),
+  cancelReason: text("cancel_reason"),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

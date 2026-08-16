@@ -37,6 +37,7 @@ interface Sale {
   amountTaxMode?: 'ttc' | 'ht' | null;
   edited?: boolean; editedBy?: string | null; editedAt?: string | null;
   cancelledAt?: string | null; cancelledByName?: string | null; cancelReason?: string | null;
+  sigStatus?: string; sigDocKind?: string; sigBuyerName?: string | null; sigCreatedAt?: string; sigSignedAt?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -78,6 +79,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   });
   const { data: salesRes, isLoading: salesLoading } = useQuery<{ sales: Sale[]; vatRate: number }>({
     queryKey: ['dealer-sales', dealerId, range.start, range.end],
+    refetchInterval: 20000, // keeps « signature en attente » → « signée » fresh
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/sales${qs}`),
     enabled: !!dealerId,
   });
@@ -1035,6 +1037,24 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         title={`Corrigée${sl.editedBy ? ` par ${sl.editedBy}` : ''}${sl.editedAt ? ` le ${String(sl.editedAt).slice(0, 10)}` : ''} — détail dans le Journal`}>
                         corrigée
                       </span>
+                    )}
+                    {!sl.cancelledAt && sl.sigStatus && (
+                      sl.sigStatus === 'signed' ? (
+                        <span className="ml-2 bg-emerald-100 text-emerald-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                          title={`${sl.sigDocKind === 'invoice' ? 'Facture' : 'Décharge'} signée${sl.sigBuyerName ? ` par ${sl.sigBuyerName}` : ''}${sl.sigSignedAt ? ` le ${String(sl.sigSignedAt).slice(0, 10)}` : ''}`}>
+                          signée{sl.sigSignedAt ? ` le ${String(sl.sigSignedAt).slice(0, 10)}` : ''}
+                        </span>
+                      ) : sl.sigStatus === 'pending' ? (
+                        <span className="ml-2 bg-orange-100 text-orange-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                          title={`${sl.sigDocKind === 'invoice' ? 'Facture' : 'Décharge'} envoyée pour signature${sl.sigBuyerName ? ` à ${sl.sigBuyerName}` : ''}${sl.sigCreatedAt ? ` le ${String(sl.sigCreatedAt).slice(0, 10)}` : ''} — en attente`}>
+                          signature en attente
+                        </span>
+                      ) : (
+                        <span className="ml-2 bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-[10px] font-medium"
+                          title="La demande de signature a expiré — renvoyez-la depuis Documents">
+                          signature expirée
+                        </span>
+                      )
                     )}
                     {sl.source === 'manual' && (sl.buyerName || sl.note || sl.buyerIdNumber) && (
                       <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.buyerIdNumber ? `${sl.buyerIdType || 'Pièce'} n° ${sl.buyerIdNumber}` : null, sl.amountTaxMode ? (sl.amountTaxMode === 'ht' ? 'Montant HT' : 'Montant TTC') : null, sl.note].filter(Boolean).join(' — ')}</span>

@@ -4341,7 +4341,17 @@ function MesNotifications() {
   const [showUnreadOnly, setShowUnreadOnly] = React.useState(false);
   const [offset, setOffset] = React.useState(0);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  const [signReqs, setSignReqs] = React.useState<any[]>([]);
   const token = localStorage.getItem('automoto_token') ?? '';
+
+  // Documents the seller sent me for electronic signature
+  React.useEffect(() => {
+    if (!token) return;
+    fetch('/api/me/signature-requests', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => (r.ok ? r.json() : []))
+      .then(d => setSignReqs(Array.isArray(d) ? d : []))
+      .catch(() => setSignReqs([]));
+  }, [token]);
 
   React.useEffect(() => {
     fetch('/api/notifications?limit=50&offset=0', { headers: { Authorization: `Bearer ${token}` } })
@@ -4392,8 +4402,40 @@ function MesNotifications() {
 
   if (loading) return <div className="py-8 text-center"><Loader2 className="w-5 h-5 animate-spin mx-auto text-muted-foreground" /></div>;
 
+  const pendingSign = signReqs.filter(r => r.status === 'pending');
+  const recentSigned = signReqs.filter(r => r.status === 'signed').slice(0, 3);
   return (
     <div className="space-y-4">
+      {(pendingSign.length > 0 || recentSigned.length > 0) && (
+        <div className="border border-border rounded-xl p-4 space-y-2.5">
+          <h2 className="text-base font-bold">Mes documents à signer</h2>
+          {pendingSign.length === 0 && <p className="text-sm text-muted-foreground">Aucun document en attente de signature.</p>}
+          {pendingSign.map(r => (
+            <div key={r.id} className="flex items-center justify-between gap-3 flex-wrap bg-orange-50 border border-orange-200 rounded-lg px-3 py-2.5">
+              <div className="text-sm">
+                <span className="font-semibold">{r.docKind === 'invoice' ? 'Facture de vente' : 'Décharge de vente'}</span>
+                {r.dealerName ? <span className="text-muted-foreground"> — envoyée par {r.dealerName}</span> : null}
+                <span className="block text-xs text-muted-foreground">Reçue le {String(r.createdAt).slice(0, 10)} · en attente de votre signature</span>
+              </div>
+              <a href={`/signer/${r.token}`}
+                className="text-xs font-semibold bg-primary text-primary-foreground rounded-lg px-3 py-1.5 hover:opacity-90 shrink-0">
+                Lire et signer
+              </a>
+            </div>
+          ))}
+          {recentSigned.map(r => (
+            <div key={r.id} className="flex items-center justify-between gap-3 flex-wrap rounded-lg px-3 py-2 bg-muted/50">
+              <div className="text-sm">
+                <span className="font-medium">{r.docKind === 'invoice' ? 'Facture de vente' : 'Décharge de vente'}</span>
+                {r.dealerName ? <span className="text-muted-foreground"> — {r.dealerName}</span> : null}
+              </div>
+              <span className="text-[11px] font-medium text-emerald-700 bg-emerald-100 rounded-full px-2 py-0.5 shrink-0">
+                Signée{r.signedAt ? ` le ${String(r.signedAt).slice(0, 10)}` : ''}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h2 className="text-lg font-bold mb-0.5">Mes notifications</h2>

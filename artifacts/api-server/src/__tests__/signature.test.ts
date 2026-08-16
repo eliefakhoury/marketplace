@@ -13,6 +13,7 @@ import app from "../app.js";
 import {
   db,
   dealersTable,
+  notificationsTable,
   dealerSaleDocumentsTable,
   listingsTable,
   saleSignatureRequestsTable,
@@ -100,6 +101,34 @@ describe("remote signature integrity", () => {
     }
     const ok = await request(app).post(`/api/sign/${token}`).send({ signature: PNG });
     expect(ok.status).toBe(200);
+  });
+
+  it("notifies the dealer-side sender when the buyer signs, and lists the request for the buyer account", async () => {
+    const { user, dealer, auth } = await setup();
+    // Buyer with an account matching the request phone → recipientUserId is bound
+    const buyerPhone = `+2250${Math.floor(Math.random() * 1e9)}`;
+    const [buyer] = await db.insert(usersTable).values({ phone: buyerPhone, role: "user" }).returning();
+    userIds.push(buyer.id);
+    const buyerToken = crypto.randomUUID();
+    await db.insert(sessionsTable).values({ userId: buyer.id, token: buyerToken, expiresAt: new Date(Date.now() + 86_400_000) });
+    const res = await request(app).post(`/api/dealers/${dealer.id}/signature-requests`).set(auth)
+      .send({ content: "DÉCHARGE\nAcheteur: Compte", buyerName: "Compte Buyer", buyerPhone, channel: "inapp", saleKind: "listing", saleId: 1 });
+    expect(res.status).toBe(201);
+    const token = res.body.token as string;
+    // Buyer sees it pending in their own list
+    const mine = await request(app).get(`/api/me/signature-requests`).set({ Authorization: `Bearer ${buyerToken}` });
+    expect(mine.status).toBe(200);
+    const row = mine.body.find((r: any) => r.token === token);
+    expect(row?.status).toBe("pending");
+    expect(row?.dealerName).toBe(dealer.name);
+    // Sign → dealer-side creator gets an in-app notification, buyer list flips to signed
+    expect((await request(app).post(`/api/sign/${token}`).send({ signature: PNG })).status).toBe(200);
+    const notifs = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, user.id));
+    expect(notifs.some(n => (n.title ?? "").includes("signée"))).toBe(true);
+    const mine2 = await request(app).get(`/api/me/signature-requests`).set({ Authorization: `Bearer ${buyerToken}` });
+    const row2 = mine2.body.find((r: any) => r.token === token);
+    expect(row2?.status).toBe("signed");
+    expect(row2?.signedAt).toBeTruthy();
   });
 
   it("is one-shot: a second submission cannot overwrite the recorded signature", async () => {

@@ -3032,32 +3032,45 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
   const manual = await db.select().from(dealerManualSalesTable).where(and(...mConds)).orderBy(desc(dealerManualSalesTable.saleDate));
   // Corrections leave 'updated' entries in the immutable journal — surface the
   // latest one per sale so the UI can show a "corrigée" tag.
-  const editEntries = await db.select({ entity: dealerFinanceAuditTable.entity, entityId: dealerFinanceAuditTable.entityId, action: dealerFinanceAuditTable.action, actorName: dealerFinanceAuditTable.actorName, details: dealerFinanceAuditTable.details, createdAt: dealerFinanceAuditTable.createdAt })
+  const editEntries = await db.select({ entity: dealerFinanceAuditTable.entity, entityId: dealerFinanceAuditTable.entityId, actorName: dealerFinanceAuditTable.actorName, createdAt: dealerFinanceAuditTable.createdAt })
     .from(dealerFinanceAuditTable)
     .where(and(
       eq(dealerFinanceAuditTable.dealerId, dealer.id),
-      inArray(dealerFinanceAuditTable.action, ["updated", "cancelled"]),
+      eq(dealerFinanceAuditTable.action, "updated"),
       inArray(dealerFinanceAuditTable.entity, ["manualSale", "listingSale"]),
     ))
     .orderBy(desc(dealerFinanceAuditTable.createdAt));
   const lastEdit = new Map<string, { by: string | null; at: Date }>();
-  const lastCancel = new Map<string, { by: string | null; reason: string | null }>();
   for (const e of editEntries) {
     const key = `${e.entity === "listingSale" ? "listing" : "manual"}-${e.entityId}`;
-    if (e.action === "updated") {
-      if (!lastEdit.has(key)) lastEdit.set(key, { by: e.actorName, at: e.createdAt });
-    } else if (!lastCancel.has(key)) {
-      const m = /motif : (.*?) — /.exec(e.details ?? "");
-      lastCancel.set(key, { by: e.actorName, reason: m ? m[1] : null });
-    }
+    if (!lastEdit.has(key)) lastEdit.set(key, { by: e.actorName, at: e.createdAt });
   }
   const editInfo = (source: "listing" | "manual", id: number) => {
     const e = lastEdit.get(`${source}-${id}`);
-    const c = lastCancel.get(`${source}-${id}`);
-    return { edited: !!e, editedBy: e?.by ?? null, editedAt: e?.at ?? null, cancelledByName: c?.by ?? null, cancelReason: c?.reason ?? null };
+    return { edited: !!e, editedBy: e?.by ?? null, editedAt: e?.at ?? null };
+  };
+  // Cancellation actor names (reason itself lives on the row as cancel_reason)
+  const cancellerIds = [...new Set(manual.map(m => m.cancelledBy).filter((v): v is number => v != null))];
+  const cancellerNames = new Map<number, string | null>();
+  if (cancellerIds.length > 0) {
+    const us = await db.select({ id: usersTable.id, name: usersTable.name }).from(usersTable).where(inArray(usersTable.id, cancellerIds));
+    for (const u of us) cancellerNames.set(u.id, u.name);
+  }
+  // Latest signature request per sale (newest-first; covers all rows, no list cap)
+  const sigRows = await db.select({ saleKind: saleSignatureRequestsTable.saleKind, saleId: saleSignatureRequestsTable.saleId, status: saleSignatureRequestsTable.status, docKind: saleSignatureRequestsTable.docKind, buyerName: saleSignatureRequestsTable.buyerName, createdAt: saleSignatureRequestsTable.createdAt, signedAt: saleSignatureRequestsTable.signedAt })
+    .from(saleSignatureRequestsTable)
+    .where(eq(saleSignatureRequestsTable.dealerId, dealer.id))
+    .orderBy(desc(saleSignatureRequestsTable.createdAt));
+  const lastSig = new Map<string, typeof sigRows[number]>();
+  for (const r of sigRows) if (!lastSig.has(`${r.saleKind}-${r.saleId}`)) lastSig.set(`${r.saleKind}-${r.saleId}`, r);
+  const sigInfo = (source: "listing" | "manual", id: number) => {
+    const r = lastSig.get(`${source}-${id}`);
+    if (!r || r.status === "cancelled") return {};
+    const status = r.status === "pending" && Date.now() - new Date(r.createdAt).getTime() > SIGN_LINK_TTL_MS ? "expired" : r.status;
+    return { sigStatus: status, sigDocKind: r.docKind, sigBuyerName: r.buyerName, sigCreatedAt: r.createdAt, sigSignedAt: r.signedAt };
   };
   const merged = [
-    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id) })),
+    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id), ...sigInfo("listing", r.id) })),
     ...manual.map(m => ({
       id: m.id, title: m.vehicle, model: m.buyerName ?? "", vehicleType: "manual",
       price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
@@ -3067,7 +3080,10 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       vehicleColor: m.vehicleColor, vehicleMileage: m.vehicleMileage,
       amountTaxMode: m.amountTaxMode,
       cancelledAt: m.cancelledAt,
+      cancelReason: m.cancelReason,
+      cancelledByName: m.cancelledBy != null ? cancellerNames.get(m.cancelledBy) ?? null : null,
       ...editInfo("manual", m.id),
+      ...sigInfo("manual", m.id),
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   const [vr] = await db.select({ vatRate: dealersTable.vatRate }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
@@ -3301,7 +3317,7 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
     if (!sale) return "notfound" as const;
     if (sale.cancelledAt) return "already" as const;
     await tx.update(dealerManualSalesTable)
-      .set({ cancelledAt: new Date(), cancelledBy: user.id })
+      .set({ cancelledAt: new Date(), cancelledBy: user.id, cancelReason: reason })
       .where(eq(dealerManualSalesTable.id, saleId));
     // If the sale came from the stock ledger, the vehicle goes back to stock
     let stockNote = "";
@@ -3355,7 +3371,8 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
       buyerIdNumber: buyerRow?.soldBuyerIdNumber ?? null,
       amount,
       saleDate: (lst.soldAt ?? now).toISOString().slice(0, 10),
-      note: `Vente annulée (motif : ${reason}) — annonce n°${listingId} remise ${revertStatus === "live" ? "en vente" : "en statut expiré"}`.slice(0, 1000),
+      note: `Vente annulée — annonce n°${listingId} remise ${revertStatus === "live" ? "en vente" : "en statut expiré"}`,
+      cancelReason: reason,
       cancelledAt: now,
       cancelledBy: user.id,
       createdBy: user.id,
@@ -4796,6 +4813,8 @@ router.get("/dealers/:dealerId/signature-requests", requireAuth, async (req, res
     buyerPhone: r.buyerPhone,
     docKind: r.docKind,
     channel: r.channel,
+    saleKind: r.saleKind,
+    saleId: r.saleId,
     // A pending link past its TTL is reported as expired (the public routes reject it too)
     status: r.status === "pending" && Date.now() - new Date(r.createdAt).getTime() > SIGN_LINK_TTL_MS ? "expired" : r.status,
     createdAt: r.createdAt,
@@ -4863,9 +4882,40 @@ router.post("/sign/:token", signSubmitRateLimit, async (req, res): Promise<void>
       eq(saleSignatureRequestsTable.status, "pending"),
       gte(saleSignatureRequestsTable.createdAt, new Date(Date.now() - SIGN_LINK_TTL_MS)),
     ))
-    .returning({ id: saleSignatureRequestsTable.id });
+    .returning({ id: saleSignatureRequestsTable.id, createdBy: saleSignatureRequestsTable.createdBy, buyerName: saleSignatureRequestsTable.buyerName, docKind: saleSignatureRequestsTable.docKind, dealerId: saleSignatureRequestsTable.dealerId });
   if (!row) { res.status(409).json({ error: "Ce document a déjà été signé ou le lien est invalide" }); return; }
+  // Tell the dealer-side sender the document is now signed (in-app notification)
+  if (row.createdBy != null) {
+    await createNotification({
+      userId: row.createdBy,
+      type: "system",
+      title: row.docKind === "invoice" ? "Facture signée" : "Décharge signée",
+      body: `${row.buyerName || "L'acheteur"} a signé le document. Retrouvez-le dans Comptes → Ventes → Documents.`,
+      url: "/dealer/dashboard?section=compta",
+    });
+  }
   res.json({ ok: true });
+});
+
+// GET /me/signature-requests — documents awaiting the logged-in buyer's signature
+router.get("/me/signature-requests", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const rows = await db.select({
+    id: saleSignatureRequestsTable.id,
+    token: saleSignatureRequestsTable.token,
+    docKind: saleSignatureRequestsTable.docKind,
+    status: saleSignatureRequestsTable.status,
+    createdAt: saleSignatureRequestsTable.createdAt,
+    signedAt: saleSignatureRequestsTable.signedAt,
+    dealerName: dealersTable.name,
+  }).from(saleSignatureRequestsTable)
+    .leftJoin(dealersTable, eq(saleSignatureRequestsTable.dealerId, dealersTable.id))
+    .where(eq(saleSignatureRequestsTable.recipientUserId, user.id))
+    .orderBy(desc(saleSignatureRequestsTable.createdAt)).limit(20);
+  res.json(rows.map(r => ({
+    ...r,
+    status: r.status === "pending" && Date.now() - new Date(r.createdAt).getTime() > SIGN_LINK_TTL_MS ? "expired" : r.status,
+  })));
 });
 
 export default router;
