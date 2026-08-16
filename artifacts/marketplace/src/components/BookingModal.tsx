@@ -80,11 +80,14 @@ export default function BookingModal({
       toast({ title: 'Rendez-vous demandé ✓', description: 'Le vendeur sera informé de votre demande.' });
       onClose();
     } catch (err: unknown) {
-      const isBlocked = err instanceof ApiError && err.status === 409;
+      const is409 = err instanceof ApiError && err.status === 409;
+      const isHours = is409 && (err as any).body?.error === 'OUTSIDE_OPENING_HOURS';
       toast({
-        title: isBlocked ? 'Jour non disponible' : 'Erreur',
-        description: isBlocked
-          ? 'Ce jour est bloqué par le vendeur. Choisissez une autre date.'
+        title: is409 ? (isHours ? 'Créneau non disponible' : 'Jour non disponible') : 'Erreur',
+        description: is409
+          ? (isHours
+              ? "Ce créneau est en dehors des horaires d'ouverture. Choisissez un autre horaire."
+              : 'Ce jour est bloqué par le vendeur. Choisissez une autre date.')
           : "Impossible d'envoyer la demande.",
         variant: 'destructive',
       });

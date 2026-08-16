@@ -4238,10 +4238,15 @@ export default function DealerPage() {
                       await customFetch('/api/bookings', { method: 'POST', body: JSON.stringify({ scheduledAt, dealerId: d.id, note: finalNote || undefined }) });
                       setInlineBookingDone(true);
                     } catch (err: unknown) {
-                      const _isBlocked = err instanceof ApiError && err.status === 409;
+                      const _is409   = err instanceof ApiError && err.status === 409;
+                      const _isHours = _is409 && (err as any).body?.error === 'OUTSIDE_OPENING_HOURS';
                       toast({
-                        title: t(_isBlocked ? 'Jour non disponible' : 'Erreur'),
-                        description: t(_isBlocked ? 'Ce jour est bloqué par le vendeur. Choisissez une autre date.' : "Impossible d'envoyer la demande."),
+                        title: t(_is409 ? (_isHours ? 'Créneau non disponible' : 'Jour non disponible') : 'Erreur'),
+                        description: t(_is409
+                          ? (_isHours
+                              ? "Ce créneau est en dehors des horaires d'ouverture. Choisissez un autre horaire."
+                              : 'Ce jour est bloqué par le vendeur. Choisissez une autre date.')
+                          : "Impossible d'envoyer la demande."),
                         variant: 'destructive',
                       });
                     } finally {

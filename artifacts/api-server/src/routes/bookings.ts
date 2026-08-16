@@ -6,6 +6,22 @@ import { createNotification } from "../lib/notifications";
 
 const router: IRouter = Router();
 
+/** Returns true when dt falls within the dealer's opening hours for that weekday. */
+function isWithinOpeningHours(openingHoursJson: string | null | undefined, dt: Date): boolean {
+  if (!openingHoursJson) return true; // no hours configured → always open
+  try {
+    const hours: Array<{ day: string; open: boolean; from: string; to: string }> = JSON.parse(openingHoursJson);
+    // JS Date.getDay(): 0=Sun,1=Mon,2=Tue,3=Wed,4=Thu,5=Fri,6=Sat
+    const dayNames = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+    const dayName  = dayNames[dt.getDay()];
+    const row      = hours.find(h => h.day === dayName);
+    if (!row || !row.open) return false; // closed on this day
+    const t = dt.toTimeString().slice(0, 5); // HH:MM
+    return t >= row.from && t < row.to;
+  } catch { return true; }
+}
+
+
 // POST /bookings — buyer creates a booking (either listing-level or dealer-level)
 router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
   const buyer = (req as AuthenticatedRequest).user;
@@ -71,6 +87,48 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
           : "Ce créneau horaire n'est pas disponible. Veuillez choisir un autre horaire.",
       });
       return;
+    }
+  }
+
+  // Opening hours enforcement — check main dealer and any branch that has it enabled
+  if (resolvedDealerId !== null) {
+    const [dealerRow] = await db
+      .select({ openingHours: dealersTable.openingHours, displayOptions: dealersTable.displayOptions, branches: dealersTable.branches })
+      .from(dealersTable)
+      .where(eq(dealersTable.id, resolvedDealerId))
+      .limit(1);
+
+    if (dealerRow) {
+      const bookingDt = new Date(scheduledAt);
+      let blocked = false;
+      let message = '';
+
+      // Main location check
+      const dispOpts = dealerRow.displayOptions ? (() => { try { return JSON.parse(dealerRow.displayOptions!); } catch { return {}; } })() : {};
+      if (dispOpts.blockOutsideHours === true && !isWithinOpeningHours(dealerRow.openingHours, bookingDt)) {
+        blocked = true;
+        message = "Ce créneau est en dehors des horaires d'ouverture du concessionnaire. Veuillez choisir un autre horaire.";
+      }
+
+      // Branch-level check — if a branchId was sent and that branch has blockOutsideHours enabled
+      if (!blocked) {
+        const branchId = (req.body as any).branchId as string | undefined;
+        if (branchId && dealerRow.branches) {
+          try {
+            const branches: Array<{ id: string; openingHours?: string; blockOutsideHours?: boolean }> = JSON.parse(dealerRow.branches);
+            const branch = branches.find(b => b.id === branchId);
+            if (branch?.blockOutsideHours && !isWithinOpeningHours(branch.openingHours ?? null, bookingDt)) {
+              blocked = true;
+              message = "Ce créneau est en dehors des horaires d'ouverture de cette succursale. Veuillez choisir un autre horaire.";
+            }
+          } catch { /* ignore parse errors */ }
+        }
+      }
+
+      if (blocked) {
+        res.status(409).json({ error: 'OUTSIDE_OPENING_HOURS', message });
+        return;
+      }
     }
   }
 

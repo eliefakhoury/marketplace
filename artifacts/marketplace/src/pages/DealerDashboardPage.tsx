@@ -11115,7 +11115,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
 // ── Branches editor ───────────────────────────────────────────────────────────
 
-type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string; lat: string; lng: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string };
+type Branch = { id: string; name: string; city: string; address: string; phone: string; openingHours: string; lat: string; lng: string; nameBold?: boolean | null; nameCaps?: boolean | null; nameSize?: string; nameFont?: string; blockOutsideHours?: boolean };
 
 /** Parse and type-guard a raw branches JSON string into a valid Branch array. */
 function parseBranches(raw?: string | null): Branch[] {
@@ -11141,6 +11141,7 @@ function parseBranches(raw?: string | null): Branch[] {
       nameCaps:     typeof b.nameCaps     === 'boolean' ? b.nameCaps    : null,
       nameSize:     typeof b.nameSize     === 'string' ? b.nameSize     : '',
       nameFont:     typeof b.nameFont     === 'string' ? b.nameFont     : '',
+      blockOutsideHours: typeof b.blockOutsideHours === 'boolean' ? b.blockOutsideHours : false,
     }));
   } catch { return []; }
 }
@@ -13292,14 +13293,36 @@ function BranchesEditor({ raw, onSave }: { raw?: string | null; onSave: (v: stri
           }} />
 
           {/* ── Opening hours ── */}
-          <div className="border-t border-border pt-3">
-            <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5">
+          <div className="border-t border-border pt-3 space-y-3">
+            <p className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5" />Horaires d'ouverture de cette succursale
             </p>
             <OpeningHoursEditor
               value={b.openingHours || null}
               onSave={async v => { await saveBranchWith(b.id, { openingHours: v }); }}
             />
+            {/* Auto-block toggle */}
+            <div
+              className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${b.blockOutsideHours ? 'border-accent/40 bg-accent/5' : 'border-dashed border-border'}`}
+              onClick={() => saveBranchWith(b.id, { blockOutsideHours: !b.blockOutsideHours })}
+            >
+              <button
+                type="button"
+                disabled={saving === b.id}
+                onClick={e => { e.stopPropagation(); saveBranchWith(b.id, { blockOutsideHours: !b.blockOutsideHours }); }}
+                className={`flex-shrink-0 mt-0.5 w-10 h-5 rounded-full transition-colors focus:outline-none relative ${b.blockOutsideHours ? 'bg-accent' : 'bg-muted-foreground/30'}`}
+              >
+                <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${b.blockOutsideHours ? 'left-5' : 'left-0.5'}`} />
+              </button>
+              <div className="min-w-0">
+                <p className="text-xs font-semibold leading-snug">Bloquer automatiquement les rendez-vous hors horaires</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                  {b.blockOutsideHours
+                    ? 'Actif — les demandes en dehors des horaires ci-dessus seront refusées.'
+                    : 'Inactif — les clients peuvent demander un rendez-vous à tout moment.'}
+                </p>
+              </div>
+            </div>
           </div>
 
           {/* ── Row actions ── */}
@@ -15970,6 +15993,40 @@ export default function DealerDashboardPage() {
                 <div className="sm:col-span-2">
                   <p className="text-xs text-muted-foreground font-medium mb-2 flex items-center gap-1.5"><Clock className="w-3.5 h-3.5" />Horaires d'ouverture</p>
                   <OpeningHoursEditor value={d?.openingHours} onSave={v => save('openingHours', v)} />
+                  {/* Auto-block toggle for main location */}
+                  {(() => {
+                    const cur = latestDispOptsRaw(d?.displayOptions);
+                    const enabled = !!(cur as any).blockOutsideHours;
+                    const toggle = async () => {
+                      const next = JSON.stringify({ ...cur, blockOutsideHours: !enabled });
+                      const _upd = (old: any) => old ? { ...old, displayOptions: next } : old;
+                      qc.setQueryData(['/api/dealers/my'], _upd);
+                      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+                      postDisplayOptions(dealerId, next);
+                      await queueDisplayOptionsPatch(dealerId, () =>
+                        customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: next }) })
+                      );
+                    };
+                    return (
+                      <div
+                        className={`mt-3 flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${enabled ? 'border-accent/40 bg-accent/5' : 'border-dashed border-border'}`}
+                        onClick={toggle}
+                      >
+                        <button type="button" onClick={e => { e.stopPropagation(); toggle(); }}
+                          className={`flex-shrink-0 mt-0.5 w-10 h-5 rounded-full transition-colors focus:outline-none relative ${enabled ? 'bg-accent' : 'bg-muted-foreground/30'}`}>
+                          <span className={`absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all ${enabled ? 'left-5' : 'left-0.5'}`} />
+                        </button>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold leading-snug">Bloquer automatiquement les rendez-vous hors horaires</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5 leading-snug">
+                            {enabled
+                              ? 'Actif — les demandes en dehors des horaires ci-dessus seront refusées.'
+                              : 'Inactif — les clients peuvent demander un rendez-vous à tout moment.'}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               </div>
 
