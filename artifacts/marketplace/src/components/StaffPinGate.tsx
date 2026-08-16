@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { useGetMyDealer, customFetch } from '@workspace/api-client-react';
 import { Lock, KeyRound, Loader2, Eye, EyeOff } from 'lucide-react';
@@ -66,6 +67,7 @@ function PinInput({ value, onChange, disabled }: { value: string[]; onChange: (v
 // ── PIN Setup modal ───────────────────────────────────────────────────────────
 function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staffId: number; onDone: () => void }) {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [pin, setPin] = useState(['', '', '', '']);
   const [confirm, setConfirm] = useState(['', '', '', '']);
   const [step, setStep] = useState<'enter' | 'confirm'>('enter');
@@ -152,7 +154,7 @@ function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staff
         </p>
 
         <button
-          onClick={() => { window.location.href = '/'; }}
+          onClick={() => navigate('/')}
           disabled={saving}
           className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
           data-testid="button-pin-setup-exit-personal"
@@ -214,10 +216,12 @@ function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: nu
 
   // The PIN only guards the professional portal — never lock the user out of
   // their personal account. Too many attempts (or a manual exit) just leaves
-  // the portal and returns to the personal space.
+  // the portal and returns to the personal space. Uses router navigation so
+  // the app's base path is respected (a raw '/' would leave the app).
+  const [, navigate] = useLocation();
   const exitToPersonal = () => {
     setLoggingOut(true);
-    window.location.href = '/';
+    navigate('/');
   };
 
   const handleVerify = async (code: string) => {
