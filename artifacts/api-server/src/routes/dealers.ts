@@ -3286,8 +3286,17 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
     await tx.update(dealerManualSalesTable)
       .set({ cancelledAt: new Date(), cancelledBy: user.id })
       .where(eq(dealerManualSalesTable.id, saleId));
+    // If the sale came from the stock ledger, the vehicle goes back to stock
+    let stockNote = "";
+    if (sale.stockId != null) {
+      const [stk] = await tx.update(dealerStockTable)
+        .set({ status: "in_stock", updatedAt: new Date() })
+        .where(and(eq(dealerStockTable.id, sale.stockId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
+        .returning({ id: dealerStockTable.id });
+      if (stk) stockNote = `, véhicule stock n°${sale.stockId} remis en stock`;
+    }
     await logFinanceAudit(tx, dealer.id, user, "cancelled", "manualSale", saleId,
-      `Vente directe ${sale.vehicle} annulée (montant ${sale.amount} XOF, date ${sale.saleDate}) — la ligne reste visible barrée`);
+      `Vente directe ${sale.vehicle} annulée (montant ${sale.amount} XOF, date ${sale.saleDate}) — la ligne reste visible barrée${stockNote}`);
     return "ok" as const;
   });
   if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
@@ -3335,8 +3344,14 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
     await tx.update(listingsTable)
       .set({ status: revertStatus, soldAt: null, soldPrice: null, soldBuyerName: null, soldBuyerPhone: null, soldBuyerIdType: null, soldBuyerIdNumber: null, saleCancelledAt: null, saleCancelledBy: null })
       .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id)));
+    // Marry-up mirror: markListingSold flips the linked stock row to 'sold';
+    // cancelling the sale flips it back ('listed' if the listing is live again).
+    const [stockBack] = await tx.update(dealerStockTable)
+      .set({ status: revertStatus === "live" ? "listed" : "in_stock", updatedAt: new Date() })
+      .where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
+      .returning({ id: dealerStockTable.id });
     await logFinanceAudit(tx, dealer.id, user, "cancelled", "listingSale", listingId,
-      `Vente ${lst.title} annulée (montant ${amount} XOF${lst.soldAt ? `, vendue le ${lst.soldAt.toISOString().slice(0, 10)}` : ""}) — annonce remise ${revertStatus === "live" ? "en ligne" : "en statut expiré"}, la ligne annulée est conservée barrée dans le registre`);
+      `Vente ${lst.title} annulée (montant ${amount} XOF${lst.soldAt ? `, vendue le ${lst.soldAt.toISOString().slice(0, 10)}` : ""}) — annonce remise ${revertStatus === "live" ? "en ligne" : "en statut expiré"}${stockBack ? `, véhicule stock n°${stockBack.id} remis ${revertStatus === "live" ? "en vitrine" : "en stock"}` : ""}, la ligne annulée est conservée barrée dans le registre`);
     return "ok" as const;
   });
   if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }

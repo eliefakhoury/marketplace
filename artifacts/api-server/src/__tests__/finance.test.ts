@@ -14,6 +14,7 @@ import {
   dealersTable,
   dealerExpensesTable,
   dealerFinanceAuditTable,
+  dealerStockTable,
   listingsTable,
   paymentsTable,
   sessionsTable,
@@ -302,6 +303,42 @@ describe("Sale corrections (audit-logged)", () => {
     const entry = audit.find(a => a.entity === "manualSale" && a.action === "cancelled");
     expect(entry?.details).toContain("annulée");
     expect(entry?.actorUserId).toBe(owner.id);
+  });
+
+  it("returns the vehicle to stock when a stock-linked sale is cancelled", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+    // Manual sale linked to a stock vehicle
+    const [stock] = await db.insert(dealerStockTable).values({
+      dealerId: dealer.id, plate: "AB-123-CD", make: "Renault", model: "Clio", status: "in_stock",
+    } as typeof dealerStockTable.$inferInsert).returning();
+    const created = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Renault Clio", amount: 2_500_000, date: "2026-08-07", stockId: stock.id });
+    expect(created.status).toBe(201);
+    let [stk] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.id));
+    expect(stk.status).toBe("sold");
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({})).status).toBe(200);
+    [stk] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.id));
+    expect(stk.status).toBe("in_stock");
+    // Listing sale married to a stock row: cancel puts the stock row back to 'listed'
+    const future = new Date(Date.now() + 20 * 86400000);
+    const [listing] = await db.insert(listingsTable).values({
+      userId: owner.id, dealerId: dealer.id, title: "Renault Megane", make: "Renault", model: "Megane",
+      year: 2020, price: 5_000_000, location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "sold", soldAt: new Date(), soldPrice: 4_900_000, expiresAt: future, durationDays: 30,
+    } as typeof listingsTable.$inferInsert).returning();
+    const [stock2] = await db.insert(dealerStockTable).values({
+      dealerId: dealer.id, plate: "EF-456-GH", make: "Renault", model: "Megane", status: "sold", listingId: listing.id,
+    } as typeof dealerStockTable.$inferInsert).returning();
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({})).status).toBe(200);
+    const [stk2] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock2.id));
+    expect(stk2.status).toBe("listed"); // listing went back live
+    await db.delete(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id));
+    await db.delete(listingsTable).where(eq(listingsTable.id, listing.id));
   });
 
   it("cancels a listing sale: listing back on sale, ledger row stays struck through, journaled, 409 on repeat", async () => {
