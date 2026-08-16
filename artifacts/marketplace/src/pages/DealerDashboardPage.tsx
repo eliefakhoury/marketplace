@@ -13077,6 +13077,16 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
     queryFn: () => customFetch<any[]>(`/api/dealers/${dealerId}/conversations`),
     refetchInterval: 30_000,
   });
+  // Dealer logo for the "replying as dealership" avatar
+  const { data: dealerInfo } = useQuery<any>({
+    queryKey: [`/api/dealers/${dealerId}`, 'leads-logo'],
+    queryFn: async () => {
+      const r = await fetch(`/api/dealers/${dealerId}`);
+      return r.ok ? r.json() : null;
+    },
+    staleTime: 5 * 60_000,
+  });
+  const dealerLogo: string | null = dealerInfo?.logoUrl ?? null;
 
   const { data: thread = [], isLoading: threadLoading } = useQuery<any[]>({
     queryKey: ['dealerConversationThread', dealerId, openConvId],
@@ -13228,8 +13238,10 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                                   : buyerName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'}
                               </div>
                             ) : (
-                              <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center bg-accent text-accent-foreground border border-accent/40" title="Concession">
-                                <Store className="w-4 h-4" />
+                              <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center overflow-hidden bg-accent text-accent-foreground border border-accent/40" title={dealerInfo?.name ?? 'Concession'}>
+                                {dealerLogo
+                                  ? <img src={dealerLogo} alt={dealerInfo?.name ?? 'Concession'} className="w-full h-full object-cover rounded-full bg-background" />
+                                  : <Store className="w-4 h-4" />}
                               </div>
                             )}
                             <div className={`max-w-[75%] ${m.fromBuyer ? '' : 'flex flex-col items-end'}`}>
