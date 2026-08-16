@@ -3032,22 +3032,29 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
   const manual = await db.select().from(dealerManualSalesTable).where(and(...mConds)).orderBy(desc(dealerManualSalesTable.saleDate));
   // Corrections leave 'updated' entries in the immutable journal — surface the
   // latest one per sale so the UI can show a "corrigée" tag.
-  const editEntries = await db.select({ entity: dealerFinanceAuditTable.entity, entityId: dealerFinanceAuditTable.entityId, actorName: dealerFinanceAuditTable.actorName, createdAt: dealerFinanceAuditTable.createdAt })
+  const editEntries = await db.select({ entity: dealerFinanceAuditTable.entity, entityId: dealerFinanceAuditTable.entityId, action: dealerFinanceAuditTable.action, actorName: dealerFinanceAuditTable.actorName, details: dealerFinanceAuditTable.details, createdAt: dealerFinanceAuditTable.createdAt })
     .from(dealerFinanceAuditTable)
     .where(and(
       eq(dealerFinanceAuditTable.dealerId, dealer.id),
-      eq(dealerFinanceAuditTable.action, "updated"),
+      inArray(dealerFinanceAuditTable.action, ["updated", "cancelled"]),
       inArray(dealerFinanceAuditTable.entity, ["manualSale", "listingSale"]),
     ))
     .orderBy(desc(dealerFinanceAuditTable.createdAt));
   const lastEdit = new Map<string, { by: string | null; at: Date }>();
+  const lastCancel = new Map<string, { by: string | null; reason: string | null }>();
   for (const e of editEntries) {
     const key = `${e.entity === "listingSale" ? "listing" : "manual"}-${e.entityId}`;
-    if (!lastEdit.has(key)) lastEdit.set(key, { by: e.actorName, at: e.createdAt });
+    if (e.action === "updated") {
+      if (!lastEdit.has(key)) lastEdit.set(key, { by: e.actorName, at: e.createdAt });
+    } else if (!lastCancel.has(key)) {
+      const m = /motif : (.*?) — /.exec(e.details ?? "");
+      lastCancel.set(key, { by: e.actorName, reason: m ? m[1] : null });
+    }
   }
   const editInfo = (source: "listing" | "manual", id: number) => {
     const e = lastEdit.get(`${source}-${id}`);
-    return { edited: !!e, editedBy: e?.by ?? null, editedAt: e?.at ?? null };
+    const c = lastCancel.get(`${source}-${id}`);
+    return { edited: !!e, editedBy: e?.by ?? null, editedAt: e?.at ?? null, cancelledByName: c?.by ?? null, cancelReason: c?.reason ?? null };
   };
   const merged = [
     ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, ...editInfo("listing", r.id) })),

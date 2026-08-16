@@ -36,7 +36,7 @@ interface Sale {
   conditionsText?: string | null; warrantyText?: string | null;
   amountTaxMode?: 'ttc' | 'ht' | null;
   edited?: boolean; editedBy?: string | null; editedAt?: string | null;
-  cancelledAt?: string | null;
+  cancelledAt?: string | null; cancelledByName?: string | null; cancelReason?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -1019,12 +1019,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <td className="px-4 py-2.5 whitespace-nowrap">{sl.soldAt ? String(sl.soldAt).slice(0, 10) : '—'}</td>
                   <td className="px-4 py-2.5">
                     {sl.title}
-                    {sl.cancelledAt && (
-                      <span className="ml-2 bg-red-100 text-red-700 rounded-full px-2 py-0.5 text-[10px] font-medium no-underline [text-decoration:none] inline-block"
-                        title={`Annulée le ${String(sl.cancelledAt).slice(0, 10)} — détail dans le Journal`}>
-                        annulée
-                      </span>
-                    )}
+                    {sl.cancelledAt && (() => {
+                      // Reason: journal entry for direct cancels; note text for listing-cancel snapshots
+                      const reason = sl.cancelReason ?? (/motif : (.*?)\)/.exec(sl.note ?? '')?.[1] ?? null);
+                      return (
+                        <span className="ml-2 bg-red-100 text-red-700 rounded-full px-2 py-0.5 text-[10px] font-medium no-underline [text-decoration:none] inline-block cursor-help"
+                          title={`Annulée le ${String(sl.cancelledAt).slice(0, 10)}${sl.cancelledByName ? ` par ${sl.cancelledByName}` : ''}${reason ? ` — motif : ${reason}` : ''} — détail dans le Journal`}>
+                          annulée{reason ? ` — ${reason.length > 40 ? reason.slice(0, 40) + '…' : reason}` : ''}
+                        </span>
+                      );
+                    })()}
                     {sl.source === 'manual' && <span className="ml-2 bg-muted rounded-full px-2 py-0.5 text-[10px] font-medium">vente directe</span>}
                     {sl.edited && (
                       <span className="ml-2 bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
