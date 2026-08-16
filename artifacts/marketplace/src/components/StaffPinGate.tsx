@@ -260,7 +260,7 @@ export default function StaffPinGate({ children }: { children: React.ReactNode }
       .then((data: any) => {
         if (!data?.id) { setState('skip'); return; }
         setStaffId(data.id);
-        setState(data.hasPin ? 'active' : 'setup');
+        setState(data.hasPin ? 'locked' : 'setup');
       })
       .catch(() => setState('skip'));
   }, [dealerId, user?.id]);
