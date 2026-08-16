@@ -14218,13 +14218,14 @@ export default function DealerDashboardPage() {
   const [pinChangeSaving, setPinChangeSaving] = useState(false);
   const [pinChangeError, setPinChangeError] = useState('');
   const pinChangeRefs = React.useRef<(HTMLInputElement | null)[]>([]);
+  // Ref keeps step in sync synchronously so onChange never reads a stale closure
+  const pinChangeStepRef = React.useRef<'enter' | 'confirm'>('enter');
   const openPinChangeModal = () => {
+    pinChangeStepRef.current = 'enter';
     setPinChangeStep('enter'); setPinChange1(['', '', '', '']); setPinChange2(['', '', '', '']); setPinChangeError(''); setShowPinChange(true);
   };
-  const handlePinChangeSave = async (p1Override?: string, p2Override?: string) => {
-    const p1 = p1Override ?? pinChange1.join('');
-    const p2 = p2Override ?? pinChange2.join('');
-    if (p1 !== p2) { setPinChangeError('Les codes ne correspondent pas.'); setPinChange2(['', '', '', '']); setPinChangeStep('enter'); return; }
+  const handlePinChangeSave = async (p1: string, p2: string) => {
+    if (p1 !== p2) { setPinChangeError('Les codes ne correspondent pas.'); setPinChange2(['', '', '', '']); pinChangeStepRef.current = 'enter'; setPinChangeStep('enter'); return; }
     if (p1.length < 4) { setPinChangeError('Code incomplet.'); return; }
     setPinChangeSaving(true); setPinChangeError('');
     try {
@@ -14235,6 +14236,13 @@ export default function DealerDashboardPage() {
     } catch { setPinChangeError("Erreur lors de l\u2019enregistrement. Réessayez."); }
     setPinChangeSaving(false);
   };
+  // Trigger save after state commits — avoids stale closures in onChange
+  useEffect(() => {
+    if (pinChangeStep === 'confirm' && pinChange2.every(d => d !== '') && pinChange1.every(d => d !== '')) {
+      handlePinChangeSave(pinChange1.join(''), pinChange2.join(''));
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinChange2]);
   const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
   const { data: dealer, isLoading } = useGetMyDealer();
@@ -16954,17 +16962,17 @@ export default function DealerDashboardPage() {
                   className="w-14 h-14 text-center text-2xl font-bold rounded-xl border-2 border-border bg-background focus:outline-none focus:border-accent transition-colors disabled:opacity-50"
                   onChange={e => {
                     const v = e.target.value.replace(/\D/g, '').slice(-1);
-                    if (pinChangeStep === 'enter') {
+                    if (pinChangeStepRef.current === 'enter') {
                       const next = [...pinChange1]; next[i] = v; setPinChange1(next);
                       if (v && i < 3) pinChangeRefs.current[i + 1]?.focus();
                       else if (v && i === 3 && next.every(d => d !== '')) {
+                        pinChangeStepRef.current = 'confirm';
                         setPinChangeStep('confirm'); setPinChange2(['', '', '', '']);
                         setTimeout(() => pinChangeRefs.current[0]?.focus(), 50);
                       }
                     } else {
                       const next = [...pinChange2]; next[i] = v; setPinChange2(next);
                       if (v && i < 3) pinChangeRefs.current[i + 1]?.focus();
-                      else if (v && i === 3 && next.every(d => d !== '')) handlePinChangeSave(pinChange1.join(''), next.join(''));
                     }
                   }}
                   onKeyDown={e => {
@@ -16989,7 +16997,7 @@ export default function DealerDashboardPage() {
               </button>
               {pinChangeStep === 'confirm' && (
                 <button
-                  onClick={handlePinChangeSave}
+                  onClick={() => handlePinChangeSave(pinChange1.join(''), pinChange2.join(''))}
                   disabled={pinChangeSaving || pinChange2.some(d => !d)}
                   className="flex-1 py-2.5 rounded-xl bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
