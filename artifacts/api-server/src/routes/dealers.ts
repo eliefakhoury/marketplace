@@ -3035,6 +3035,8 @@ router.get("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promis
   if (end)   conds.push(lte(dealerInvoicesTable.issueDate, end));
   const status = req.query.status;
   if (status === "pending" || status === "paid") conds.push(eq(dealerInvoicesTable.status, status));
+  const direction = req.query.direction;
+  if (direction === "issued" || direction === "received") conds.push(eq(dealerInvoicesTable.direction, direction));
   const rows = await db.select().from(dealerInvoicesTable)
     .where(and(...conds))
     .orderBy(desc(dealerInvoicesTable.issueDate), desc(dealerInvoicesTable.id));
@@ -3049,6 +3051,10 @@ router.post("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promi
   const body = validateInvoiceBody(res, req.body ?? {}, false);
   if (!body) return;
   if ((body.dueDate as string) < (body.issueDate as string)) { res.status(400).json({ error: "dueDate must be on or after issueDate" }); return; }
+  const rawDirection = (req.body ?? {}).direction ?? "issued";
+  if (rawDirection !== "issued" && rawDirection !== "received") { res.status(400).json({ error: "Invalid direction" }); return; }
+  const direction = rawDirection as "issued" | "received";
+  const prefix = direction === "received" ? "FR" : "FAC";
 
   // Sequential per-dealer invoice number, allocated atomically:
   // an advisory xact lock serializes concurrent creations for the same dealer,
@@ -3058,10 +3064,11 @@ router.post("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promi
     await tx.execute(sql`SELECT pg_advisory_xact_lock(853211, ${dealer.id})`);
     const [{ count: existing }] = await tx.select({ count: sql<number>`count(*)::int` })
       .from(dealerInvoicesTable)
-      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), sql`${dealerInvoicesTable.number} LIKE ${"FAC-" + year + "-%"}`));
-    const number = `FAC-${year}-${String(existing + 1).padStart(4, "0")}`;
+      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), sql`${dealerInvoicesTable.number} LIKE ${prefix + "-" + year + "-%"}`));
+    const number = `${prefix}-${year}-${String(existing + 1).padStart(4, "0")}`;
     const [inserted] = await tx.insert(dealerInvoicesTable).values({
       dealerId: dealer.id,
+      direction,
       number,
       customerName: body.customerName as string,
       customerPhone: (body.customerPhone as string | null) ?? null,
@@ -3073,7 +3080,7 @@ router.post("/dealers/:dealerId/invoicing", requireAuth, async (req, res): Promi
       createdBy: user.id,
     }).returning();
     await logFinanceAudit(tx, dealer.id, user, "created", "invoice", inserted.id,
-      `Facture ${inserted.number} créée : ${inserted.customerName} — ${inserted.amount} XOF (émise ${inserted.issueDate}, échéance ${inserted.dueDate})`);
+      `Facture ${direction === "received" ? "fournisseur reçue" : "client"} ${inserted.number} : ${inserted.customerName} — ${inserted.amount} XOF (émise ${inserted.issueDate}, échéance ${inserted.dueDate})`);
     return inserted;
   });
   res.status(201).json(row);
@@ -3110,14 +3117,14 @@ router.patch("/dealers/:dealerId/invoicing/:invoiceId", requireAuth, async (req,
     .returning();
 
   const changes: string[] = [];
-  if (patch.status !== undefined && before.status !== row.status) changes.push(row.status === "paid" ? "marquée encaissée" : "repassée en attente");
+  if (patch.status !== undefined && before.status !== row.status) changes.push(row.status === "paid" ? (before.direction === "received" ? "marquée payée" : "marquée encaissée") : "repassée en attente");
   if (patch.amount !== undefined && before.amount !== row.amount) changes.push(`montant ${before.amount} → ${row.amount} XOF`);
   if (patch.customerName !== undefined && before.customerName !== row.customerName) changes.push(`client « ${before.customerName} » → « ${row.customerName} »`);
   if (patch.dueDate !== undefined && before.dueDate !== row.dueDate) changes.push(`échéance ${before.dueDate} → ${row.dueDate}`);
   if (patch.issueDate !== undefined && before.issueDate !== row.issueDate) changes.push(`émission ${before.issueDate} → ${row.issueDate}`);
   if (patch.label !== undefined && before.label !== row.label) changes.push("objet modifié");
   await logFinanceAudit(tx, dealer.id, user,
-    patch.status === "paid" ? "collected" : "updated", "invoice", row.id,
+    patch.status === "paid" ? (before.direction === "received" ? "paid" : "collected") : "updated", "invoice", row.id,
     `Facture ${row.number} (${row.customerName})${changes.length ? " — " + changes.join(", ") : " modifiée"}`);
   return row;
   });
@@ -3137,7 +3144,7 @@ router.delete("/dealers/:dealerId/invoicing/:invoiceId", requireAuth, async (req
       .returning();
     if (!deleted) return null;
     await logFinanceAudit(tx, dealer.id, user, "deleted", "invoice", deleted.id,
-      `Facture ${deleted.number} supprimée : ${deleted.customerName} — ${deleted.amount} XOF (statut ${deleted.status === "paid" ? "encaissée" : "en attente"})`);
+      `Facture ${deleted.number} supprimée : ${deleted.customerName} — ${deleted.amount} XOF (statut ${deleted.status === "paid" ? (deleted.direction === "received" ? "payée" : "encaissée") : "en attente"})`);
     return deleted;
   });
   if (!row) { res.status(404).json({ error: "Invoice not found" }); return; }

@@ -343,6 +343,50 @@ describe("Dealer invoicing (Facturation)", () => {
     expect(invoiceEntries.map((a: { action: string }) => a.action)).toEqual(expect.arrayContaining(["created", "collected"]));
   });
 
+  it("supports received (payable) invoices with their own FR- numbering and paid audit action", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    const created = await request(app)
+      .post(`/api/dealers/${dealer.id}/invoicing`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ direction: "received", customerName: "Fournisseur Pièces SA", label: "Pièces détachées", amount: 300_000, issueDate: "2026-06-05", dueDate: "2026-07-05" });
+    expect(created.status).toBe(201);
+    expect(created.body.number).toBe("FR-2026-0001");
+    expect(created.body.direction).toBe("received");
+
+    // Issued invoices keep their own FAC- sequence
+    const issued = await request(app)
+      .post(`/api/dealers/${dealer.id}/invoicing`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ customerName: "Client X", label: "Vente", amount: 100_000, issueDate: "2026-06-06", dueDate: "2026-07-06" });
+    expect(issued.body.number).toBe("FAC-2026-0001");
+
+    // Mark received invoice as paid → audit action "paid"
+    const paid = await request(app)
+      .patch(`/api/dealers/${dealer.id}/invoicing/${created.body.id}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ status: "paid" });
+    expect(paid.body.status).toBe("paid");
+    expect(paid.body.paidAt).toBeTruthy();
+
+    const audit = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/audit?startDate=2000-01-01&endDate=2099-12-31`)
+      .set("Authorization", `Bearer ${session.token}`);
+    const actions = audit.body.filter((a: { entity: string }) => a.entity === "invoice").map((a: { action: string }) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(["paid"]));
+
+    // Direction filter works
+    const receivedOnly = await request(app)
+      .get(`/api/dealers/${dealer.id}/invoicing${RANGE}&direction=received`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(receivedOnly.body).toHaveLength(1);
+    expect(receivedOnly.body[0].direction).toBe("received");
+  });
+
   it("allocates unique sequential numbers under concurrent creation", async () => {
     const owner = await createUser();
     userIds.push(owner.id);

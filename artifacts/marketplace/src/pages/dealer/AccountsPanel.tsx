@@ -13,7 +13,7 @@ import {
 
 interface DealerInvoice {
   id: number; number: string; customerName: string; customerPhone: string | null; label: string;
-  amount: number; issueDate: string; dueDate: string; status: 'pending' | 'paid'; paidAt: string | null; note: string | null;
+  amount: number; issueDate: string; dueDate: string; status: 'pending' | 'paid'; paidAt: string | null; note: string | null; direction: 'issued' | 'received';
 }
 
 interface AuditEntry {
@@ -33,11 +33,11 @@ interface Invoice {
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
-  created: 'Création', updated: 'Modification', deleted: 'Suppression', sold: 'Vente', collected: 'Encaissement',
+  created: 'Création', updated: 'Modification', deleted: 'Suppression', sold: 'Vente', collected: 'Encaissement', paid: 'Paiement',
 };
 const AUDIT_ACTION_STYLES: Record<string, string> = {
   created: 'bg-green-100 text-green-700', updated: 'bg-amber-100 text-amber-700',
-  deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700', collected: 'bg-emerald-100 text-emerald-700',
+  deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700', collected: 'bg-emerald-100 text-emerald-700', paid: 'bg-emerald-100 text-emerald-700',
 };
 
 const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '' };
@@ -94,6 +94,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   // ── Invoice (Facturation) form ──
+  const [invDirection, setInvDirection] = useState<'issued' | 'received'>('issued');
   const [invForm, setInvForm] = useState(emptyInvForm());
   const [showInvForm, setShowInvForm] = useState(false);
   const [invEditingId, setInvEditingId] = useState<number | null>(null);
@@ -108,7 +109,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     }
     setInvSaving(true);
     try {
-      const body = JSON.stringify({ ...invForm, amount: Number(invForm.amount), customerPhone: invForm.customerPhone || null, note: invForm.note || null });
+      const body = JSON.stringify({ ...invForm, direction: invDirection, amount: Number(invForm.amount), customerPhone: invForm.customerPhone || null, note: invForm.note || null });
       if (invEditingId != null) {
         await customFetch(`/api/dealers/${dealerId}/invoicing/${invEditingId}`, { method: 'PATCH', body });
         toast({ title: 'Facture modifiée ✓' });
@@ -125,7 +126,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const setInvoiceStatus = async (inv: DealerInvoice, status: 'pending' | 'paid') => {
     try {
       await customFetch(`/api/dealers/${dealerId}/invoicing/${inv.id}`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      toast({ title: status === 'paid' ? `Facture ${inv.number} encaissée ✓` : `Facture ${inv.number} repassée en attente` });
+      toast({ title: status === 'paid' ? `Facture ${inv.number} ${inv.direction === 'received' ? 'payée' : 'encaissée'} ✓` : `Facture ${inv.number} repassée en attente` });
       refetchBilling();
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
@@ -183,18 +184,19 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   const today = new Date().toISOString().slice(0, 10);
   const invStatus = (i: DealerInvoice) => i.status === 'paid' ? 'paid' : (i.dueDate < today ? 'overdue' : 'pending');
-  const filteredBilling = useMemo(() => billing.filter(i =>
+  const directionBilling = useMemo(() => billing.filter(i => (i.direction ?? 'issued') === invDirection), [billing, invDirection]);
+  const filteredBilling = useMemo(() => directionBilling.filter(i =>
     !q || i.customerName.toLowerCase().includes(q) || i.label.toLowerCase().includes(q) || i.number.toLowerCase().includes(q)
-  ), [billing, q]);
+  ), [directionBilling, q]);
   const billTotals = useMemo(() => {
     let paid = 0, pending = 0, overdue = 0;
-    for (const i of billing) {
+    for (const i of directionBilling) {
       if (i.status === 'paid') paid += i.amount;
       else if (i.dueDate < today) overdue += i.amount;
       else pending += i.amount;
     }
     return { paid, pending, overdue };
-  }, [billing, today]);
+  }, [directionBilling, today]);
 
   const filteredAudit = useMemo(() => audit.filter(a =>
     !q || a.details.toLowerCase().includes(q) || (a.actorName ?? '').toLowerCase().includes(q)
@@ -223,9 +225,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         filteredExpenses.map(e => [e.date, EXPENSE_CATEGORY_LABELS[e.category] ?? e.category, e.label, e.amount, e.note]));
     } else if (tab === 'billing') {
       downloadCsv(`facturation-${range.start}-${range.end}.csv`,
-        ['N°', 'Client', 'Téléphone', 'Objet', 'Montant (XOF)', 'Émise le', 'Échéance', 'Statut', 'Encaissée le'],
-        filteredBilling.map(i => [i.number, i.customerName, i.customerPhone, i.label, i.amount, i.issueDate, i.dueDate,
-          invStatus(i) === 'paid' ? 'Encaissée' : invStatus(i) === 'overdue' ? 'En retard' : 'En attente',
+        ['N°', 'Sens', invDirection === 'received' ? 'Fournisseur' : 'Client', 'Téléphone', 'Objet', 'Montant (XOF)', 'Émise le', 'Échéance', 'Statut', 'Réglée le'],
+        filteredBilling.map(i => [i.number, i.direction === 'received' ? 'Reçue (à payer)' : 'Émise (à encaisser)', i.customerName, i.customerPhone, i.label, i.amount, i.issueDate, i.dueDate,
+          invStatus(i) === 'paid' ? (i.direction === 'received' ? 'Payée' : 'Encaissée') : invStatus(i) === 'overdue' ? 'En retard' : 'En attente',
           i.paidAt ? new Date(i.paidAt).toLocaleDateString('fr-FR') : '']));
     } else if (tab === 'audit') {
       downloadCsv(`journal-${range.start}-${range.end}.csv`,
@@ -478,9 +480,19 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
       {tab === 'billing' && (
         <div className="space-y-4">
+          <div className="flex gap-1.5 print:hidden">
+            {([['issued', 'Émises — à encaisser'], ['received', 'Reçues — à payer']] as const).map(([dir, label]) => (
+              <button key={dir} onClick={() => { setInvDirection(dir); setShowInvForm(false); setInvEditingId(null); }}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+                  invDirection === dir ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground'
+                }`}>
+                {label}
+              </button>
+            ))}
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="bg-card border border-border rounded-xl p-3.5">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-green-600" />Encaissé</p>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1.5"><CheckCircle2 className="w-3.5 h-3.5 text-green-600" />{invDirection === 'received' ? 'Payé' : 'Encaissé'}</p>
               <p className="text-lg font-bold text-green-600 mt-1">{fmtXof(billTotals.paid)}</p>
             </div>
             <div className="bg-card border border-border rounded-xl p-3.5">
@@ -501,11 +513,11 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
           {showInvForm && (
             <div className="bg-card border border-border rounded-xl p-4 print:hidden">
-              <p className="text-sm font-semibold mb-3 flex items-center gap-2"><FileText className="w-4 h-4 text-accent" />{invEditingId != null ? 'Modifier la facture' : 'Nouvelle facture client'}</p>
+              <p className="text-sm font-semibold mb-3 flex items-center gap-2"><FileText className="w-4 h-4 text-accent" />{invEditingId != null ? 'Modifier la facture' : invDirection === 'received' ? 'Nouvelle facture fournisseur (à payer)' : 'Nouvelle facture client (à encaisser)'}</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Client *</label>
-                  <Input value={invForm.customerName} onChange={e => setInvForm(f => ({ ...f, customerName: e.target.value }))} placeholder="Nom du client" className="mt-1" />
+                  <label className="text-[11px] font-semibold text-muted-foreground">{invDirection === 'received' ? 'Fournisseur *' : 'Client *'}</label>
+                  <Input value={invForm.customerName} onChange={e => setInvForm(f => ({ ...f, customerName: e.target.value }))} placeholder={invDirection === 'received' ? 'Nom du fournisseur' : 'Nom du client'} className="mt-1" />
                 </div>
                 <div>
                   <label className="text-[11px] font-semibold text-muted-foreground">Téléphone (facultatif)</label>
@@ -548,7 +560,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                  <th className="px-4 py-2.5">N°</th><th className="px-4 py-2.5">Client</th>
+                  <th className="px-4 py-2.5">N°</th><th className="px-4 py-2.5">{invDirection === 'received' ? 'Fournisseur' : 'Client'}</th>
                   <th className="px-4 py-2.5">Objet</th><th className="px-4 py-2.5 text-right">Montant</th>
                   <th className="px-4 py-2.5">Émise</th><th className="px-4 py-2.5">Échéance</th>
                   <th className="px-4 py-2.5">Statut</th><th className="px-4 py-2.5 text-right print:hidden">Actions</th>
@@ -558,7 +570,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 {billLoading ? (
                   <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
                 ) : filteredBilling.length === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">Aucune facture sur cette période. Créez votre première facture client.</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">{invDirection === 'received' ? 'Aucune facture fournisseur sur cette période. Enregistrez celles que vous devez payer.' : 'Aucune facture client sur cette période. Créez votre première facture.'}</td></tr>
                 ) : filteredBilling.map(inv => {
                   const st = invStatus(inv);
                   return (
@@ -574,7 +586,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                       <td className={`px-4 py-2.5 whitespace-nowrap ${st === 'overdue' ? 'text-red-600 font-semibold' : 'text-muted-foreground'}`}>{inv.dueDate}</td>
                       <td className="px-4 py-2.5 whitespace-nowrap">
                         {st === 'paid' ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-700"><CheckCircle2 className="w-3 h-3" />Encaissée{inv.paidAt ? ` le ${new Date(inv.paidAt).toLocaleDateString('fr-FR')}` : ''}</span>
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-0.5 bg-green-100 text-green-700"><CheckCircle2 className="w-3 h-3" />{inv.direction === 'received' ? 'Payée' : 'Encaissée'}{inv.paidAt ? ` le ${new Date(inv.paidAt).toLocaleDateString('fr-FR')}` : ''}</span>
                         ) : st === 'overdue' ? (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold rounded-full px-2 py-0.5 bg-red-100 text-red-700"><AlertTriangle className="w-3 h-3" />En retard</span>
                         ) : (
@@ -583,14 +595,14 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                       </td>
                       <td className="px-4 py-2.5 text-right whitespace-nowrap print:hidden">
                         {inv.status !== 'paid' ? (
-                          <button onClick={() => setInvoiceStatus(inv, 'paid')} title="Marquer encaissée"
+                          <button onClick={() => setInvoiceStatus(inv, 'paid')} title={inv.direction === 'received' ? 'Marquer payée' : 'Marquer encaissée'}
                             className="text-xs px-2 py-1 rounded-lg border border-green-600 text-green-700 hover:bg-green-50 transition-colors mr-1.5">
-                            Encaissée ✓
+                            {inv.direction === 'received' ? 'Payée ✓' : 'Encaissée ✓'}
                           </button>
                         ) : (
                           <button onClick={() => setInvoiceStatus(inv, 'pending')} title="Repasser en attente"
                             className="text-xs px-2 py-1 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors mr-1.5">
-                            Annuler l'encaissement
+                            {inv.direction === 'received' ? 'Annuler le paiement' : "Annuler l'encaissement"}
                           </button>
                         )}
                         <button onClick={() => { setInvEditingId(inv.id); setInvForm({ customerName: inv.customerName, customerPhone: inv.customerPhone ?? '', label: inv.label, amount: String(inv.amount), issueDate: inv.issueDate, dueDate: inv.dueDate, note: inv.note ?? '' }); setShowInvForm(true); window.scrollTo({ top: 0, behavior: 'smooth' }); }}

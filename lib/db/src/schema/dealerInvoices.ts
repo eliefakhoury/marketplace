@@ -5,6 +5,8 @@ import { dealersTable } from "./dealers";
 export const dealerInvoicesTable = pgTable("dealer_invoices", {
   id:            serial("id").primaryKey(),
   dealerId:      integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
+  /** 'issued' = invoice the dealer sent (to collect); 'received' = supplier invoice to pay out. */
+  direction:     text("direction").notNull().default("issued"),
   /** Human-readable invoice number, e.g. FAC-2026-0001 (unique per dealer). */
   number:        text("number").notNull(),
   customerName:  text("customer_name").notNull(),

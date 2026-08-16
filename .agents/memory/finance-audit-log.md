@@ -8,3 +8,4 @@ description: Append-only dealer_finance_audit table with DB trigger; how immutab
 - Audit writes: expense POST/PATCH/DELETE in dealers.ts via logFinanceAudit (never fatal), sale logging inside markListingSold when listing.dealerId set. Read route GET /dealers/:id/accounting/audit (compta section).
 - Audit writes are transactional: mutation + audit insert share one db.transaction (logFinanceAudit takes tx as first arg and throws) — a financial change can never commit unlogged.
 - Invoice numbering (dealer_invoices FAC-<year>-NNNN) is serialized with `pg_advisory_xact_lock(853211, dealerId)` inside the create transaction + UNIQUE(dealer_id, number) backstop; count-then-insert without the lock duplicates under concurrency.
+- dealer_invoices has `direction` ('issued'|'received'): issued = FAC- numbers, audit action 'collected'; received (payables) = FR- numbers, audit action 'paid'. Facturation tab toggles via pills; sequences are per-prefix.

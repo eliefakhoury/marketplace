@@ -50,6 +50,7 @@ CREATE TRIGGER dealer_finance_audit_immutable
 CREATE TABLE IF NOT EXISTS dealer_invoices (
   id serial PRIMARY KEY,
   dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  direction text NOT NULL DEFAULT 'issued',
   number text NOT NULL,
   customer_name text NOT NULL,
   customer_phone text,
@@ -65,3 +66,5 @@ CREATE TABLE IF NOT EXISTS dealer_invoices (
 );
 CREATE INDEX IF NOT EXISTS idx_dealer_invoices_dealer_issue ON dealer_invoices (dealer_id, issue_date);
 CREATE UNIQUE INDEX IF NOT EXISTS dealer_invoices_dealer_number_unique ON dealer_invoices (dealer_id, number);
+
+ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS direction text NOT NULL DEFAULT 'issued';
