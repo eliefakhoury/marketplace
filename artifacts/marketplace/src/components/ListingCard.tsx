@@ -83,6 +83,8 @@ interface ListingCardProps {
   cardRadius?: number | null;
   /** Global price style (color, font, size…) from the dealer's storefront theme */
   priceStyle?: React.CSSProperties | null;
+  /** override the image aspect ratio class (default aspect-[4/3]) */
+  imageAspect?: string;
   /** Per-situation colour overrides from the dealer's price style: offer (discounted), old (crossed-out), rental (daily rate) */
   priceVariants?: { offer?: string | null; old?: string | null; rental?: string | null } | null;
   /** When set the card was rendered inside a dealer storefront; clicking navigates with ?from=dealer so the detail page can offer a back link */
@@ -133,7 +135,7 @@ function ModernCtaButton({ label, accentColor, accentHover, onClick, disabled }:
   );
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, priceStyle, priceVariants, fromDealerId, fromDealerSlug, dealerLogoUrl, onQuickView, t = (s) => s }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, priceStyle, imageAspect, priceVariants, fromDealerId, fromDealerSlug, dealerLogoUrl, onQuickView, t = (s) => s }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -187,7 +189,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col h-full"
       style={cardRadius != null ? { borderRadius: `${cardRadius}px` } : undefined}
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-muted">
+      <div className={`relative ${imageAspect ?? 'aspect-[4/3]'} overflow-hidden bg-muted`}>
         <img
           src={mainImage}
           alt={listing.title}

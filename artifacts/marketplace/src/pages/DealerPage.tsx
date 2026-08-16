@@ -2056,6 +2056,7 @@ export default function DealerPage() {
       default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
     }
   })();
+  const listingCardAspect = listingsColumns === '2' ? 'aspect-[16/9]' : undefined;
   const colCount = Number(listingsColumns) || 4;
   const carouselCardWidth = `calc(${(100 / colCount).toFixed(4)}% - ${(16 * (colCount - 1) / colCount).toFixed(4)}px)`;
   const listingsLimit = listingsRows === '1' ? colCount : listingsRows === '2' ? colCount * 2 : null;
@@ -3427,7 +3428,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />
+                        <ListingCard listing={listing} imageAspect={listingCardAspect} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />
                       </div>
                     ))}
                   </div>
@@ -3517,7 +3518,7 @@ export default function DealerPage() {
                           );
                         })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} imageAspect={listingCardAspect} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
