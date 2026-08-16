@@ -35,6 +35,8 @@ interface Sale {
   buyerIdType?: string | null; buyerIdNumber?: string | null;
   conditionsText?: string | null; warrantyText?: string | null;
   amountTaxMode?: 'ttc' | 'ht' | null;
+  edited?: boolean; editedBy?: string | null; editedAt?: string | null;
+  cancelledAt?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -42,11 +44,11 @@ interface Invoice {
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {
-  created: 'Création', updated: 'Modification', deleted: 'Suppression', sold: 'Vente', collected: 'Encaissement', paid: 'Paiement',
+  created: 'Création', updated: 'Modification', deleted: 'Suppression', cancelled: 'Annulation', sold: 'Vente', collected: 'Encaissement', paid: 'Paiement',
 };
 const AUDIT_ACTION_STYLES: Record<string, string> = {
   created: 'bg-green-100 text-green-700', updated: 'bg-amber-100 text-amber-700',
-  deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700', collected: 'bg-emerald-100 text-emerald-700', paid: 'bg-emerald-100 text-emerald-700',
+  deleted: 'bg-red-100 text-red-700', cancelled: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700', collected: 'bg-emerald-100 text-emerald-700', paid: 'bg-emerald-100 text-emerald-700',
 };
 
 const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '', stockId: '' };
@@ -97,6 +99,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     const r = dealerVatRate / 100;
     let ttc = 0, ht = 0;
     for (const sl of sales) {
+      if (sl.cancelledAt) continue; // annulée: reste affichée barrée mais hors totaux
       if (sl.amountTaxMode === 'ht') { ht += sl.price; ttc += Math.round(sl.price * (1 + r)); }
       else { ttc += sl.price; ht += r > 0 ? Math.round(sl.price / (1 + r)) : sl.price; }
     }
@@ -483,13 +486,19 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     } catch { toast({ title: 'Échec de la correction', variant: 'destructive' }); }
     setSaleSaving(false);
   };
-  const deleteManualSale = async (id: number) => {
-    if (!window.confirm('Supprimer cette vente directe ?')) return;
+  // In-app confirmation (window.confirm is blocked in the embedded preview); cancelling
+  // keeps the row visible, struck through, and writes a journal entry server-side.
+  const [saleCancelConfirmId, setSaleCancelConfirmId] = useState<number | null>(null);
+  const [saleCancelling, setSaleCancelling] = useState(false);
+  const cancelManualSale = async (id: number) => {
+    setSaleCancelling(true);
     try {
-      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales/${id}`, { method: 'DELETE' });
-      toast({ title: 'Vente supprimée' });
+      await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales/${id}/cancel`, { method: 'POST' });
+      toast({ title: 'Vente annulée ✓', description: 'La ligne reste visible barrée et l\u2019annulation est inscrite au journal.' });
       qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
-    } catch { toast({ title: 'Échec de la suppression', variant: 'destructive' }); }
+    } catch { toast({ title: 'Échec de l\u2019annulation', variant: 'destructive' }); }
+    setSaleCancelConfirmId(null);
+    setSaleCancelling(false);
   };
 
   const generateDocs = async () => {
@@ -997,11 +1006,23 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               ) : filteredSales.length === 0 ? (
                 <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">Aucune vente sur cette période. Les véhicules marqués « vendus » apparaissent ici.</td></tr>
               ) : filteredSales.map(sl => (
-                <tr key={`${sl.source}-${sl.id}`} className="border-b border-border/50 last:border-0">
+                <tr key={`${sl.source}-${sl.id}`} className={`border-b border-border/50 last:border-0 ${sl.cancelledAt ? 'line-through text-muted-foreground opacity-60' : ''}`}>
                   <td className="px-4 py-2.5 whitespace-nowrap">{sl.soldAt ? String(sl.soldAt).slice(0, 10) : '—'}</td>
                   <td className="px-4 py-2.5">
                     {sl.title}
+                    {sl.cancelledAt && (
+                      <span className="ml-2 bg-red-100 text-red-700 rounded-full px-2 py-0.5 text-[10px] font-medium no-underline [text-decoration:none] inline-block"
+                        title={`Annulée le ${String(sl.cancelledAt).slice(0, 10)} — détail dans le Journal`}>
+                        annulée
+                      </span>
+                    )}
                     {sl.source === 'manual' && <span className="ml-2 bg-muted rounded-full px-2 py-0.5 text-[10px] font-medium">vente directe</span>}
+                    {sl.edited && (
+                      <span className="ml-2 bg-amber-100 text-amber-700 rounded-full px-2 py-0.5 text-[10px] font-medium"
+                        title={`Corrigée${sl.editedBy ? ` par ${sl.editedBy}` : ''}${sl.editedAt ? ` le ${String(sl.editedAt).slice(0, 10)}` : ''} — détail dans le Journal`}>
+                        corrigée
+                      </span>
+                    )}
                     {sl.source === 'manual' && (sl.buyerName || sl.note || sl.buyerIdNumber) && (
                       <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.buyerIdNumber ? `${sl.buyerIdType || 'Pièce'} n° ${sl.buyerIdNumber}` : null, sl.amountTaxMode ? (sl.amountTaxMode === 'ht' ? 'Montant HT' : 'Montant TTC') : null, sl.note].filter(Boolean).join(' — ')}</span>
                     )}
@@ -1014,25 +1035,42 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
-                    <button onClick={() => sl.source === 'manual'
-                        ? startSaleEdit(sl)
-                        : (setShowSaleForm(false), setSaleEditingId(null), setSaleForm(emptyManualSale()),
-                           setListingSaleEdit({ id: sl.id, title: sl.title, price: String(sl.price), date: sl.soldAt ? String(sl.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10) }))}
-                      className="text-muted-foreground hover:text-foreground p-1 mr-1" title="Corriger cette vente (inscrit au journal)">
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    {sl.source === 'manual' && (
-                      <button onClick={() => deleteManualSale(sl.id)}
-                        className="text-muted-foreground hover:text-destructive p-1 mr-1" title="Supprimer cette vente directe">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    {sl.source === 'manual' && saleCancelConfirmId === sl.id ? (
+                      <span className="inline-flex items-center gap-2 text-xs no-underline [text-decoration:none]">
+                        <span className="font-semibold text-destructive">Annuler cette vente ?</span>
+                        <Button type="button" size="sm" variant="destructive" className="h-7 px-2.5 text-xs" disabled={saleCancelling}
+                          onClick={() => cancelManualSale(sl.id)}>
+                          {saleCancelling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Oui, annuler'}
+                        </Button>
+                        <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-xs" disabled={saleCancelling}
+                          onClick={() => setSaleCancelConfirmId(null)}>Non</Button>
+                      </span>
+                    ) : (
+                      <>
+                        {!sl.cancelledAt && (
+                          <button onClick={() => sl.source === 'manual'
+                              ? startSaleEdit(sl)
+                              : (setShowSaleForm(false), setSaleEditingId(null), setSaleForm(emptyManualSale()),
+                                 setListingSaleEdit({ id: sl.id, title: sl.title, price: String(sl.price), date: sl.soldAt ? String(sl.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10) }))}
+                            className="text-muted-foreground hover:text-foreground p-1 mr-1" title="Corriger cette vente (inscrit au journal)">
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {sl.source === 'manual' && !sl.cancelledAt && (
+                          <button onClick={() => setSaleCancelConfirmId(sl.id)}
+                            className="text-muted-foreground hover:text-destructive p-1 mr-1" title="Annuler cette vente (la ligne restera visible barrée)">
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        {!sl.cancelledAt && (
+                          <button onClick={() => openDocDialog(sl)}
+                            className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+                            title="Générer la facture de vente et la décharge">
+                            <FileText className="w-3.5 h-3.5" /> Documents
+                          </button>
+                        )}
+                      </>
                     )}
-                    <button onClick={() => openDocDialog(sl)}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
-                        title="Générer la facture de vente et la décharge">
-                        <FileText className="w-3.5 h-3.5" /> Documents
-                      </button>
-
                   </td>
                 </tr>
               ))}

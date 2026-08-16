@@ -23,6 +23,9 @@ export const dealerManualSalesTable = pgTable("dealer_manual_sales", {
   saleDate:  date("sale_date").notNull(),
   note:      text("note"),
   stockId:   integer("stock_id").references(() => dealerStockTable.id, { onDelete: "set null" }),
+  /** Soft-cancel: the sale stays visible (struck through) and journaled, but is excluded from totals. */
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  cancelledBy: integer("cancelled_by"),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

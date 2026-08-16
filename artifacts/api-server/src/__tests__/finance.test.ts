@@ -277,6 +277,30 @@ describe("Sale corrections (audit-logged)", () => {
     await db.delete(listingsTable).where(eq(listingsTable.id, listing.id));
   });
 
+  it("soft-cancels a manual sale: row keeps cancelledAt, journal gets 'cancelled', repeat is 409", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+    const created = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Suzuki Swift", amount: 3_000_000, date: "2026-08-06" });
+    expect(created.status).toBe(201);
+    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({});
+    expect(cancel.status).toBe(200);
+    const list = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
+    const row = list.body.sales.find((x: any) => x.source === "manual" && x.id === created.body.id);
+    expect(row).toBeTruthy();
+    expect(row.cancelledAt).toBeTruthy();
+    const again = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({});
+    expect(again.status).toBe(409);
+    const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
+    const entry = audit.find(a => a.entity === "manualSale" && a.action === "cancelled");
+    expect(entry?.details).toContain("annulée");
+    expect(entry?.actorUserId).toBe(owner.id);
+  });
+
   it("journals an unbroken before → after chain under concurrent corrections", async () => {
     const owner = await createUser();
     userIds.push(owner.id);

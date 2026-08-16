@@ -185,3 +185,7 @@ ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS sale_id INTEGER;
 ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS doc_kind TEXT NOT NULL DEFAULT 'consent';
 ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT 'whatsapp';
 ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS recipient_user_id INTEGER;
+
+-- Soft-cancel for direct sales: row stays (struck through in UI), journal keeps the trail
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ;
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS cancelled_by INTEGER;

@@ -3025,8 +3025,27 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
   if (start) mConds.push(gte(dealerManualSalesTable.saleDate, start));
   if (end)   mConds.push(lte(dealerManualSalesTable.saleDate, end));
   const manual = await db.select().from(dealerManualSalesTable).where(and(...mConds)).orderBy(desc(dealerManualSalesTable.saleDate));
+  // Corrections leave 'updated' entries in the immutable journal — surface the
+  // latest one per sale so the UI can show a "corrigée" tag.
+  const editEntries = await db.select({ entity: dealerFinanceAuditTable.entity, entityId: dealerFinanceAuditTable.entityId, actorName: dealerFinanceAuditTable.actorName, createdAt: dealerFinanceAuditTable.createdAt })
+    .from(dealerFinanceAuditTable)
+    .where(and(
+      eq(dealerFinanceAuditTable.dealerId, dealer.id),
+      eq(dealerFinanceAuditTable.action, "updated"),
+      inArray(dealerFinanceAuditTable.entity, ["manualSale", "listingSale"]),
+    ))
+    .orderBy(desc(dealerFinanceAuditTable.createdAt));
+  const lastEdit = new Map<string, { by: string | null; at: Date }>();
+  for (const e of editEntries) {
+    const key = `${e.entity === "listingSale" ? "listing" : "manual"}-${e.entityId}`;
+    if (!lastEdit.has(key)) lastEdit.set(key, { by: e.actorName, at: e.createdAt });
+  }
+  const editInfo = (source: "listing" | "manual", id: number) => {
+    const e = lastEdit.get(`${source}-${id}`);
+    return { edited: !!e, editedBy: e?.by ?? null, editedAt: e?.at ?? null };
+  };
   const merged = [
-    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null })),
+    ...rows.map(r => ({ ...r, source: "listing" as const, buyerName: null as string | null, note: null as string | null, buyerIdType: null as string | null, buyerIdNumber: null as string | null, cancelledAt: null as Date | null, ...editInfo("listing", r.id) })),
     ...manual.map(m => ({
       id: m.id, title: m.vehicle, model: m.buyerName ?? "", vehicleType: "manual",
       price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
@@ -3035,6 +3054,8 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       conditionsText: m.conditionsText, warrantyText: m.warrantyText,
       vehicleColor: m.vehicleColor, vehicleMileage: m.vehicleMileage,
       amountTaxMode: m.amountTaxMode,
+      cancelledAt: m.cancelledAt,
+      ...editInfo("manual", m.id),
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   const [vr] = await db.select({ vatRate: dealersTable.vatRate }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
@@ -3239,6 +3260,31 @@ router.patch("/dealers/:dealerId/accounting/sales/listing/:listingId", requireAu
   });
   if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
   if (outcome === "notsold") { res.status(409).json({ error: "Cette annonce n'est pas marquée vendue" }); return; }
+  res.json({ ok: true });
+});
+
+// POST /dealers/:dealerId/accounting/manual-sales/:saleId/cancel — soft-cancel a direct sale (row stays, struck through; journaled)
+router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const saleId = Number(req.params.saleId);
+  if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const outcome = await db.transaction(async (tx) => {
+    const [sale] = await tx.select().from(dealerManualSalesTable)
+      .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id)))
+      .limit(1).for("update");
+    if (!sale) return "notfound" as const;
+    if (sale.cancelledAt) return "already" as const;
+    await tx.update(dealerManualSalesTable)
+      .set({ cancelledAt: new Date(), cancelledBy: user.id })
+      .where(eq(dealerManualSalesTable.id, saleId));
+    await logFinanceAudit(tx, dealer.id, user, "cancelled", "manualSale", saleId,
+      `Vente directe ${sale.vehicle} annulée (montant ${sale.amount} XOF, date ${sale.saleDate}) — la ligne reste visible barrée`);
+    return "ok" as const;
+  });
+  if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
+  if (outcome === "already") { res.status(409).json({ error: "Cette vente est déjà annulée" }); return; }
   res.json({ ok: true });
 });
 
