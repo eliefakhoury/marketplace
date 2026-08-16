@@ -14221,9 +14221,9 @@ export default function DealerDashboardPage() {
   const openPinChangeModal = () => {
     setPinChangeStep('enter'); setPinChange1(['', '', '', '']); setPinChange2(['', '', '', '']); setPinChangeError(''); setShowPinChange(true);
   };
-  const handlePinChangeSave = async () => {
-    const p1 = pinChange1.join('');
-    const p2 = pinChange2.join('');
+  const handlePinChangeSave = async (p1Override?: string, p2Override?: string) => {
+    const p1 = p1Override ?? pinChange1.join('');
+    const p2 = p2Override ?? pinChange2.join('');
     if (p1 !== p2) { setPinChangeError('Les codes ne correspondent pas.'); setPinChange2(['', '', '', '']); setPinChangeStep('enter'); return; }
     if (p1.length < 4) { setPinChangeError('Code incomplet.'); return; }
     setPinChangeSaving(true); setPinChangeError('');
@@ -16964,7 +16964,7 @@ export default function DealerDashboardPage() {
                     } else {
                       const next = [...pinChange2]; next[i] = v; setPinChange2(next);
                       if (v && i < 3) pinChangeRefs.current[i + 1]?.focus();
-                      else if (v && i === 3 && next.every(d => d !== '')) handlePinChangeSave();
+                      else if (v && i === 3 && next.every(d => d !== '')) handlePinChangeSave(pinChange1.join(''), next.join(''));
                     }
                   }}
                   onKeyDown={e => {
