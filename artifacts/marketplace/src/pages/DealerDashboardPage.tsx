@@ -12120,30 +12120,39 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
         )}
       </div>
 
-      {/* Vehicle type filter + sort row */}
-      <div className="flex gap-2 flex-wrap items-center">
-        {[
-          { v: '', label: 'Tous types' },
-          { v: 'car', label: 'Voitures' },
-          { v: 'motorbike', label: 'Motos' },
-          { v: 'van', label: 'Vans' },
-          { v: 'ev', label: 'Électriques' },
-        ].map(({ v, label }) => (
-          <button key={v} onClick={() => { setListVehType(v); setListPage(1); }}
-            className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${listVehType === v ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'}`}>
-            {label}
-          </button>
-        ))}
-        <select
-          value={listSort}
-          onChange={e => { setListSort(e.target.value as any); setListPage(1); }}
-          className="ml-auto text-xs rounded-lg border border-border bg-background px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent/50 flex items-center gap-1"
-        >
-          <option value="newest">Plus récents</option>
-          <option value="views">Plus vus</option>
-          <option value="price_asc">Prix croissant</option>
-          <option value="price_desc">Prix décroissant</option>
-        </select>
+      {/* Vehicle type filter + sort row — segmented controls */}
+      <div className="flex gap-3 flex-wrap items-center">
+        <div className="inline-flex items-center gap-0.5 bg-muted rounded-xl p-1 border border-border/60">
+          {[
+            { v: '', label: 'Tous types' },
+            { v: 'car', label: 'Voitures' },
+            { v: 'motorbike', label: 'Motos' },
+            { v: 'van', label: 'Vans' },
+            { v: 'ev', label: 'Électriques' },
+          ].map(({ v, label }) => (
+            <button key={v} onClick={() => { setListVehType(v); setListPage(1); }}
+              className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-all focus:outline-none ${
+                listVehType === v
+                  ? 'bg-background text-foreground shadow-sm border border-border/60'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="ml-auto inline-flex items-center gap-1.5 bg-muted rounded-xl p-1 pl-3 border border-border/60">
+          <ArrowUpDown className="w-3.5 h-3.5 text-muted-foreground" />
+          <select
+            value={listSort}
+            onChange={e => { setListSort(e.target.value as any); setListPage(1); }}
+            className="text-xs font-medium bg-background border border-border/60 rounded-lg px-2.5 py-1.5 shadow-sm focus:outline-none focus:ring-1 focus:ring-accent/50 cursor-pointer"
+          >
+            <option value="newest">Plus récents</option>
+            <option value="views">Plus vus</option>
+            <option value="price_asc">Prix croissant</option>
+            <option value="price_desc">Prix décroissant</option>
+          </select>
+        </div>
       </div>
 
       {/* Expiring soon warning */}
