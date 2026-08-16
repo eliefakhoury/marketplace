@@ -905,7 +905,7 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   } catch {}
 
   const staffRows = await db
-    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, photoUrl: dealerStaffTable.photoUrl, name: usersTable.name, phone: usersTable.phone, avatarUrl: usersTable.avatarUrl })
+    .select({ id: dealerStaffTable.id, dealerId: dealerStaffTable.dealerId, userId: dealerStaffTable.userId, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, photoUrl: dealerStaffTable.photoUrl, branch: dealerStaffTable.branch, name: usersTable.name, phone: usersTable.phone, avatarUrl: usersTable.avatarUrl })
     .from(dealerStaffTable)
     .leftJoin(usersTable, eq(dealerStaffTable.userId, usersTable.id))
     .where(eq(dealerStaffTable.dealerId, dealerId));
@@ -913,30 +913,25 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
   // Public view: name + role + avatarUrl + photoUrl only. Owner/admin: include phone + permissions.
   res.json(staffRows.map(r => ({
     id: r.id, dealerId: r.dealerId, userId: r.userId, role: r.role,
-    photoUrl: r.photoUrl,
+    photoUrl: r.photoUrl, branch: r.branch,
     permissions: isOwner ? (r.permissions ? JSON.parse(r.permissions) : null) : undefined,
     user: { id: r.userId, name: r.name, avatarUrl: r.avatarUrl, ...(isOwner ? { phone: r.phone } : {}) },
   })));
 });
 
-// POST /dealers/:id/staff
-router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<void> => {
-  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
-  const dealerId = parseInt(raw, 10);
-  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
-
-  const parsed = AddDealerStaffBody.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
-
+/**
+ * Shared permission check for staff onboarding.
+ * Returns { dealer, isManagerUser } or null after writing the error response.
+ */
+async function checkStaffAddPermission(req: import("express").Request, res: import("express").Response, dealerId: number, role: string) {
   const user = (req as AuthenticatedRequest).user;
   const [dealer] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealerId)).limit(1);
-  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return; }
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return null; }
 
   const isAdminUser = user.role === "admin";
-  if (!isAdminUser && dealer.status !== "approved") { res.status(403).json({ error: "Concession en attente d'approbation" }); return; }
+  if (!isAdminUser && dealer.status !== "approved") { res.status(403).json({ error: "Concession en attente d'approbation" }); return null; }
   const isOwnerUser = dealer.userId === user.id;
 
-  // Managers may also invite sellers (but not other managers or owners)
   let isManagerUser = false;
   if (!isOwnerUser && !isAdminUser) {
     const [managerRow] = await db.select({ id: dealerStaffTable.id })
@@ -945,17 +940,85 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
       .limit(1);
     isManagerUser = !!managerRow;
   }
-  if (!isOwnerUser && !isAdminUser && !isManagerUser) { res.status(403).json({ error: "Forbidden" }); return; }
-  if (isManagerUser && parsed.data.role !== "seller") { res.status(403).json({ error: "Managers can only add sellers" }); return; }
+  if (!isOwnerUser && !isAdminUser && !isManagerUser) { res.status(403).json({ error: "Forbidden" }); return null; }
+  if (isManagerUser && role !== "seller") { res.status(403).json({ error: "Managers can only add sellers" }); return null; }
+  return { dealer, isManagerUser };
+}
 
-  // Find user by phone
+/**
+ * POST /dealers/:id/staff/invite — step 1 of staff onboarding.
+ * Target must already be a platform user; sends a one-time OTP to THEIR phone
+ * so the owner can prove the person consents / is reachable before granting access.
+ */
+router.post("/dealers/:dealerId/staff/invite", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const parsed = AddDealerStaffBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const ok = await checkStaffAddPermission(req, res, dealerId, parsed.data.role);
+  if (!ok) return;
+
   const [targetUser] = await db.select().from(usersTable).where(eq(usersTable.phone, parsed.data.phone)).limit(1);
-  if (!targetUser) { res.status(404).json({ error: "User not found with that phone number" }); return; }
+  if (!targetUser) { res.status(404).json({ error: "Aucun utilisateur avec ce numéro. Le collaborateur doit d'abord créer un compte sur la plateforme." }); return; }
+
+  const [existing] = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, targetUser.id))).limit(1);
+  if (existing) { res.status(409).json({ error: "Cette personne fait déjà partie de l'équipe" }); return; }
+
+  try {
+    const { requestOtp } = await import("../services/auth.service.js");
+    await requestOtp(parsed.data.phone);
+  } catch {
+    res.status(500).json({ error: "Impossible d'envoyer le code de vérification" }); return;
+  }
+  res.json({ sent: true, name: targetUser.name ?? null });
+});
+
+// POST /dealers/:id/staff — step 2: requires the OTP received by the collaborator
+router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<void> => {
+  const raw = Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId;
+  const dealerId = parseInt(raw, 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const parsed = AddDealerStaffBody.safeParse(req.body);
+  if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+
+  const ok = await checkStaffAddPermission(req, res, dealerId, parsed.data.role);
+  if (!ok) return;
+
+  // Find user by phone — staff must already be a platform user
+  const [targetUser] = await db.select().from(usersTable).where(eq(usersTable.phone, parsed.data.phone)).limit(1);
+  if (!targetUser) { res.status(404).json({ error: "Aucun utilisateur avec ce numéro. Le collaborateur doit d'abord créer un compte sur la plateforme." }); return; }
+
+  // Duplicate guard
+  const [existing] = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, targetUser.id))).limit(1);
+  if (existing) { res.status(409).json({ error: "Cette personne fait déjà partie de l'équipe" }); return; }
+
+  // Verify the one-time code sent to the collaborator's phone (proof of consent)
+  const otpCode = typeof (req.body as any)?.otp === 'string' ? (req.body as any).otp.trim() : '';
+  if (!otpCode) { res.status(400).json({ error: "Code de vérification requis" }); return; }
+  const { twilioConfigured } = await import("../lib/twilio.js");
+  const devBypass = !twilioConfigured && process.env.NODE_ENV !== "production" && otpCode === "000000";
+  if (!devBypass) {
+    const { findValidOtp, deleteOtpById } = await import("../repositories/auth.repository.js");
+    const record = await findValidOtp(parsed.data.phone, otpCode, new Date());
+    if (!record) { res.status(400).json({ error: "Code de vérification invalide ou expiré" }); return; }
+    await deleteOtpById(record.id);
+  }
+
+  // Optional branch/location assignment (id from the dealer's branches JSON)
+  const branchRaw = (req.body as any)?.branch;
+  const branch = typeof branchRaw === 'string' && branchRaw.trim() ? branchRaw.trim() : null;
 
   const [staff] = await db.insert(dealerStaffTable).values({
     dealerId,
     userId: targetUser.id,
     role: parsed.data.role,
+    branch,
   }).returning();
 
   res.status(201).json({
@@ -972,7 +1035,7 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   const staffId = parseInt(rawStaff, 10);
   if (isNaN(dealerId) || isNaN(staffId)) { res.status(400).json({ error: "Invalid params" }); return; }
 
-  const { role, permissions, photoUrl } = req.body as { role?: string; permissions?: string[] | null; photoUrl?: string | null };
+  const { role, permissions, photoUrl, branch } = req.body as { role?: string; permissions?: string[] | null; photoUrl?: string | null; branch?: string | null };
   if (role !== undefined && role !== "seller" && role !== "manager") {
     res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return; // owner role is not assignable via API
   }
@@ -994,6 +1057,7 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   if (role !== undefined) patch.role = role;
   if (permissions !== undefined) patch.permissions = permissions === null ? null : JSON.stringify(permissions);
   if (photoUrl !== undefined) patch.photoUrl = photoUrl ?? null;
+  if (branch !== undefined) patch.branch = (typeof branch === 'string' && branch.trim()) ? branch.trim() : null;
 
   const [updated] = await db.update(dealerStaffTable).set(patch as any).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).returning();
   if (!updated) { res.status(404).json({ error: "Staff member not found" }); return; }

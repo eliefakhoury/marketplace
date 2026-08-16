@@ -10915,7 +10915,32 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [phone, setPhone] = useState('');
   const [role, setRole] = useState<'seller' | 'manager'>('seller');
+  const [branch, setBranch] = useState('');
+  const [otpStep, setOtpStep] = useState(false);   // true = code sent, waiting for OTP entry
+  const [otpCode, setOtpCode] = useState('');
+  const [inviteName, setInviteName] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // Dealer branches (locations) for staff assignment
+  const { data: dealerForBranches } = useQuery<any>({
+    queryKey: [`/api/dealers/${dealerId}`, 'branches'],
+    queryFn: async () => {
+      const r = await fetch(`/api/dealers/${dealerId}`);
+      return r.ok ? r.json() : null;
+    },
+    enabled: !!dealerId,
+  });
+  const branches: any[] = React.useMemo(() => {
+    try {
+      const raw = (dealerForBranches as any)?.branches;
+      const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(arr) ? arr : [];
+    } catch { return []; }
+  }, [dealerForBranches]);
+  const branchLabel = (id: string | null | undefined) => {
+    if (!id) return null;
+    const b = branches.find((x: any) => x.id === id);
+    return b ? `${b.name}${b.city ? ` — ${b.city}` : ''}` : id;
+  };
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
   const [permEditing, setPermEditing] = useState<number | null>(null); // staffId being edited
@@ -10968,11 +10993,12 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
 
   useEffect(() => { fetchStaff(); }, [dealerId]);
 
-  const addStaff = async () => {
+  // Step 1 — verify the user exists and send a one-time code to THEIR phone
+  const sendInvite = async () => {
     if (!phone.trim()) return;
     setAdding(true);
     try {
-      const r = await fetch(`/api/dealers/${dealerId}/staff`, {
+      const r = await fetch(`/api/dealers/${dealerId}/staff/invite`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({ phone: phone.trim(), role }),
@@ -10981,7 +11007,32 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
         const body = await r.json().catch(() => ({}));
         throw new Error(body.error ?? `Erreur ${r.status}`);
       }
-      setPhone('');
+      const body = await r.json().catch(() => ({}));
+      setInviteName(body?.name ?? null);
+      setOtpStep(true);
+      setOtpCode('');
+      toast({ title: 'Code envoyé ✓', description: 'Un code de vérification a été envoyé au collaborateur. Demandez-le-lui pour confirmer.' });
+    } catch (e: any) {
+      toast({ title: 'Erreur', description: e.message, variant: 'destructive' });
+    }
+    setAdding(false);
+  };
+
+  // Step 2 — confirm with the code the collaborator received
+  const addStaff = async () => {
+    if (!phone.trim() || !otpCode.trim()) return;
+    setAdding(true);
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/staff`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ phone: phone.trim(), role, otp: otpCode.trim(), branch: branch || undefined }),
+      });
+      if (!r.ok) {
+        const body = await r.json().catch(() => ({}));
+        throw new Error(body.error ?? `Erreur ${r.status}`);
+      }
+      setPhone(''); setOtpCode(''); setOtpStep(false); setInviteName(null); setBranch('');
       toast({ title: 'Collaborateur ajouté ✓' });
       fetchStaff();
     } catch (e: any) {
@@ -11119,6 +11170,30 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                       <option value="seller">Commercial</option>
                       <option value="manager">Manager</option>
                     </select>
+                    {branches.length > 0 && (
+                      <select
+                        value={m.branch ?? ''}
+                        onChange={async e => {
+                          const newBranch = e.target.value || null;
+                          try {
+                            const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
+                              method: 'PATCH',
+                              headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+                              body: JSON.stringify({ branch: newBranch }),
+                            });
+                            if (!r.ok) throw new Error();
+                            setStaff(s => s.map(x => x.id === m.id ? { ...x, branch: newBranch } : x));
+                            toast({ title: 'Emplacement mis à jour ✓' });
+                          } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+                        }}
+                        className="text-xs rounded-lg border border-border bg-background px-2 py-1 focus:outline-none max-w-[160px]"
+                      >
+                        <option value="">Toutes agences</option>
+                        {branches.map((b: any) => (
+                          <option key={b.id} value={b.id}>{b.name}{b.city ? ` — ${b.city}` : ''}</option>
+                        ))}
+                      </select>
+                    )}
                     <button
                       onClick={() => permEditing === m.id ? setPermEditing(null) : openPermEditor(m)}
                       className={`text-xs px-2.5 py-1 rounded-lg border transition-colors focus:outline-none flex items-center gap-1 ${permEditing === m.id ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}
@@ -11238,14 +11313,58 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
             <option value="manager">Manager</option>
           </select>
         </div>
-        <button
-          onClick={addStaff}
-          disabled={!phone.trim() || adding}
-          className="w-full text-sm py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
-        >
-          {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-          Ajouter
-        </button>
+        {branches.length > 0 && (
+          <select
+            value={branch}
+            onChange={e => setBranch(e.target.value)}
+            className="w-full text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none"
+          >
+            <option value="">Emplacement : toutes les agences</option>
+            {branches.map((b: any) => (
+              <option key={b.id} value={b.id}>{b.name}{b.city ? ` — ${b.city}` : ''}</option>
+            ))}
+          </select>
+        )}
+        <p className="text-[11px] text-muted-foreground">Le collaborateur doit déjà avoir un compte sur la plateforme. Un code de vérification lui sera envoyé pour confirmer l'ajout.</p>
+        {!otpStep ? (
+          <button
+            onClick={sendInvite}
+            disabled={!phone.trim() || adding}
+            className="w-full text-sm py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+          >
+            {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
+            Envoyer le code de vérification
+          </button>
+        ) : (
+          <div className="space-y-2 rounded-xl border border-accent/30 bg-accent/5 p-3">
+            <p className="text-xs font-medium">
+              Code envoyé à {inviteName ? `${inviteName} (${phone.trim()})` : phone.trim()}. Saisissez le code reçu par le collaborateur :
+            </p>
+            <div className="flex gap-2">
+              <input {...plainProps}
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={otpCode}
+                onChange={e => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="Code à 6 chiffres"
+                className="flex-1 text-sm rounded-xl border border-border bg-background px-3 py-2 tracking-widest focus:outline-none focus:ring-2 focus:ring-accent/40"
+              />
+              <button
+                onClick={addStaff}
+                disabled={otpCode.trim().length < 4 || adding}
+                className="text-sm px-4 py-2 rounded-xl bg-accent text-accent-foreground hover:bg-accent/90 transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                Confirmer
+              </button>
+            </div>
+            <div className="flex items-center gap-3">
+              <button onClick={sendInvite} disabled={adding} className="text-[11px] text-accent hover:underline focus:outline-none">Renvoyer le code</button>
+              <button onClick={() => { setOtpStep(false); setOtpCode(''); }} className="text-[11px] text-muted-foreground hover:underline focus:outline-none">Annuler</button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
