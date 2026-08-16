@@ -4,6 +4,8 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
+import DocTemplatesEditor from './DocTemplatesEditor';
+import { DocTemplate, TplStruct, parseTpl, DEFAULT_STRUCT, composeStruct } from './docTemplates';
 import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X, ShieldCheck, FileText, CheckCircle2, Clock, AlertTriangle } from 'lucide-react';
 import {
   DateRangeBar, presetRange, fmtXof, downloadCsv,
@@ -128,82 +130,17 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const stockLabel = (o: StockOption) => [o.plate, [o.make, o.model].filter(Boolean).join(' '), o.year ?? ''].filter(Boolean).join(' — ');
   const stockById = useMemo(() => new Map(stockOptions.map(o => [o.id, o])), [stockOptions]);
 
-  // ── Sale document templates (invoice + consent form) ──
-  interface DocTemplate { kind: 'invoice' | 'consent'; body: string; isCustom: boolean; updatedAt: string | null; }
+  // ── Sale document templates (shared model; editor lives in DocTemplatesEditor) ──
   const { data: docTemplates = [] } = useQuery<DocTemplate[]>({
     queryKey: ['dealer-doc-templates', dealerId],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/doc-templates`),
     enabled: tab === 'documents' || tab === 'sales',
     staleTime: 60_000,
   });
-  // Structured template: stored as JSON in the same body field; legacy raw-text bodies still work.
-  interface TplStruct { v: 1; title: string; intro: string; conditions: string; signature: string; }
-  const parseTpl = (body: string | undefined): TplStruct | null => {
-    if (!body) return null;
-    try { const j = JSON.parse(body); return j && j.v === 1 && typeof j.title === 'string' ? j as TplStruct : null; } catch { return null; }
-  };
-  const DEFAULT_STRUCT: Record<'invoice' | 'consent', TplStruct> = {
-    invoice: {
-      v: 1,
-      title: 'FACTURE DE VENTE',
-      intro: '',
-      conditions: 'Véhicule vendu en l\u2019état, essayé et accepté par l\u2019acheteur. Aucune reprise après signature.',
-      signature: 'Fait à ____________________, le {{date}}\n\nSignature du vendeur                    Signature de l\u2019acheteur',
-    },
-    consent: {
-      v: 1,
-      title: 'DÉCHARGE ET FORMULAIRE DE CONSENTEMENT',
-      intro: 'Je soussigné(e) {{acheteur}}, joignable au {{acheteur_tel}}, reconnais avoir acheté ce jour, {{date}}, le véhicule décrit ci-dessous auprès de {{concession}}.\n\nJe déclare :\n- avoir inspecté le véhicule et l\u2019accepter dans l\u2019état où il se trouve ;\n- avoir pris connaissance des conditions de la vente ;\n- décharger le vendeur de toute responsabilité postérieure à la livraison, sauf vices cachés prévus par la loi.',
-      conditions: '',
-      signature: 'Fait à ____________________, le {{date}}\n\nSignature de l\u2019acheteur (précédée de « lu et approuvé »)',
-    },
-  };
   const structOf = (kind: 'invoice' | 'consent'): TplStruct | null => {
     const tpl = docTemplates.find(t => t.kind === kind);
     if (tpl?.isCustom) return parseTpl(tpl.body); // null → legacy raw text
     return DEFAULT_STRUCT[kind];
-  };
-  const composeStruct = (st: TplStruct, kind: 'invoice' | 'consent') => [
-    kind === 'invoice' ? `${st.title} N° {{numero}}` : st.title,
-    '',
-    'Date : {{date}}',
-    '',
-    'Client : {{acheteur}}',
-    'Téléphone : {{acheteur_tel}}',
-    'Pièce d\u2019identité : {{piece}}',
-    '',
-    kind === 'invoice' ? 'VÉHICULE VENDU' : 'VÉHICULE CONCERNÉ',
-    'Désignation : {{vehicule}}',
-    'Immatriculation : {{plaque}}',
-    'N° de châssis (VIN) : {{vin}}',
-    'Année : {{annee}} — Couleur : {{couleur}} — Kilométrage : {{kilometrage}} km',
-    '',
-    kind === 'invoice' ? '{{prix_detail}}' : 'Prix : {{prix}} FCFA',
-    ...(st.intro.trim() ? ['', st.intro.trim()] : []),
-    '',
-    kind === 'invoice' ? 'CONDITIONS DE LA VENTE' : 'CONDITIONS PARTICULIÈRES',
-    '{{conditions}}',
-    '',
-    st.signature,
-    '',
-  ].join('\n');
-
-  const [tplDrafts, setTplDrafts] = useState<Record<string, string>>({});
-  const [tplStructDrafts, setTplStructDrafts] = useState<Partial<Record<'invoice' | 'consent', TplStruct>>>({});
-  const saveStructTemplate = async (kind: 'invoice' | 'consent', st: TplStruct) => {
-    await saveTemplate(kind, JSON.stringify(st));
-    setTplStructDrafts(d => { const n = { ...d }; delete n[kind]; return n; });
-  };
-  const [savingTpl, setSavingTpl] = useState<string | null>(null);
-  const saveTemplate = async (kind: 'invoice' | 'consent', body: string | null) => {
-    setSavingTpl(kind);
-    try {
-      await customFetch(`/api/dealers/${dealerId}/doc-templates/${kind}`, { method: 'PUT', body: JSON.stringify({ body }) });
-      toast({ title: body === null ? 'Modèle réinitialisé' : 'Modèle enregistré ✓' });
-      setTplDrafts(d => { const n = { ...d }; delete n[kind]; return n; });
-      qc.invalidateQueries({ queryKey: ['dealer-doc-templates', dealerId] });
-    } catch { toast({ title: 'Échec de l\u2019enregistrement du modèle', variant: 'destructive' }); }
-    setSavingTpl(null);
   };
 
   // ── Per-sale document generation dialog ──
@@ -287,9 +224,9 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   });
   const fillTpl = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
   const composedTplOf = (kind: 'invoice' | 'consent') => {
-    const st = tplStructDrafts[kind] ?? structOf(kind);
+    const st = structOf(kind);
     if (st) return composeStruct(st, kind);
-    return tplDrafts[kind] ?? docTemplates.find(t => t.kind === kind)?.body ?? '';
+    return docTemplates.find(t => t.kind === kind)?.body ?? '';
   };
   const printDocs = (docs: { content: string }[], head: { logo: string; name: string; address: string }) => {
     const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -968,86 +905,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         </div>
       )}
 
-      {tab === 'documents' && (
-        <div className="space-y-4">
-          <div className="bg-muted/60 border border-border rounded-xl p-3 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground mb-1">Modèles de documents de vente</p>
-            <p>Personnalisez la facture de vente et la décharge / formulaire de consentement générés depuis l'onglet Ventes. Les informations de la concession, du client et du véhicule sont insérées automatiquement — vous ne rédigez que les textes ci-dessous. Astuce : vous pouvez utiliser des champs comme <span className="font-mono">{'{{acheteur}}'}</span>, <span className="font-mono">{'{{date}}'}</span> ou <span className="font-mono">{'{{concession}}'}</span> dans vos textes. Pour la facture, <span className="font-mono">{'{{prix_detail}}'}</span> insère le détail TTC / TVA / HT (selon votre taux de TVA), et <span className="font-mono">{'{{prix_ht}}'}</span> / <span className="font-mono">{'{{tva}}'}</span> sont aussi disponibles.</p>
-          </div>
-          {(['invoice', 'consent'] as const).map(kind => {
-            const tpl = docTemplates.find(t => t.kind === kind);
-            const saved = structOf(kind);
-            // Legacy free-text custom template → raw editor fallback
-            if (tpl?.isCustom && !saved) {
-              const draft = tplDrafts[kind] ?? tpl.body;
-              const dirty = tplDrafts[kind] !== undefined && tplDrafts[kind] !== tpl.body;
-              return (
-                <div key={kind} className="bg-card border border-border rounded-xl p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold">{kind === 'invoice' ? 'Facture de vente' : 'Décharge / formulaire de consentement'}</h3>
-                    <span className="text-[10px] text-muted-foreground">Modèle personnalisé (texte libre)</span>
-                  </div>
-                  <textarea value={draft} onChange={e => setTplDrafts(d => ({ ...d, [kind]: e.target.value }))}
-                    rows={14} className="w-full border border-border rounded-lg px-3 py-2 text-xs font-mono bg-background resize-y leading-5" />
-                  <div className="flex gap-2">
-                    <Button size="sm" onClick={() => saveTemplate(kind, draft)} disabled={savingTpl === kind || !dirty}>Enregistrer</Button>
-                    <Button size="sm" variant="outline" onClick={() => saveTemplate(kind, null)} disabled={savingTpl === kind}>Rétablir le modèle par défaut</Button>
-                  </div>
-                </div>
-              );
-            }
-            const st = tplStructDrafts[kind] ?? saved ?? DEFAULT_STRUCT[kind];
-            const setSt = (patch: Partial<TplStruct>) => setTplStructDrafts(d => ({ ...d, [kind]: { ...st, ...patch } }));
-            const dirty = tplStructDrafts[kind] !== undefined && JSON.stringify(tplStructDrafts[kind]) !== JSON.stringify(saved ?? DEFAULT_STRUCT[kind]);
-            return (
-              <div key={kind} className="bg-card border border-border rounded-xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold">{kind === 'invoice' ? 'Facture de vente' : 'Décharge / formulaire de consentement'}</h3>
-                  <span className="text-[10px] text-muted-foreground">{tpl?.isCustom ? 'Modèle personnalisé' : 'Modèle par défaut'}</span>
-                </div>
-                <div className="bg-muted/50 border border-dashed border-border rounded-lg p-2.5 text-[11px] text-muted-foreground">
-                  Remplis automatiquement à la génération : <span className="font-medium text-foreground">votre concession</span> (nom, adresse, logo en en-tête),
-                  le <span className="font-medium text-foreground">client</span>, le <span className="font-medium text-foreground">véhicule</span> (désignation, plaque, VIN, année, couleur, kilométrage),
-                  le <span className="font-medium text-foreground">prix</span>, la <span className="font-medium text-foreground">date</span>{kind === 'invoice' ? <> et le <span className="font-medium text-foreground">n° de facture</span></> : null}.
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Titre du document</label>
-                  <Input value={st.title} onChange={e => setSt({ title: e.target.value })} className="mt-1" />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">{kind === 'invoice' ? 'Texte complémentaire (facultatif)' : 'Déclaration de l\u2019acheteur'}</label>
-                  <textarea value={st.intro} onChange={e => setSt({ intro: e.target.value })}
-                    rows={kind === 'invoice' ? 3 : 7} className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y"
-                    placeholder={kind === 'invoice' ? 'Ex : garantie, mentions légales de la concession…' : ''} />
-                </div>
-                {kind === 'invoice' && (
-                  <div>
-                    <label className="text-[11px] font-semibold text-muted-foreground">Conditions de vente par défaut</label>
-                    <textarea value={st.conditions} onChange={e => setSt({ conditions: e.target.value })}
-                      rows={2} className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y" />
-                    <p className="text-[10px] text-muted-foreground mt-0.5">Pré-remplit le champ « Conditions » à chaque génération ; modifiable vente par vente.</p>
-                  </div>
-                )}
-                <div>
-                  <label className="text-[11px] font-semibold text-muted-foreground">Bloc signatures</label>
-                  <textarea value={st.signature} onChange={e => setSt({ signature: e.target.value })}
-                    rows={3} className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y" />
-                </div>
-                <div className="flex gap-2">
-                  <Button size="sm" onClick={() => saveStructTemplate(kind, st)} disabled={savingTpl === kind || !dirty}>
-                    {savingTpl === kind ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null} Enregistrer
-                  </Button>
-                  {tpl?.isCustom && (
-                    <Button size="sm" variant="outline" onClick={() => { saveTemplate(kind, null); setTplStructDrafts(d => { const n = { ...d }; delete n[kind]; return n; }); }} disabled={savingTpl === kind}>
-                      Rétablir le modèle par défaut
-                    </Button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
+      {tab === 'documents' && <DocTemplatesEditor dealerId={dealerId} showVat={false} />}
 
       {tab === 'expenses' && (
         <div className="space-y-4">

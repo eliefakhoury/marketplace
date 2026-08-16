@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { DealerMarketplaceContent } from '@/pages/DealerMarketplacePage';
 import AccountsPanel from '@/pages/dealer/AccountsPanel';
+import DocTemplatesEditor from '@/pages/dealer/DocTemplatesEditor';
 import StockPanel from './dealer/StockPanel';
 import ReportingPanel from '@/pages/dealer/ReportingPanel';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
@@ -9794,7 +9795,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'compta' | 'rapports' | 'stock';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'docgen' | 'compta' | 'rapports' | 'stock';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
@@ -9826,7 +9827,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 ];
 
 // Sections that belong under the "Vitrine" collapsible group
-const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab'];
+const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab', 'docgen'];
 // Operational sections shown under the "Activité" category
 const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stock', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace', 'compta', 'rapports'];
 // Contenu — blog & guide posts
@@ -14396,7 +14397,7 @@ export default function DealerDashboardPage() {
   const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
-  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','stock','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','compta','rapports'];
+  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','stock','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','docgen','compta','rapports'];
   const [section, setSection] = useState<Section>(() =>
     ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
@@ -14766,6 +14767,17 @@ export default function DealerDashboardPage() {
                       <Sparkles className="w-4 h-4 flex-shrink-0" />
                       <span className="flex-1">My Autolab</span>
                     </button>
+                    {/* Génération de documents — modèles globaux facture / décharge + TVA */}
+                    <button
+                      onClick={() => setSection('docgen')}
+                      className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                        section === 'docgen' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                      }`}
+                      style={portalNavStyle(section === 'docgen')}
+                    >
+                      <FileText className="w-4 h-4 flex-shrink-0" />
+                      <span className="flex-1">Génération de documents</span>
+                    </button>
                     {/* Vitrine marketplace */}
                     <button
                       onClick={() => setSection('marketplace')}
@@ -14917,6 +14929,15 @@ export default function DealerDashboardPage() {
 
           {/* ── COMPTES ── */}
           {section === 'compta' && hasDealer && dealerId && <AccountsPanel dealerId={dealerId} />}
+          {section === 'docgen' && hasDealer && dealerId && (
+            <div className="max-w-3xl space-y-4">
+              <div>
+                <h2 className="text-lg font-bold flex items-center gap-2"><FileText className="w-5 h-5 text-accent" />Génération de documents</h2>
+                <p className="text-sm text-muted-foreground mt-1">Modèles globaux de la facture de vente et de la décharge, et taux de TVA. Ils s’appliquent à tous les documents générés depuis Comptes → Ventes.</p>
+              </div>
+              <DocTemplatesEditor dealerId={dealerId} />
+            </div>
+          )}
           {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} />}
 
           {/* ── FINANCES & RAPPORTS ── */}
