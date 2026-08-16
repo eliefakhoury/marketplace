@@ -28,7 +28,7 @@ import {
   AlignLeft, AlignCenter, AlignRight, Plus, Trash2, Globe, Upload, Play, ChevronUp, ChevronDown, Pencil,
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, AlertTriangle, ArrowUpDown, HelpCircle,
-  Download, FileUp, TrendingUp, Calendar, Minus,
+  Download, FileUp, TrendingUp, Calendar, Minus, KeyRound,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -11483,6 +11483,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
     return b ? `${b.name}${b.city ? ` — ${b.city}` : ''}` : id;
   };
   const [removingId, setRemovingId] = useState<number | null>(null);
+  const [resettingPinId, setResettingPinId] = useState<number | null>(null);
   const [updatingRoleId, setUpdatingRoleId] = useState<number | null>(null);
   const [permEditing, setPermEditing] = useState<number | null>(null); // staffId being edited
   const [tasksOpenFor, setTasksOpenFor] = useState<number | null>(null); // staffId whose tasks panel is open
@@ -11596,6 +11597,22 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
       toast({ title: 'Erreur', variant: 'destructive' });
     }
     setRemovingId(null);
+  };
+
+  const resetStaffPin = async (staffId: number) => {
+    if (!window.confirm('Réinitialiser le code PIN de ce collaborateur ? Il devra en définir un nouveau à sa prochaine connexion.')) return;
+    setResettingPinId(staffId);
+    try {
+      const r = await fetch(`/api/dealers/${dealerId}/staff/${staffId}/pin`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!r.ok) throw new Error();
+      toast({ title: 'Code PIN réinitialisé ✓', description: 'Le collaborateur devra définir un nouveau code à sa prochaine connexion.' });
+    } catch {
+      toast({ title: 'Erreur lors de la réinitialisation', variant: 'destructive' });
+    }
+    setResettingPinId(null);
   };
 
   const openPermEditor = (m: any) => {
@@ -11750,6 +11767,14 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                       className={`text-xs px-2.5 py-1 rounded-lg border transition-colors focus:outline-none flex items-center gap-1 ${tasksOpenFor === m.id ? 'border-accent bg-accent/10 text-accent' : 'border-border text-muted-foreground hover:text-foreground'}`}
                     >
                       <CheckCircle2 className="w-3 h-3" />Tâches
+                    </button>
+                    <button
+                      onClick={() => resetStaffPin(m.id)}
+                      disabled={resettingPinId === m.id}
+                      title="Réinitialiser le code PIN"
+                      className="text-xs px-2 py-1 rounded-lg border border-border text-muted-foreground hover:border-orange-400 hover:text-orange-500 transition-colors focus:outline-none flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {resettingPinId === m.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <KeyRound className="w-3 h-3" />}PIN
                     </button>
                     <button
                       onClick={() => removeStaff(m.id)}
@@ -14173,6 +14198,31 @@ export default function DealerDashboardPage() {
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
   const unreadLeadsCount = 0;
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  // PIN change modal (for non-owner staff)
+  const [showPinChange, setShowPinChange] = useState(false);
+  const [pinChangeStep, setPinChangeStep] = useState<'enter' | 'confirm'>('enter');
+  const [pinChange1, setPinChange1] = useState(['', '', '', '']);
+  const [pinChange2, setPinChange2] = useState(['', '', '', '']);
+  const [pinChangeSaving, setPinChangeSaving] = useState(false);
+  const [pinChangeError, setPinChangeError] = useState('');
+  const pinChangeRefs = React.useRef<(HTMLInputElement | null)[]>([]);
+  const openPinChangeModal = () => {
+    setPinChangeStep('enter'); setPinChange1(['', '', '', '']); setPinChange2(['', '', '', '']); setPinChangeError(''); setShowPinChange(true);
+  };
+  const handlePinChangeSave = async () => {
+    const p1 = pinChange1.join('');
+    const p2 = pinChange2.join('');
+    if (p1 !== p2) { setPinChangeError('Les codes ne correspondent pas.'); setPinChange2(['', '', '', '']); setPinChangeStep('enter'); return; }
+    if (p1.length < 4) { setPinChangeError('Code incomplet.'); return; }
+    setPinChangeSaving(true); setPinChangeError('');
+    try {
+      const r = await (customFetch(`/api/dealers/${dealerId}/staff/me/pin`, { method: 'PUT', body: JSON.stringify({ pin: p1 }) }) as Promise<Response>);
+      if (!r.ok) throw new Error();
+      toast({ title: 'Code PIN mis à jour ✓' });
+      setShowPinChange(false);
+    } catch { setPinChangeError("Erreur lors de l\u2019enregistrement. Réessayez."); }
+    setPinChangeSaving(false);
+  };
   const [uploadingBannerKey, setUploadingBannerKey] = useState<string | null>(null);
 
   const { data: dealer, isLoading } = useGetMyDealer();
@@ -14499,6 +14549,13 @@ export default function DealerDashboardPage() {
                 <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
                 Messages
               </button>
+              {!isOwner && (
+                <button type="button" onClick={openPinChangeModal}
+                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors w-full text-left focus:outline-none mb-0.5">
+                  <KeyRound className="w-3.5 h-3.5 flex-shrink-0" />
+                  Changer mon code PIN
+                </button>
+              )}
               <a
                 href={`/dealers/${(d as any).slug ?? dealerId}/storefront`}
                 target="_blank"
@@ -16858,6 +16915,82 @@ export default function DealerDashboardPage() {
 
         </main>
       </div>
+
+      {/* ── PIN change modal (non-owner staff) ── */}
+      {showPinChange && dealerId && (
+        <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-background/90 backdrop-blur-sm" onClick={e => { if (e.target === e.currentTarget) setShowPinChange(false); }}>
+          <div className="w-full max-w-sm mx-4 rounded-2xl border bg-card shadow-2xl p-8 flex flex-col items-center gap-6">
+            <div className="text-center">
+              <KeyRound className="w-8 h-8 mx-auto mb-2 text-accent" />
+              <h2 className="text-lg font-semibold">
+                {pinChangeStep === 'enter' ? 'Nouveau code PIN' : 'Confirmer le code'}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {pinChangeStep === 'enter' ? 'Choisissez un code à 4 chiffres' : 'Saisissez à nouveau le même code'}
+              </p>
+            </div>
+
+            {/* 4-cell PIN input */}
+            <div className="flex gap-3">
+              {(pinChangeStep === 'enter' ? pinChange1 : pinChange2).map((digit, i) => (
+                <input
+                  key={i}
+                  ref={el => { pinChangeRefs.current[i] = el; }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={digit}
+                  disabled={pinChangeSaving}
+                  className="w-14 h-14 text-center text-2xl font-bold rounded-xl border-2 border-border bg-background focus:outline-none focus:border-accent transition-colors disabled:opacity-50"
+                  onChange={e => {
+                    const v = e.target.value.replace(/\D/g, '').slice(-1);
+                    if (pinChangeStep === 'enter') {
+                      const next = [...pinChange1]; next[i] = v; setPinChange1(next);
+                      if (v && i < 3) pinChangeRefs.current[i + 1]?.focus();
+                      else if (v && i === 3 && next.every(d => d !== '')) {
+                        setPinChangeStep('confirm'); setPinChange2(['', '', '', '']);
+                        setTimeout(() => pinChangeRefs.current[0]?.focus(), 50);
+                      }
+                    } else {
+                      const next = [...pinChange2]; next[i] = v; setPinChange2(next);
+                      if (v && i < 3) pinChangeRefs.current[i + 1]?.focus();
+                      else if (v && i === 3 && next.every(d => d !== '')) handlePinChangeSave();
+                    }
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Backspace') {
+                      const cur = pinChangeStep === 'enter' ? pinChange1 : pinChange2;
+                      if (!cur[i] && i > 0) pinChangeRefs.current[i - 1]?.focus();
+                    }
+                  }}
+                />
+              ))}
+            </div>
+
+            {pinChangeSaving && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
+            {pinChangeError && <p className="text-sm text-destructive text-center">{pinChangeError}</p>}
+
+            <div className="flex gap-3 w-full">
+              <button
+                onClick={() => setShowPinChange(false)}
+                className="flex-1 py-2.5 rounded-xl border border-border text-sm text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
+              >
+                Annuler
+              </button>
+              {pinChangeStep === 'confirm' && (
+                <button
+                  onClick={handlePinChangeSave}
+                  disabled={pinChangeSaving || pinChange2.some(d => !d)}
+                  className="flex-1 py-2.5 rounded-xl bg-accent text-accent-foreground text-sm font-medium hover:bg-accent/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                >
+                  {pinChangeSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  Enregistrer
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -161,11 +161,21 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState('');
   const [attempts, setAttempts] = useState(0);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  const MAX_ATTEMPTS = 5;
 
   // Auto-verify when 4 digits filled
   useEffect(() => {
     if (pin.every(d => d !== '')) handleVerify(pin.join(''));
   }, [pin]);
+
+  const forceLogout = async () => {
+    setLoggingOut(true);
+    try { await customFetch('/api/auth/logout', { method: 'DELETE' }); } catch { /* ignore */ }
+    localStorage.removeItem('automoto_token');
+    window.location.href = '/login';
+  };
 
   const handleVerify = async (code: string) => {
     setVerifying(true);
@@ -178,9 +188,15 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
       if (r.ok) {
         onUnlock();
       } else {
-        setAttempts(a => a + 1);
-        setError('Code incorrect. Réessayez.');
+        const newAttempts = attempts + 1;
+        setAttempts(newAttempts);
         setPin(['', '', '', '']);
+        if (newAttempts >= MAX_ATTEMPTS) {
+          setError('Trop de tentatives. Déconnexion en cours…');
+          setTimeout(forceLogout, 1500);
+        } else {
+          setError(`Code incorrect. ${MAX_ATTEMPTS - newAttempts} tentative${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''} restante${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''}.`);
+        }
       }
     } catch {
       setError('Erreur réseau. Réessayez.');
@@ -209,18 +225,17 @@ function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; use
           <p className="text-xs text-muted-foreground mt-1">Entrez votre code PIN pour continuer</p>
         </div>
 
-        <PinInput value={pin} onChange={setPin} disabled={verifying} />
+        <PinInput value={pin} onChange={setPin} disabled={verifying || loggingOut} />
 
         {verifying && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
-        {error && (
+        {loggingOut && <Loader2 className="w-5 h-5 animate-spin text-destructive" />}
+        {error && !loggingOut && (
           <div className="text-center">
             <p className="text-sm text-destructive">{error}</p>
-            {attempts >= 3 && (
-              <p className="text-xs text-muted-foreground mt-1">
-                Trop de tentatives ? <a href="/login" className="underline">Reconnectez-vous</a>
-              </p>
-            )}
           </div>
+        )}
+        {loggingOut && (
+          <p className="text-sm text-destructive text-center">Déconnexion en cours…</p>
         )}
       </div>
     </div>

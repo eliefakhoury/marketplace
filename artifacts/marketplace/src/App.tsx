@@ -45,6 +45,7 @@ import ComparePage from '@/pages/ComparePage';
 import WantedAdsPage from '@/pages/WantedAdsPage';
 import { lazy, Suspense } from 'react';
 import StaffPinGate from '@/components/StaffPinGate';
+
 const CarValuePage = lazy(() => import('@/pages/CarValuePage'));
 
 const queryClient = new QueryClient({
