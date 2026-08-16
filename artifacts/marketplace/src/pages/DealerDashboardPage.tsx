@@ -10200,13 +10200,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     </div>
   );
 
-  if (!sellerBookings.length) return (
-    <div className="py-20 text-center space-y-3">
-      <CalendarCheck className="w-12 h-12 mx-auto text-muted-foreground/30" />
-      <p className="font-semibold">Aucune demande de rendez-vous</p>
-      <p className="text-sm text-muted-foreground">Les demandes de vos clients apparaîtront ici.</p>
-    </div>
-  );
 
   const statusBadge = (status: string) => {
     if (status === 'confirmed') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmé</span>;
