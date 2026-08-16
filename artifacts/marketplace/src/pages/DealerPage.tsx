@@ -1734,6 +1734,7 @@ export default function DealerPage() {
     const qs = new URLSearchParams({ month });
     if (inlineBookingBranchId) qs.set('branchId', inlineBookingBranchId);
     let cancelled = false;
+    setInlineAvData(null); // clear stale data from the previous month/branch while loading
     fetch(`/api/dealers/${dealerId}/availability?${qs}`)
       .then(r => r.ok ? r.json() : null)
       .then((data: any) => { if (!cancelled && data) setInlineAvData(data); })
@@ -3426,7 +3427,7 @@ export default function DealerPage() {
                   >
                     {loopedListings.map((listing, idx) => (
                       <div key={`${listing.id}-${idx}`} className="flex-shrink-0 pb-3" style={{ width: carouselCardWidth }}>
-                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
+                        <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />
                       </div>
                     ))}
                   </div>
@@ -3507,7 +3508,7 @@ export default function DealerPage() {
                               <div className="flex gap-4 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' } as React.CSSProperties}>
                                 {featured.map(listing => (
                                   <div key={listing.id} className="flex-shrink-0 w-64">
-                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />
+                                    <ListingCard listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />
                                   </div>
                                 ))}
                               </div>
@@ -3516,7 +3517,7 @@ export default function DealerPage() {
                           );
                         })()}
                         <div className={listingsGridClass}>
-                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} t={t} />)}
+                          {pageItems.map(listing => <ListingCard key={listing.id} listing={listing} accentColor={brandCta} accentRadius={brandCtaRadius} accentTextColor={brandCtaTextColor} accentKind={brandCtaKind} accentHover={brandCtaHover} cardRadius={_cardRad} priceStyle={priceTextStyle} priceVariants={priceVariantColors} fromDealerId={dealerId} fromDealerSlug={d.slug} dealerLogoUrl={d.logoUrl} t={t} />)}
                         </div>
                         {totalPages > 1 && (
                           <div className="mt-6 flex items-center justify-center gap-3">
@@ -4390,7 +4391,7 @@ export default function DealerPage() {
                             const _ds = `${_y}-${String(_mo + 1).padStart(2, '0')}-${String(_dn).padStart(2, '0')}`;
                             const _isPast = _ds < _todayS;
                             const _unavail = computeBookingSlots(inlineAvData, _ds) === null;
-                            const _dis = _isPast || _unavail;
+                            const _dis = _isPast || _unavail || !inlineAvData;
                             const _sel = inlineBookingDate === _ds;
                             _cells.push(
                               <button key={_ds} type="button" disabled={_dis}

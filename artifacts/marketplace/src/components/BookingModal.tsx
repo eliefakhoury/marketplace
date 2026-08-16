@@ -93,12 +93,15 @@ export default function BookingModal({
     const qs = new URLSearchParams({ month });
     if (branchId) qs.set('branchId', branchId);
     let cancelled = false;
+    setAvData(null); // clear stale data from the previous month/branch while loading
     fetch(`/api/dealers/${dealerId}/availability?${qs}`)
       .then(r => r.ok ? r.json() : null)
       .then((d: AvailData | null) => { if (!cancelled && d) setAvData(d); })
       .catch(() => {});
     return () => { cancelled = true; };
   }, [dealerId, branchId, `${calMonth.getFullYear()}-${calMonth.getMonth()}`]);
+  // While availability for the displayed month is loading, days must not be selectable
+  const avLoading = !!dealerId && !avData;
 
   // ── Availability helpers ─────────────────────────────────────────────────────
   const hoursMap = useMemo(() => parseHoursMap(avData?.openingHours), [avData?.openingHours]);
@@ -314,7 +317,7 @@ export default function BookingModal({
                     const ds = `${y}-${String(mo + 1).padStart(2, '0')}-${String(dnum).padStart(2, '0')}`;
                     const isPast = ds < today;
                     const unavailable = isDateFullyBlocked(ds);
-                    const disabled = isPast || unavailable;
+                    const disabled = isPast || unavailable || avLoading;
                     const selected = date === ds;
                     cells.push(
                       <button key={ds} type="button" disabled={disabled}

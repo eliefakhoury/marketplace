@@ -3,6 +3,7 @@ import { useLocation } from 'wouter';
 import { MapPin, Calendar, Gauge, Heart, MessageCircle, Loader2, Lock, Fuel, Zap, ShieldCheck, Camera, Scale, Eye } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import ContactModal from '@/components/ContactModal';
 import PriceDisplay from './PriceDisplay';
 import { useAuth } from '@/hooks/useAuth';
 import { useIsSaved, useSaveListing, useUnsaveListing } from '@/hooks/useSavedListings';
@@ -88,6 +89,8 @@ interface ListingCardProps {
   fromDealerId?: number;
   /** Human-readable slug for the dealer — used instead of numeric id in the URL when available */
   fromDealerSlug?: string | null;
+  /** Dealer logo shown top-left of the contact pop-up */
+  dealerLogoUrl?: string | null;
   /** Called when user clicks the quick-view button */
   onQuickView?: (id: number) => void;
   /** Optional translator for fixed UI chrome — supplied by dealer storefront call sites only. Defaults to identity (French). */
@@ -130,7 +133,7 @@ function ModernCtaButton({ label, accentColor, accentHover, onClick, disabled }:
   );
 }
 
-export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, priceStyle, priceVariants, fromDealerId, fromDealerSlug, onQuickView, t = (s) => s }: ListingCardProps) {
+export default function ListingCard({ listing, hideSave = false, accentColor, accentRadius, accentTextColor, accentKind, accentHover, cardRadius, priceStyle, priceVariants, fromDealerId, fromDealerSlug, dealerLogoUrl, onQuickView, t = (s) => s }: ListingCardProps) {
   const [, setLocation] = useLocation();
   const { isAuthenticated, user } = useAuth();
   const { toast } = useToast();
@@ -139,6 +142,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
   const { mutate: unsave, isPending: unsaving } = useUnsaveListing();
   const startConversation = useStartConversation();
   const [contacting, setContacting] = useState(false);
+  const [showContact, setShowContact] = useState(false);
 
   const { addToComparison, removeFromComparison, isInComparison, ids: comparisonIds } = useComparison();
   const inComparison = isInComparison(listing.id);
@@ -148,22 +152,10 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
   // Only suppress the contact button on the main marketplace where the seller would be contacting themselves.
   const isOwner = !fromDealerId && listing.userId != null && user?.id === listing.userId;
 
-  const handleContact = async (e: React.MouseEvent) => {
+  const handleContact = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!isAuthenticated) { setLocation('/login'); return; }
-    setContacting(true);
-    try {
-      const conv = await startConversation.mutateAsync({ data: { listingId: listing.id } });
-      setLocation(`/messages/${conv.id}`);
-    } catch (err: any) {
-      if (err?.status === 403) {
-        setLocation(`/listings/${listing.id}`);
-        return;
-      }
-      toast({ title: t('Erreur'), description: t('Impossible de démarrer la conversation.'), variant: 'destructive' });
-    } finally {
-      setContacting(false);
-    }
+    setShowContact(true);
   };
 
   const mainImage =
@@ -189,6 +181,7 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
   };
 
   return (
+    <>
     <div
       onClick={() => setLocation(fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}?vitrine` : `/listings/${listing.slug || listing.id}`)}
       className="group bg-card rounded-xl border border-border overflow-hidden hover:shadow-lg transition-all duration-300 cursor-pointer flex flex-col h-full"
@@ -535,5 +528,24 @@ export default function ListingCard({ listing, hideSave = false, accentColor, ac
         </button>
       </div>
     </div>
+    {showContact && (
+      <div onClick={e => e.stopPropagation()} className="cursor-default">
+        <ContactModal
+          listingId={listing.id}
+          title={listing.title}
+          listingPath={fromDealerId ? `/dealers/${fromDealerSlug ?? fromDealerId}/annonces/${listing.id}?vitrine` : `/listings/${listing.slug || listing.id}`}
+          logoUrl={dealerLogoUrl}
+          brandPrimary={accentColor}
+          cardRad={cardRadius ?? 0}
+          brandCta={accentColor}
+          brandCtaKind={accentKind === 'ghost' ? 'ghost' : accentKind === 'modern' ? 'modern' : 'solid'}
+          brandCtaRadius={accentRadius ?? undefined}
+          brandCtaTextColor={accentTextColor ?? '#ffffff'}
+          brandCtaHover={accentHover ?? undefined}
+          onClose={() => setShowContact(false)}
+        />
+      </div>
+    )}
+    </>
   );
 }

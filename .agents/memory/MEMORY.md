@@ -40,4 +40,5 @@
 - [Dealer route authz model](dealer-authz-model.md) — hasDealerSection enforces staff permission lists server-side; visibleNav is cosmetic; listings status leak fixed; last-owner guard
 - [Staff onboarding & roles](staff-onboarding.md) — OTP-consent add flow, branch column, staff_role enum values must be synced to prod DB
 - [Branch / head-office location model](branch-locations.md) — head office isn't in branches JSON; `__main__` sentinel for chips/staff/blocked slots; null branchId = global block
+- [Booking & contact pop-ups](booking-contact-popups.md) — slot chips need interval-overlap block checks; clear avData on month/branch change; 403 IDENTITY_NOT_VERIFIED must route to listing page
 - [Dealer blocked slots](dealer-blocked-slots.md) — dealer_blocked_slots table; routes GET/POST/DELETE /dealers/:id/blocked-slots; calendar IIFE must be replaced with line-range Python rewrite (string match fails on indentation)
