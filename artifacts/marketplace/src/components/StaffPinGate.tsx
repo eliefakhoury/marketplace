@@ -154,12 +154,12 @@ function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staff
         </p>
 
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/account')}
           disabled={saving}
           className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
           data-testid="button-pin-setup-exit-personal"
         >
-          Retour à mon espace personnel
+          Retour à mon compte
         </button>
       </div>
     </div>
@@ -221,7 +221,7 @@ function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: nu
   const [, navigate] = useLocation();
   const exitToPersonal = () => {
     setLoggingOut(true);
-    navigate('/');
+    navigate('/account');
   };
 
   const handleVerify = async (code: string) => {
@@ -241,7 +241,7 @@ function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: nu
         setAttempts(newAttempts);
         setPin(['', '', '', '']);
         if (newAttempts >= MAX_ATTEMPTS) {
-          setError('Trop de tentatives. Retour à votre espace personnel…');
+          setError('Trop de tentatives. Retour à votre compte…');
           setTimeout(exitToPersonal, 1500);
         } else {
           setError(`Code incorrect. ${MAX_ATTEMPTS - newAttempts} tentative${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''} restante${MAX_ATTEMPTS - newAttempts > 1 ? 's' : ''}.`);
@@ -325,7 +325,7 @@ function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: nu
               </div>
             )}
             {loggingOut && (
-              <p className="text-sm text-destructive text-center">Retour à votre espace personnel…</p>
+              <p className="text-sm text-destructive text-center">Retour à votre compte…</p>
             )}
 
             <button
@@ -345,7 +345,7 @@ function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: nu
           className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
           data-testid="button-pin-exit-personal"
         >
-          Retour à mon espace personnel
+          Retour à mon compte
         </button>
       </div>
     </div>
