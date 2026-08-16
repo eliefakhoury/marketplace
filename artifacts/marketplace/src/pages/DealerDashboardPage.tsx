@@ -10209,111 +10209,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   });
   const [statementLoading, setStatementLoading] = React.useState(false);
 
-  if (loading) return (
-    <div className="flex justify-center py-16">
-      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
-    </div>
-  );
-
-
-  const statusBadge = (status: string) => {
-    if (status === 'confirmed') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmé</span>;
-    if (status === 'cancelled') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">Annulé</span>;
-    return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
-  };
-
-  const BookingCard = ({ b }: { b: any }) => {
-    const dt = new Date(b.scheduledAt);
-    const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-    const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
-    const buyerPhone = b.buyer?.phone;
-    return (
-      <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            {b.listingId ? (
-              <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm leading-snug hover:underline text-foreground">{subject}</a>
-            ) : (
-              <p className="font-semibold text-sm leading-snug">{subject}</p>
-            )}
-            <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
-          </div>
-          {statusBadge(b.status)}
-        </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
-          <span className="capitalize">{dateStr} à {timeStr}</span>
-        </div>
-        {buyerPhone && (
-          <div className="flex items-center gap-2">
-            <a href={`tel:${buyerPhone}`}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
-              <Phone className="w-3 h-3" /> {buyerPhone}
-            </a>
-          </div>
-        )}
-        {b.note && (
-          <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
-        )}
-        {b.sellerNote && (
-          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
-            <span className="font-semibold">Note interne :</span> {b.sellerNote}
-          </p>
-        )}
-        {b.status === 'pending' && (
-          <div className="space-y-2 pt-1">
-            {confirmNoteId === b.id ? (
-              <div className="space-y-2">
-                <textarea {...proseProps}
-                  value={confirmNote}
-                  onChange={e => setConfirmNote(e.target.value)}
-                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
-                  placeholder="Note de confirmation (optionnel, visible par l'acheteur)…"
-                  rows={2}
-                  className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
-                />
-                <div className="flex gap-2">
-                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
-                    onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
-                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-                    Confirmer
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
-                  onClick={() => setConfirmNoteId(b.id)}>
-                  <CheckCircle className="w-3 h-3 mr-1" /> Confirmer
-                </Button>
-                <Button size="sm" variant="outline"
-                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
-                  disabled={updating === b.id}
-                  onClick={() => updateStatus(b.id, 'cancelled')}>
-                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
-                  Annuler
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-        {b.status === 'confirmed' && (
-          <div className="flex gap-2 pt-1">
-            <Button size="sm" variant="outline"
-              className="flex-1 h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-              disabled={updating === b.id}
-              onClick={() => updateStatus(b.id, 'cancelled')}>
-              {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-              Marquer terminé
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  };
-
   const handleDownloadStatement = React.useCallback(async () => {
     if (!dealerId) return;
     setStatementLoading(true);
@@ -10642,6 +10537,111 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
       setStatementLoading(false);
     }
   }, [dealerId, statementMonth, toast]);
+  if (loading) return (
+    <div className="flex justify-center py-16">
+      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+
+  const statusBadge = (status: string) => {
+    if (status === 'confirmed') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmé</span>;
+    if (status === 'cancelled') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">Annulé</span>;
+    return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
+  };
+
+  const BookingCard = ({ b }: { b: any }) => {
+    const dt = new Date(b.scheduledAt);
+    const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
+    const buyerPhone = b.buyer?.phone;
+    return (
+      <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            {b.listingId ? (
+              <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm leading-snug hover:underline text-foreground">{subject}</a>
+            ) : (
+              <p className="font-semibold text-sm leading-snug">{subject}</p>
+            )}
+            <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
+          </div>
+          {statusBadge(b.status)}
+        </div>
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
+          <span className="capitalize">{dateStr} à {timeStr}</span>
+        </div>
+        {buyerPhone && (
+          <div className="flex items-center gap-2">
+            <a href={`tel:${buyerPhone}`}
+              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+              <Phone className="w-3 h-3" /> {buyerPhone}
+            </a>
+          </div>
+        )}
+        {b.note && (
+          <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
+        )}
+        {b.sellerNote && (
+          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+            <span className="font-semibold">Note interne :</span> {b.sellerNote}
+          </p>
+        )}
+        {b.status === 'pending' && (
+          <div className="space-y-2 pt-1">
+            {confirmNoteId === b.id ? (
+              <div className="space-y-2">
+                <textarea {...proseProps}
+                  value={confirmNote}
+                  onChange={e => setConfirmNote(e.target.value)}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
+                  placeholder="Note de confirmation (optionnel, visible par l'acheteur)…"
+                  rows={2}
+                  className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                />
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                    onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    Confirmer
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                  onClick={() => setConfirmNoteId(b.id)}>
+                  <CheckCircle className="w-3 h-3 mr-1" /> Confirmer
+                </Button>
+                <Button size="sm" variant="outline"
+                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id}
+                  onClick={() => updateStatus(b.id, 'cancelled')}>
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Annuler
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {b.status === 'confirmed' && (
+          <div className="flex gap-2 pt-1">
+            <Button size="sm" variant="outline"
+              className="flex-1 h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+              disabled={updating === b.id}
+              onClick={() => updateStatus(b.id, 'cancelled')}>
+              {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+              Marquer terminé
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
 
 
   // Who booked: the dealership (orange) or the client (blue)
