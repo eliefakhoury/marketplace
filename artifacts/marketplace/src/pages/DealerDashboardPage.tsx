@@ -21,7 +21,7 @@ import {
   useAdminEndPromo,
 } from '@workspace/api-client-react';
 import {
-  ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText, GripVertical,
+  ChevronLeft, ChevronRight, Camera, Loader2, Building2, MapPin, Phone, Mail, FileText, BookOpen, GripVertical,
   ExternalLink, Settings2, Zap, ZapOff, Tag, TrendingDown, RotateCcw,
   CheckCircle, CheckCircle2, XCircle, Clock, Eye, EyeOff, BarChart2, Edit2, Check, X,
   Image, User, LayoutDashboard, Car, ShieldCheck, Star, Palette, Type,
@@ -5033,7 +5033,7 @@ function PageBottomSectionsEditor({ dealerId, pageKey, displayOptions }: {
   );
 }
 
-function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void; initialPage?: string }) {
+function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { dealerId: number; dealer: any; onNavigate: (s: Section) => void; initialPage?: string; onlyTab?: string }) {
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -6177,7 +6177,9 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage }: { dealerId: 
     } catch { return SYSTEM_PAGES.map(p => p.tab); }
   })();
   const [sysOrder, setSysOrder] = useState<string[]>(savedSysOrder);
-  const orderedSystemPages = sysOrder.map(tab => SYSTEM_PAGES.find(p => p.tab === tab)!).filter(Boolean);
+  const orderedSystemPages = (onlyTab
+    ? SYSTEM_PAGES.filter(p => p.tab === onlyTab)
+    : sysOrder.map(tab => SYSTEM_PAGES.find(p => p.tab === tab)!).filter(Boolean));
 
   const [customOrder, setCustomOrder] = useState<number[]>([]);
   useEffect(() => {
@@ -9780,7 +9782,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
@@ -9799,6 +9801,9 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'content',     label: 'Contenu',          icon: Newspaper },
   { id: 'domaine',     label: 'Domaine',          icon: Globe },
   { id: 'seo',         label: 'SEO',              icon: Search },
+  // Contenu — blog & guides
+  { id: 'blog',        label: 'Blog',             icon: FileText },
+  { id: 'guide',       label: 'Guides',           icon: BookOpen },
   // Équipe / Abonnement
   { id: 'membres',     label: 'Membres',          icon: Users },
   { id: 'forfait',     label: 'Forfait',          icon: CreditCard },
@@ -9809,6 +9814,8 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
 // Operational sections shown under the "Activité" category
 const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
+// Contenu — blog & guide posts
+const CONTENT_SECTIONS: Section[] = ['blog', 'guide'];
 // Team / subscription categories
 const TEAM_SECTIONS: Section[] = ['membres'];
 const SUBSCRIPTION_SECTIONS: Section[] = ['forfait'];
@@ -14192,16 +14199,13 @@ export default function DealerDashboardPage() {
   const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
+  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide'];
   const [section, setSection] = useState<Section>(() =>
-    (['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
-      ? initialSection as Section
-      : 'dashboard'
+    ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() =>
     SETTINGS_SECTIONS.includes(
-      (['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace'] as Section[]).includes(initialSection as Section)
-        ? initialSection as Section
-        : 'vitrine'
+      ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'vitrine'
     )
   );
   const [vitrinePubOpen, setVitrinePubOpen] = useState<boolean>(true);
@@ -14362,9 +14366,10 @@ export default function DealerDashboardPage() {
     return staffPermissions.includes(n.id);
   });
 
-  // Pre-computed nav groups for the sidebar (Activité / Vitrine / Équipe / Abonnement)
+  // Pre-computed nav groups for the sidebar (Activité / Contenu / Vitrine / Équipe / Abonnement)
   const sidebarSettingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
   const sidebarOperationalNav = visibleNav.filter(n => ACTIVITY_SECTIONS.includes(n.id));
+  const sidebarContentNav     = visibleNav.filter(n => CONTENT_SECTIONS.includes(n.id));
   const sidebarTeamNav        = visibleNav.filter(n => TEAM_SECTIONS.includes(n.id));
   const sidebarSubNav         = visibleNav.filter(n => SUBSCRIPTION_SECTIONS.includes(n.id));
   const sidebarAdminNav       = visibleNav.filter(n => n.adminOnly);
@@ -14442,6 +14447,26 @@ export default function DealerDashboardPage() {
                   </button>
                 ))}
                 <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
+              </>
+            )}
+
+            {/* ── Contenu category (Blog / Guides) ── */}
+            {sidebarContentNav.length > 0 && (
+              <>
+                <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
+                <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Contenu</p>
+                {sidebarContentNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                  </button>
+                ))}
               </>
             )}
 
@@ -16003,6 +16028,16 @@ export default function DealerDashboardPage() {
           {/* ── PAGES ── */}
           {section === 'pages' && hasDealer && (
             <PagesEditor dealerId={dealerId!} dealer={d} onNavigate={setSection} initialPage={initialPage} />
+          )}
+
+          {/* ── BLOG ── */}
+          {section === 'blog' && hasDealer && (
+            <PagesEditor dealerId={dealerId!} dealer={d} onNavigate={setSection} initialPage="blog" onlyTab="blog" />
+          )}
+
+          {/* ── GUIDES ── */}
+          {section === 'guide' && hasDealer && (
+            <PagesEditor dealerId={dealerId!} dealer={d} onNavigate={setSection} initialPage="guide" onlyTab="guide" />
           )}
 
           {/* ── PROFIL ── */}
