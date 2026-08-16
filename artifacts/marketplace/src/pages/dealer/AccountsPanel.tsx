@@ -4,12 +4,17 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X } from 'lucide-react';
+import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X, ShieldCheck } from 'lucide-react';
 import {
   DateRangeBar, presetRange, fmtXof, downloadCsv,
   EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS, uploadReceiptImage,
   type RangePreset, type DateRange,
 } from './DealerFinanceShared';
+
+interface AuditEntry {
+  id: number; actorName: string | null; action: string; entity: string; entityId: number | null;
+  details: string; createdAt: string;
+}
 
 interface Expense {
   id: number; category: string; label: string; amount: number; date: string; note: string | null; receiptUrl: string | null;
@@ -22,6 +27,14 @@ interface Invoice {
   currency: string; vatRate: number; net: number; taxAmount: number; gross: number;
 }
 
+const AUDIT_ACTION_LABELS: Record<string, string> = {
+  created: 'Création', updated: 'Modification', deleted: 'Suppression', sold: 'Vente',
+};
+const AUDIT_ACTION_STYLES: Record<string, string> = {
+  created: 'bg-green-100 text-green-700', updated: 'bg-amber-100 text-amber-700',
+  deleted: 'bg-red-100 text-red-700', sold: 'bg-blue-100 text-blue-700',
+};
+
 const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '' };
 
 export default function AccountsPanel({ dealerId }: { dealerId: number }) {
@@ -30,7 +43,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
 
   const [preset, setPreset] = useState<RangePreset>('month');
   const [range, setRange] = useState<DateRange>(() => presetRange('month'));
-  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices'>('sales');
+  const [tab, setTab] = useState<'sales' | 'expenses' | 'invoices' | 'audit'>('sales');
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('all');
 
@@ -52,6 +65,11 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     enabled: !!dealerId,
   });
   const invoices = invoiceData?.invoices ?? [];
+  const { data: audit = [], isLoading: auditLoading } = useQuery<AuditEntry[]>({
+    queryKey: ['dealer-audit', dealerId, range.start, range.end],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/audit${qs}`),
+    enabled: !!dealerId && tab === 'audit',
+  });
 
   // ── Expense add/edit form ──
   const [form, setForm] = useState(emptyForm);
@@ -101,6 +119,10 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     !q || (PAYMENT_TYPE_LABELS[i.type] ?? i.type).toLowerCase().includes(q) || (i.reference ?? '').toLowerCase().includes(q)
   ), [invoices, q]);
 
+  const filteredAudit = useMemo(() => audit.filter(a =>
+    !q || a.details.toLowerCase().includes(q) || (a.actorName ?? '').toLowerCase().includes(q)
+  ), [audit, q]);
+
   // ── Totals ──
   const totalSales    = useMemo(() => sales.reduce((a, sl) => a + sl.price, 0), [sales]);
   const totalExpenses = useMemo(() => expenses.reduce((a, e) => a + e.amount, 0), [expenses]);
@@ -122,6 +144,10 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       downloadCsv(`depenses-${range.start}-${range.end}.csv`,
         ['Date', 'Catégorie', 'Libellé', 'Montant (XOF)', 'Note'],
         filteredExpenses.map(e => [e.date, EXPENSE_CATEGORY_LABELS[e.category] ?? e.category, e.label, e.amount, e.note]));
+    } else if (tab === 'audit') {
+      downloadCsv(`journal-${range.start}-${range.end}.csv`,
+        ['Date et heure', 'Par', 'Action', 'Détails'],
+        filteredAudit.map(a => [new Date(a.createdAt).toLocaleString('fr-FR'), a.actorName, AUDIT_ACTION_LABELS[a.action] ?? a.action, a.details]));
     } else {
       downloadCsv(`factures-${range.start}-${range.end}.csv`,
         ['Date', 'Type', 'Référence', 'Fournisseur', 'Net (XOF)', `TVA ${invoiceData?.vatRate ?? 18}% (XOF)`, 'Brut (XOF)'],
@@ -129,7 +155,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     }
   };
 
-  const loading = tab === 'sales' ? salesLoading : tab === 'expenses' ? expLoading : invLoading;
+  const loading = tab === 'sales' ? salesLoading : tab === 'expenses' ? expLoading : tab === 'audit' ? auditLoading : invLoading;
 
   return (
     <div className="space-y-5">
@@ -189,7 +215,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       {/* Tabs + search */}
       <div className="flex flex-wrap items-center gap-3 border-b border-border">
         <div className="flex gap-1.5">
-          {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['invoices', 'Factures automatiques']] as const).map(([id, label]) => (
+          {([['sales', 'Ventes'], ['expenses', 'Dépenses'], ['invoices', 'Factures automatiques'], ['audit', 'Journal']] as const).map(([id, label]) => (
             <button key={id} onClick={() => setTab(id)}
               className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
                 tab === id ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -359,6 +385,48 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'audit' && (
+        <div className="space-y-3">
+          <div className="flex items-start gap-2 text-xs text-muted-foreground bg-muted/60 border border-border rounded-lg px-3 py-2">
+            <ShieldCheck className="w-4 h-4 text-green-600 flex-shrink-0 mt-0.5" />
+            <span>Journal inviolable : chaque création, modification, suppression et vente est enregistrée automatiquement avec l'auteur, la date et l'heure. Ces entrées ne peuvent être ni modifiées ni supprimées.</span>
+          </div>
+          <div className="bg-card border border-border rounded-xl overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5 whitespace-nowrap">Date et heure</th>
+                  <th className="px-4 py-2.5">Par</th>
+                  <th className="px-4 py-2.5">Action</th>
+                  <th className="px-4 py-2.5">Détails</th>
+                </tr>
+              </thead>
+              <tbody>
+                {auditLoading ? (
+                  <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+                ) : filteredAudit.length === 0 ? (
+                  <tr><td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">Aucune activité sur cette période.</td></tr>
+                ) : filteredAudit.map(a => (
+                  <tr key={a.id} className="border-b border-border/50 last:border-0 align-top">
+                    <td className="px-4 py-2.5 whitespace-nowrap text-muted-foreground">
+                      {new Date(a.createdAt).toLocaleDateString('fr-FR')}
+                      <span className="block text-[11px]">{new Date(a.createdAt).toLocaleTimeString('fr-FR')}</span>
+                    </td>
+                    <td className="px-4 py-2.5 whitespace-nowrap font-medium">{a.actorName ?? '—'}</td>
+                    <td className="px-4 py-2.5">
+                      <span className={`inline-block text-[11px] font-semibold rounded-full px-2 py-0.5 ${AUDIT_ACTION_STYLES[a.action] ?? 'bg-muted text-foreground'}`}>
+                        {AUDIT_ACTION_LABELS[a.action] ?? a.action}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">{a.details}</td>
                   </tr>
                 ))}
               </tbody>

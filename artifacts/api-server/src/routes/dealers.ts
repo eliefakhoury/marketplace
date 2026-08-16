@@ -3,7 +3,7 @@ import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -2819,6 +2819,23 @@ function parseDateRange(req: any, res: any): { start: string | null; end: string
   return { start, end };
 }
 
+/** Append an immutable audit-trail entry for the accounting section. Failures are logged, never fatal. */
+async function logFinanceAudit(dealerId: number, actor: { id: number; name?: string | null; phone?: string | null }, action: string, entity: string, entityId: number | null, details: string): Promise<void> {
+  try {
+    await db.insert(dealerFinanceAuditTable).values({
+      dealerId,
+      actorUserId: actor.id,
+      actorName: actor.name || actor.phone || `Utilisateur #${actor.id}`,
+      action,
+      entity,
+      entityId,
+      details: details.slice(0, 1000),
+    });
+  } catch (err) {
+    console.error("[finance-audit] failed to write entry:", err);
+  }
+}
+
 // GET /dealers/:dealerId/accounting/expenses?startDate&endDate&category
 router.get("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
@@ -2862,6 +2879,8 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
     receiptUrl: receiptVal ?? null,
     createdBy: user.id,
   }).returning();
+  await logFinanceAudit(dealer.id, user, "created", "expense", row.id,
+    `Dépense créée : ${row.label} — ${row.amount} XOF (${row.category}, ${row.date})`);
   res.status(201).json(row);
 });
 
@@ -2899,10 +2918,24 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
   }
   if (note !== undefined) patch.note = typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null;
   if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
+  const [before] = await db.select().from(dealerExpensesTable)
+    .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id))).limit(1);
   const [row] = await db.update(dealerExpensesTable).set(patch)
     .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
     .returning();
   if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
+  const user2 = (req as AuthenticatedRequest).user;
+  const changes: string[] = [];
+  if (before) {
+    if (patch.label !== undefined && before.label !== row.label) changes.push(`libellé « ${before.label} » → « ${row.label} »`);
+    if (patch.amount !== undefined && before.amount !== row.amount) changes.push(`montant ${before.amount} → ${row.amount} XOF`);
+    if (patch.category !== undefined && before.category !== row.category) changes.push(`catégorie ${before.category} → ${row.category}`);
+    if (patch.date !== undefined && before.date !== row.date) changes.push(`date ${before.date} → ${row.date}`);
+    if (patch.note !== undefined && (before.note ?? "") !== (row.note ?? "")) changes.push("note modifiée");
+    if (patch.receiptUrl !== undefined && (before.receiptUrl ?? "") !== (row.receiptUrl ?? "")) changes.push(row.receiptUrl ? "reçu joint" : "reçu retiré");
+  }
+  await logFinanceAudit(dealer.id, user2, "updated", "expense", row.id,
+    `Dépense modifiée : ${row.label}${changes.length ? " — " + changes.join(", ") : ""}`);
   res.json(row);
 });
 
@@ -2916,6 +2949,9 @@ router.delete("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, 
     .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
     .returning();
   if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
+  const user3 = (req as AuthenticatedRequest).user;
+  await logFinanceAudit(dealer.id, user3, "deleted", "expense", row.id,
+    `Dépense supprimée : ${row.label} — ${row.amount} XOF (${row.category}, ${row.date})`);
   res.json({ ok: true });
 });
 
@@ -2935,6 +2971,25 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
     .from(listingsTable)
     .where(and(...conds))
     .orderBy(desc(listingsTable.soldAt));
+  res.json(rows);
+});
+
+// GET /dealers/:dealerId/accounting/audit?startDate&endDate
+// Read-only, append-only audit trail of every accounting action.
+// The table is protected by a database trigger that rejects UPDATE/DELETE.
+router.get("/dealers/:dealerId/accounting/audit", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const conds = [eq(dealerFinanceAuditTable.dealerId, dealer.id)];
+  if (start) conds.push(gte(dealerFinanceAuditTable.createdAt, new Date(`${start}T00:00:00Z`)));
+  if (end)   conds.push(lte(dealerFinanceAuditTable.createdAt, new Date(`${end}T23:59:59.999Z`)));
+  const rows = await db.select().from(dealerFinanceAuditTable)
+    .where(and(...conds))
+    .orderBy(desc(dealerFinanceAuditTable.createdAt))
+    .limit(500);
   res.json(rows);
 });
 

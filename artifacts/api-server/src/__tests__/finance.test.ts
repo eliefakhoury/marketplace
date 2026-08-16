@@ -13,6 +13,7 @@ import {
   db,
   dealersTable,
   dealerExpensesTable,
+  dealerFinanceAuditTable,
   listingsTable,
   paymentsTable,
   sessionsTable,
@@ -231,5 +232,59 @@ describe("Dealer finance classification invariant", () => {
       .get(`/api/dealers/${dealer.id}/accounting/expenses${RANGE}`)
       .set("Authorization", `Bearer ${strangerSession.token}`);
     expect(forbidden.status).toBe(403);
+  });
+});
+
+describe("Immutable accounting audit trail", () => {
+  it("logs expense create/update/delete with actor and timestamps; entries cannot be altered", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+
+    // Create, update, delete an expense through the API
+    const created = await request(app)
+      .post(`/api/dealers/${dealer.id}/accounting/expenses`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ category: "rent", label: "Loyer garage", amount: 200_000, date: "2026-06-05" });
+    expect(created.status).toBe(201);
+    const expenseId = created.body.id;
+
+    await request(app)
+      .patch(`/api/dealers/${dealer.id}/accounting/expenses/${expenseId}`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ amount: 250_000 });
+
+    await request(app)
+      .delete(`/api/dealers/${dealer.id}/accounting/expenses/${expenseId}`)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    // Audit endpoint returns all three entries, newest first, with actor + timestamp
+    const audit = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/audit${RANGE.replace("endDate=2026-06-30", "endDate=2099-12-31").replace("startDate=2026-06-01", "startDate=2000-01-01")}`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(audit.status).toBe(200);
+    const actions = audit.body.map((a: { action: string }) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(["created", "updated", "deleted"]));
+    for (const entry of audit.body) {
+      expect(entry.actorUserId).toBe(owner.id);
+      expect(entry.actorName).toBeTruthy();
+      expect(new Date(entry.createdAt).getTime()).toBeGreaterThan(0);
+    }
+    const updatedEntry = audit.body.find((a: { action: string }) => a.action === "updated");
+    expect(updatedEntry.details).toContain("200000");
+    expect(updatedEntry.details).toContain("250000");
+
+    // The DB trigger rejects any UPDATE or DELETE on audit rows
+    const [row] = await db.select().from(dealerFinanceAuditTable)
+      .where(eq(dealerFinanceAuditTable.dealerId, dealer.id)).limit(1);
+    await expect(
+      db.update(dealerFinanceAuditTable).set({ details: "tampered" }).where(eq(dealerFinanceAuditTable.id, row.id)),
+    ).rejects.toThrow(/append-only|Failed query/);
+    await expect(
+      db.delete(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.id, row.id)),
+    ).rejects.toThrow(/append-only|Failed query/);
+    // Cleanup happens via dealer cascade delete in afterEach (allowed by design).
   });
 });

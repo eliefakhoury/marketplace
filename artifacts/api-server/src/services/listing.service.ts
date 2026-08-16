@@ -11,7 +11,7 @@
  */
 import { logger } from "../lib/logger";
 import { slugify } from "../lib/slugify";
-import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable, carWantedAdsTable } from "@workspace/db";
+import { db, dealerOffersTable, dealersTable, procurationsTable, usersTable, conversationsTable, carWantedAdsTable, dealerFinanceAuditTable } from "@workspace/db";
 import { eq, inArray, and, gte } from "drizzle-orm";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import { ObjectStorageService } from "../lib/objectStorage";
@@ -255,6 +255,24 @@ export async function markListingSold(
     throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
   }
   const sold = await updateListing(listingId, { status: "sold", isFeatured: false, soldAt: new Date(), soldPrice: soldPrice ?? null });
+
+  // Immutable accounting audit entry for dealer sales
+  if (existing.dealerId != null) {
+    try {
+      const [actor] = await db.select({ name: usersTable.name, phone: usersTable.phone }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+      await db.insert(dealerFinanceAuditTable).values({
+        dealerId: existing.dealerId,
+        actorUserId: userId,
+        actorName: actor?.name || actor?.phone || `Utilisateur #${userId}`,
+        action: "sold",
+        entity: "sale",
+        entityId: listingId,
+        details: `Véhicule vendu : ${existing.title ?? "Annonce #" + listingId} — ${soldPrice ?? existing.price} XOF${soldPrice != null && soldPrice !== existing.price ? ` (prix affiché ${existing.price} XOF)` : ""}`,
+      });
+    } catch (err) {
+      console.error("[finance-audit] failed to log sale:", err);
+    }
+  }
 
   // Notify users who saved this listing that it has been sold
   try {

@@ -43,3 +43,4 @@
 - [Booking & contact pop-ups](booking-contact-popups.md) — slot chips need interval-overlap block checks; clear avData on month/branch change; 403 IDENTITY_NOT_VERIFIED must route to listing page
 - [Dealer finance modules](dealer-finance-modules.md) — platform payments are dealer SPEND not revenue; revenue = sold listings; dealer_expenses DDL in lib/db/sql/ (drizzle push blocked); sections compta/rapports
 - [Dealer blocked slots](dealer-blocked-slots.md) — dealer_blocked_slots table; routes GET/POST/DELETE /dealers/:id/blocked-slots; calendar IIFE must be replaced with line-range Python rewrite (string match fails on indentation)
+- [Immutable finance audit log](finance-audit-log.md) — append-only trigger allows only FK-cascade deletes (pg_trigger_depth>1); zero-row DML never fires row triggers

@@ -17,3 +17,31 @@ CREATE INDEX IF NOT EXISTS idx_dealer_expenses_dealer_date ON dealer_expenses (d
 
 -- listings: actual negotiated sale price (nullable, falls back to asking price)
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS sold_price integer;
+
+-- Append-only audit trail for the dealer accounting section
+CREATE TABLE IF NOT EXISTS dealer_finance_audit (
+  id serial PRIMARY KEY,
+  dealer_id integer NOT NULL REFERENCES dealers(id) ON DELETE CASCADE,
+  actor_user_id integer,
+  actor_name text,
+  action text NOT NULL,
+  entity text NOT NULL,
+  entity_id integer,
+  details text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_finance_audit_dealer_created ON dealer_finance_audit (dealer_id, created_at);
+CREATE OR REPLACE FUNCTION forbid_finance_audit_mutation() RETURNS trigger AS $$
+BEGIN
+  -- Allow deletes coming from FK cascades (dealer account removal); those run
+  -- inside the referential-integrity trigger, so pg_trigger_depth() > 1.
+  IF TG_OP = 'DELETE' AND pg_trigger_depth() > 1 THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'dealer_finance_audit is append-only: % not allowed', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS dealer_finance_audit_immutable ON dealer_finance_audit;
+CREATE TRIGGER dealer_finance_audit_immutable
+  BEFORE UPDATE OR DELETE ON dealer_finance_audit
+  FOR EACH ROW EXECUTE FUNCTION forbid_finance_audit_mutation();
