@@ -13317,36 +13317,66 @@ export default function DealerDashboardPage() {
   return (
     <div className="min-h-screen bg-background flex flex-col">
 
-      {/* ── Top bar ── */}
-      <div className="bg-[#040e24] text-white flex-shrink-0">
-        <div className="max-w-[1400px] mx-auto px-4 py-3 flex items-center gap-3">
-          <button
-            onClick={() => window.history.back()}
-            className="p-1.5 rounded-lg hover:bg-white/10 transition-colors focus:outline-none"
-            aria-label="Retour"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <div className="w-8 h-8 rounded-lg bg-white/10 overflow-hidden flex-shrink-0 flex items-center justify-center text-white font-bold text-xs">
-            {d?.logoUrl
-              ? <img src={d.logoUrl} alt="" className="w-full h-full object-cover" />
-              : d?.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) ?? 'C'
-            }
-          </div>
-          <div className="flex-1 min-w-0">
-            <h1 className="font-semibold text-sm leading-tight">Espace concessionnaire</h1>
-            {d?.name && <p className="text-xs text-white/60 truncate">{d.name}</p>}
-          </div>
-          {d && (
-            <a
-              href={`/dealers/${dealerId}`}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 text-xs text-white/70 hover:text-white transition-colors flex-shrink-0"
+      {/* ── Top bar: modern dashboard hero ── */}
+      <div className="relative overflow-hidden bg-gradient-to-r from-[#040e24] via-[#0a1a3d] to-[#040e24] text-white flex-shrink-0">
+        {/* Decorative car silhouettes */}
+        <Car className="absolute -right-4 -bottom-6 w-40 h-40 text-white/[0.04] rotate-[-8deg] pointer-events-none" />
+        <Car className="absolute right-36 -top-8 w-24 h-24 text-white/[0.03] rotate-[10deg] pointer-events-none hidden lg:block" />
+        <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-accent/60 to-transparent pointer-events-none" />
+
+        <div className="relative max-w-[1400px] mx-auto px-4 pt-3 pb-4">
+          {/* Row 1: identity + actions */}
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => window.history.back()}
+              className="p-1.5 rounded-lg hover:bg-white/10 transition-colors focus:outline-none"
+              aria-label="Retour"
             >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Voir ma vitrine</span>
-            </a>
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-white/15 to-white/5 ring-1 ring-white/20 overflow-hidden flex-shrink-0 flex items-center justify-center text-white font-bold text-sm shadow-lg">
+              {d?.logoUrl
+                ? <img src={d.logoUrl} alt="" className="w-full h-full object-cover" />
+                : d?.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) ?? 'C'
+              }
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-accent/90 leading-tight">Espace concessionnaire</p>
+              <h1 className="font-bold text-base sm:text-lg leading-tight truncate">{d?.name ?? 'Ma concession'}</h1>
+            </div>
+            {d && (
+              <a
+                href={`/dealers/${dealerId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center gap-1.5 text-xs font-medium bg-white/10 hover:bg-white/20 ring-1 ring-white/15 rounded-full px-3.5 py-2 transition-colors flex-shrink-0 backdrop-blur-sm"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Voir ma vitrine</span>
+              </a>
+            )}
+          </div>
+
+          {/* Row 2: KPI cards */}
+          {d && stats != null && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mt-3">
+              {[
+                { icon: Car, label: 'Annonces en ligne', value: (stats as any).liveListings ?? 0, tint: 'text-sky-300', bg: 'from-sky-400/15' },
+                { icon: Eye, label: 'Vues cumulées', value: (stats as any).totalViews ?? 0, tint: 'text-emerald-300', bg: 'from-emerald-400/15' },
+                { icon: MessageCircle, label: 'Contacts (7 j)', value: (stats as any).conversationsLast7Days ?? 0, tint: 'text-amber-300', bg: 'from-amber-400/15' },
+                { icon: Heart, label: 'Favoris', value: (stats as any).totalSaved ?? 0, tint: 'text-rose-300', bg: 'from-rose-400/15' },
+              ].map(({ icon: KpiIcon, label, value, tint, bg }) => (
+                <div key={label} className={`flex items-center gap-2.5 rounded-2xl bg-gradient-to-br ${bg} to-white/[0.04] ring-1 ring-white/10 px-3 py-2.5 backdrop-blur-sm`}>
+                  <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center flex-shrink-0">
+                    <KpiIcon className={`w-4 h-4 ${tint}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-base font-bold leading-tight tabular-nums">{Number(value).toLocaleString('fr-FR')}</p>
+                    <p className="text-[10px] text-white/55 leading-tight truncate">{label}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
@@ -13355,7 +13385,7 @@ export default function DealerDashboardPage() {
       <div className="flex flex-1 max-w-[1400px] mx-auto w-full">
 
         {/* ── Sidebar ── */}
-        <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-[#040e24] min-h-full">
+        <aside className="hidden md:flex flex-col w-56 flex-shrink-0 bg-gradient-to-b from-[#040e24] to-[#071633] min-h-full">
           <nav className="flex flex-col gap-0.5 p-3 pt-6">
             {/* ── Activité category ── */}
             {sidebarOperationalNav.length > 0 && (
@@ -13366,7 +13396,7 @@ export default function DealerDashboardPage() {
                     key={id}
                     onClick={() => setSection(id)}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13408,7 +13438,7 @@ export default function DealerDashboardPage() {
                     key={id}
                     onClick={() => setSection(id)}
                     className={`flex items-center gap-3 pl-7 pr-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13428,7 +13458,7 @@ export default function DealerDashboardPage() {
                     key={id}
                     onClick={() => setSection(id)}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13448,7 +13478,7 @@ export default function DealerDashboardPage() {
                     key={id}
                     onClick={() => setSection(id)}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13467,7 +13497,7 @@ export default function DealerDashboardPage() {
                     key={id}
                     onClick={() => setSection(id)}
                     className={`flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
-                      section === id ? 'bg-white/15 text-white' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
+                      section === id ? 'bg-gradient-to-r from-accent/25 to-accent/10 text-white ring-1 ring-accent/30 shadow-sm' : 'text-white/55 hover:text-white/80 hover:bg-white/8'
                     }`}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
@@ -13500,7 +13530,7 @@ export default function DealerDashboardPage() {
         </aside>
 
         {/* ── Mobile tab bar ── */}
-        <div className="md:hidden flex overflow-x-auto bg-[#040e24] border-b border-white/10 flex-shrink-0 w-full">
+        <div className="md:hidden flex overflow-x-auto bg-gradient-to-r from-[#040e24] to-[#0a1a3d] border-b border-white/10 flex-shrink-0 w-full">
           {visibleNav.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
