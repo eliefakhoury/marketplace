@@ -123,10 +123,13 @@ router.get("/bookings/my", requireAuth, async (req, res): Promise<void> => {
 router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   const user    = (req as AuthenticatedRequest).user;
   const id      = Number(req.params.id);
-  const { status, sellerNote } = req.body as { status: "confirmed" | "cancelled"; sellerNote?: string };
+  const { status, sellerNote } = req.body as { status?: "confirmed" | "cancelled"; sellerNote?: string };
 
-  if (!["confirmed", "cancelled"].includes(status)) {
+  if (status !== undefined && !["confirmed", "cancelled"].includes(status)) {
     res.status(400).json({ error: "status must be confirmed or cancelled" }); return;
+  }
+  if (status === undefined && sellerNote === undefined) {
+    res.status(400).json({ error: "Nothing to update" }); return;
   }
 
   const booking = await db.query.bookingsTable.findFirst({ where: eq(bookingsTable.id, id) });
@@ -142,7 +145,12 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
     res.status(403).json({ error: proposer === booking.buyerId ? "Only the seller can confirm" : "Seul l'acheteur peut confirmer ce rendez-vous" }); return;
   }
 
-  const setData: Record<string, unknown> = { status };
+  // Internal notes belong to the seller side only
+  if (sellerNote !== undefined && booking.sellerId !== user.id) {
+    res.status(403).json({ error: "Seul le vendeur peut modifier la note interne" }); return;
+  }
+  const setData: Record<string, unknown> = {};
+  if (status !== undefined) setData.status = status;
   if (typeof sellerNote === 'string') setData.sellerNote = sellerNote.trim().slice(0, 500);
 
   const [updated] = await db
@@ -153,6 +161,7 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
 
   // Notify buyer when seller confirms; notify seller when buyer cancels; notify buyer when seller cancels
   try {
+    if (status === undefined) throw new Error("note-only update — no notification");
     const { createNotification } = await import("../lib/notifications.js");
     if (status === "confirmed" && booking.buyerId !== user.id) {
       await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous confirmé", body: "Votre rendez-vous a été confirmé par le vendeur." });

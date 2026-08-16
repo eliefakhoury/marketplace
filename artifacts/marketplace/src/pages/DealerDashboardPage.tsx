@@ -10645,6 +10645,33 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   }, [dealerId, statementMonth, toast]);
 
   const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
+  const [calSel, setCalSel] = React.useState<any | null>(null);
+  const [noteDraft, setNoteDraft] = React.useState('');
+  const [savingNote, setSavingNote] = React.useState(false);
+
+  // Who booked: the dealership (orange) or the client (blue)
+  const bookedByDealer = (b: any) => b.proposedBy != null && b.proposedBy === b.sellerId;
+  const chipColor = (b: any) => {
+    if (b.status === 'cancelled') return 'bg-muted-foreground/40';
+    return bookedByDealer(b) ? 'bg-orange-500' : 'bg-blue-500';
+  };
+
+  const saveInternalNote = async () => {
+    if (!calSel) return;
+    setSavingNote(true);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${calSel.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ sellerNote: noteDraft }),
+      });
+      setBookings(prev => prev.map(b => b.id === calSel.id ? { ...b, sellerNote: updated.sellerNote } : b));
+      setCalSel((prev: any) => prev ? { ...prev, sellerNote: updated.sellerNote } : prev);
+      toast({ title: 'Note enregistrée ✓' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    }
+    setSavingNote(false);
+  };
   const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [selectedCalDay, setSelectedCalDay] = React.useState<string | null>(null);
 
@@ -10671,9 +10698,11 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
         const month = calMonth.getMonth();
         const daysInMonth = new Date(year, month + 1, 0).getDate();
         const firstDay = (new Date(year, month, 1).getDay() + 6) % 7; // Mon=0
-        const bookingDays = new Set(
-          [...sellerBookings, ...pastSellerBookings].map(b => new Date(b.scheduledAt).toISOString().slice(0, 10))
-        );
+        const byDay: Record<string, any[]> = {};
+        for (const b of [...sellerBookings, ...pastSellerBookings]) {
+          const k = new Date(b.scheduledAt).toISOString().slice(0, 10);
+          (byDay[k] = byDay[k] || []).push(b);
+        }
         const prev = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() - 1); return n; });
         const next = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() + 1); return n; });
         const today = new Date().toISOString().slice(0, 10);
@@ -10694,20 +10723,110 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               {Array.from({ length: daysInMonth }, (_, i) => {
                 const day = i + 1;
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-                const hasBooking = bookingDays.has(dateStr);
+                const dayBookings = byDay[dateStr] ?? [];
+                const hasBooking = dayBookings.length > 0;
                 const isToday = dateStr === today;
                 return (
-                  <div key={day} onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)} className={`relative flex flex-col items-center justify-center h-9 w-full rounded-lg text-sm cursor-pointer transition-colors ${selectedCalDay === dateStr ? 'bg-primary text-primary-foreground font-bold' : isToday ? 'bg-accent/15 font-bold text-accent' : hasBooking ? 'bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted'}`}>
+                  <div key={day} onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)} className={`relative flex flex-col items-center justify-center h-11 w-full rounded-lg text-sm cursor-pointer transition-colors ${selectedCalDay === dateStr ? 'bg-primary text-primary-foreground font-bold' : isToday ? 'bg-accent/15 font-bold text-accent' : hasBooking ? 'bg-muted/70 font-semibold' : 'text-muted-foreground hover:bg-muted'}`}>
                     {day}
-                    {hasBooking && <span className="absolute bottom-1 w-1 h-1 rounded-full bg-current opacity-60" />}
+                    {hasBooking && (
+                      <span className="absolute bottom-1 flex gap-0.5">
+                        {dayBookings.slice(0, 3).map((b: any) => (
+                          <span key={b.id} className={`w-1.5 h-1.5 rounded-full ${chipColor(b)} ${selectedCalDay === dateStr ? 'ring-1 ring-primary-foreground/60' : ''}`} />
+                        ))}
+                        {dayBookings.length > 3 && <span className="text-[8px] leading-none font-bold">+</span>}
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
-            <p className="text-[10px] text-muted-foreground text-center">Les jours avec rendez-vous sont surlignés en bleu.</p>
+            <div className="flex items-center justify-center gap-4 flex-wrap pt-1">
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Réservé par le client</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" />Fixé par la concession</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40" />Annulé</span>
+            </div>
+            {selectedCalDay && (byDay[selectedCalDay] ?? []).length > 0 && (
+              <div className="space-y-1.5 border-t border-border pt-3">
+                {(byDay[selectedCalDay] ?? []).sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime()).map((b: any) => (
+                  <button key={b.id} type="button" onClick={() => { setCalSel(b); setNoteDraft(b.sellerNote ?? ''); }}
+                    className={`w-full text-left flex items-center gap-2.5 rounded-xl border px-3 py-2 hover:bg-muted/40 transition-colors focus:outline-none ${b.status === 'cancelled' ? 'opacity-50 border-border' : bookedByDealer(b) ? 'border-orange-200 bg-orange-50/50' : 'border-blue-200 bg-blue-50/50'}`}>
+                    <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 ${chipColor(b)}`} />
+                    <span className="text-xs font-semibold flex-shrink-0">{new Date(b.scheduledAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className="text-xs truncate flex-1">{b.buyer?.name ?? '—'} — {b.listing?.title ?? 'Visite concessionnaire'}</span>
+                    <span className={`text-[10px] font-medium flex-shrink-0 ${b.status === 'confirmed' ? 'text-green-600' : b.status === 'cancelled' ? 'text-muted-foreground line-through' : 'text-amber-600'}`}>
+                      {b.status === 'confirmed' ? 'Confirmé' : b.status === 'cancelled' ? 'Annulé' : 'En attente'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         );
       })()}
+
+      {/* Booking detail dialog — notes & actions */}
+      {calSel && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50" onClick={() => setCalSel(null)}>
+          <div className="bg-card rounded-2xl w-full max-w-md max-h-[85vh] overflow-y-auto border border-border shadow-2xl p-5 space-y-4" onClick={e => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className={`inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full mb-1.5 ${bookedByDealer(calSel) ? 'bg-orange-100 text-orange-700' : 'bg-blue-100 text-blue-700'}`}>
+                  <span className={`w-2 h-2 rounded-full ${bookedByDealer(calSel) ? 'bg-orange-500' : 'bg-blue-500'}`} />
+                  {bookedByDealer(calSel) ? 'Fixé par la concession' : 'Réservé par le client'}
+                </span>
+                <p className="font-bold text-sm leading-snug">{calSel.listing?.title ?? 'Visite concessionnaire'}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Client : {calSel.buyer?.name ?? '—'}{calSel.buyer?.phone ? ` · ${calSel.buyer.phone}` : ''}</p>
+              </div>
+              <button type="button" onClick={() => setCalSel(null)} className="w-8 h-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex-shrink-0 focus:outline-none"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-sm">
+                <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
+                <span className="capitalize">{new Date(calSel.scheduledAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à {new Date(calSel.scheduledAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
+              </div>
+              {statusBadge(calSel.status)}
+            </div>
+            {calSel.note && (
+              <div className="text-xs bg-muted/50 rounded-lg px-3 py-2">
+                <p className="font-semibold mb-0.5">Note du client :</p>
+                <p className="italic text-muted-foreground">"{calSel.note}"</p>
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold">Note interne (visible uniquement par votre équipe)</p>
+              <textarea {...proseProps}
+                value={noteDraft}
+                onChange={e => setNoteDraft(e.target.value)}
+                onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setNoteDraft(v); }}
+                rows={3}
+                maxLength={500}
+                placeholder="Ex. : Prévoir les clés du Hilux, client intéressé par un financement…"
+                className="w-full text-xs border border-border rounded-lg px-2.5 py-2 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+              />
+              <Button size="sm" className="h-8 text-xs" disabled={savingNote || noteDraft === (calSel.sellerNote ?? '')} onClick={saveInternalNote}>
+                {savingNote ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Check className="w-3 h-3 mr-1" />}
+                Enregistrer la note
+              </Button>
+            </div>
+            {calSel.status === 'pending' && !bookedByDealer(calSel) && (
+              <div className="flex gap-2 pt-1">
+                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === calSel.id}
+                  onClick={async () => { await updateStatus(calSel.id, 'confirmed'); setCalSel((p: any) => p ? { ...p, status: 'confirmed' } : p); }}>
+                  <CheckCircle className="w-3 h-3 mr-1" />Confirmer
+                </Button>
+                <Button size="sm" variant="outline" className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5" disabled={updating === calSel.id}
+                  onClick={async () => { await updateStatus(calSel.id, 'cancelled'); setCalSel((p: any) => p ? { ...p, status: 'cancelled' } : p); }}>
+                  <XCircle className="w-3 h-3 mr-1" />Annuler
+                </Button>
+              </div>
+            )}
+            {calSel.status === 'pending' && bookedByDealer(calSel) && (
+              <p className="text-[11px] text-muted-foreground">En attente de confirmation par le client. Vous pouvez l'annuler depuis la vue liste si besoin.</p>
+            )}
+          </div>
+        </div>
+      )}
 
       {sellerBookings.length === 0 && rvView === 'list' && (
         <p className="text-sm text-muted-foreground py-4 text-center">Aucun rendez-vous à venir.</p>
