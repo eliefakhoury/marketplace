@@ -1551,6 +1551,7 @@ router.get('/dealers/:dealerId/conversations', requireAuth, async (req, res): Pr
       buyerName: usersTable.name,
       buyerAvatarUrl: usersTable.avatarUrl,
       lastMessageBody: sql<string | null>`(SELECT m.body FROM messages m WHERE m.conversation_id = ${conversationsTable.id} ORDER BY m.created_at DESC LIMIT 1)`,
+      lastMessageFromBuyer: sql<boolean>`(SELECT m.sender_id = ${conversationsTable.buyerId} FROM messages m WHERE m.conversation_id = ${conversationsTable.id} ORDER BY m.created_at DESC LIMIT 1)`,
       unreadCount: sql<number>`(SELECT count(*)::int FROM messages m WHERE m.conversation_id = ${conversationsTable.id} AND m.sender_id = ${conversationsTable.buyerId} AND m.read_at IS NULL)`,
     })
     .from(conversationsTable)

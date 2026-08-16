@@ -13149,7 +13149,7 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
 
   const filtered = React.useMemo(() => {
     if (filter === 'unread') return leads.filter((c: any) => (c.unreadCount ?? 0) > 0);
-    if (filter === 'replied') return leads.filter((c: any) => (c.unreadCount ?? 0) === 0 && c.lastMessageBody);
+    if (filter === 'replied') return leads.filter((c: any) => c.lastMessageBody && c.lastMessageFromBuyer === false);
     return leads;
   }, [leads, filter]);
 
@@ -13277,9 +13277,15 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0 pt-1">
                     {unread && <span className="w-2 h-2 rounded-full bg-accent" />}
-                    <span className="text-xs px-3 py-1.5 rounded-lg bg-accent text-accent-foreground font-medium">
-                      Répondre
-                    </span>
+                    {conv.lastMessageBody && conv.lastMessageFromBuyer === false ? (
+                      <span className="text-xs px-3 py-1.5 rounded-lg bg-muted text-muted-foreground font-medium flex items-center gap-1">
+                        <Check className="w-3 h-3" />Répondu
+                      </span>
+                    ) : (
+                      <span className="text-xs px-3 py-1.5 rounded-lg bg-accent text-accent-foreground font-medium">
+                        Répondre
+                      </span>
+                    )}
                   </div>
                 </button>
 
