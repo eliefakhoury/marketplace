@@ -3278,6 +3278,11 @@ router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (r
     .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), eq(dealerInvoicesTable.listingId, listingId))).limit(1);
   res.json({
     invoice: linkedInvoice ?? null,
+    // Buyer captured when the listing was marked sold — pre-fills the documents dialog
+    acheteur: listing.soldBuyerName ?? "",
+    acheteur_tel: listing.soldBuyerPhone ?? "",
+    piece_type: listing.soldBuyerIdType ?? "",
+    piece_numero: listing.soldBuyerIdNumber ?? "",
     garantie: (listing as any).warrantyText ?? "",
     vatRate: dealerRow?.vatRate ?? 18,
     logo: dealerRow?.logoUrl ?? "",

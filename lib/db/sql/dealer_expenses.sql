@@ -157,3 +157,6 @@ ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS manual_sale_id integer UNIQ
 ALTER TABLE dealer_sale_documents ALTER COLUMN listing_id DROP NOT NULL;
 ALTER TABLE dealer_sale_documents ADD COLUMN IF NOT EXISTS manual_sale_id integer REFERENCES dealer_manual_sales(id) ON DELETE CASCADE;
 ALTER TABLE dealer_sale_documents ADD CONSTRAINT dealer_sale_docs_target_chk CHECK (listing_id IS NOT NULL OR manual_sale_id IS NOT NULL);
+
+-- Buyer captured at mark-sold time (pre-fills sale documents)
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS sold_buyer_name text, ADD COLUMN IF NOT EXISTS sold_buyer_phone text, ADD COLUMN IF NOT EXISTS sold_buyer_id_type text, ADD COLUMN IF NOT EXISTS sold_buyer_id_number text;

@@ -247,7 +247,7 @@ export async function markListingSold(
   listingId: number,
   userId:    number,
   soldPrice?: number,
-  opts?: { bypassOwnerCheck?: boolean },
+  opts?: { bypassOwnerCheck?: boolean; buyer?: { name?: string; phone?: string; idType?: string; idNumber?: string } },
 ): Promise<typeof listingsTable.$inferSelect | null> {
   const existing = await findListingRawById(listingId);
   if (!existing) return null;
@@ -262,7 +262,14 @@ export async function markListingSold(
     // Atomic transition: the status predicate prevents a concurrent double-sell
     // from overwriting the sold price or duplicating audit entries (TOCTOU guard).
     const [updated] = await tx.update(listingsTable)
-      .set({ status: "sold", isFeatured: false, soldAt: new Date(), soldPrice: soldPrice ?? null })
+      .set({
+        status: "sold", isFeatured: false, soldAt: new Date(), soldPrice: soldPrice ?? null,
+        // Buyer captured at mark-sold time — pre-fills the sale documents in Comptes
+        soldBuyerName: opts?.buyer?.name ?? null,
+        soldBuyerPhone: opts?.buyer?.phone ?? null,
+        soldBuyerIdType: opts?.buyer?.idType ?? null,
+        soldBuyerIdNumber: opts?.buyer?.idNumber ?? null,
+      })
       .where(and(eq(listingsTable.id, listingId), eq(listingsTable.status, "live")))
       .returning();
     if (!updated) {

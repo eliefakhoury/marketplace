@@ -177,7 +177,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       setDocForm(f => ({
         ...f,
         buyer: f.buyer || inv?.customerName || String(data.acheteur ?? '') || '',
-        buyerPhone: f.buyerPhone || inv?.customerPhone || '',
+        buyerPhone: f.buyerPhone || inv?.customerPhone || String(data.acheteur_tel ?? ''),
         buyerIdType: f.buyerIdType || String(data.piece_type ?? ''),
         buyerIdNumber: f.buyerIdNumber || String(data.piece_numero ?? ''),
         price: inv?.amount && f.price === initPrice ? String(inv.amount)

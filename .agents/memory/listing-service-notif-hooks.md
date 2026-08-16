@@ -12,3 +12,4 @@ description: Where notification triggers live in the listing service and what wa
 **Why:** The offer-flow had the notifier but the ordinary PATCH /listings/:id did not call it, causing silent price-drop notification failures.
 
 **How to apply:** When adding new listing fields, only wire the DB column + Drizzle schema + (optionally) Zod body schema — reads are auto-spread. Writes (INSERT/UPDATE .values()/.set()) do still need explicit fields unless the handler already spreads `parsed.data`.
+- Because formatListing spreads all columns, any new sensitive listing column (e.g. buyer PII captured at mark-sold) MUST be explicitly destructured out in listing.formatter.ts, or it leaks on the public GET /listings routes.

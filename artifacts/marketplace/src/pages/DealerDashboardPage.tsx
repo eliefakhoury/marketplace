@@ -12645,6 +12645,35 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
   const deleteListing = useDeleteListing();
   const renewListing  = useRenewListing();
   const [actionId, setActionId] = useState<number | null>(null);
+  // Mark-sold dialog: captures final price + buyer once so the sale documents
+  // in Comptes → Ventes generate without re-typing anything.
+  const [soldDlg, setSoldDlg] = useState<{ listingId: number; title: string } | null>(null);
+  const [soldForm, setSoldForm] = useState({ price: '', buyer: '', phone: '', idType: '', idNumber: '' });
+  const [soldSaving, setSoldSaving] = useState(false);
+  const openSoldDlg = (listingId: number, title: string, price: number | null | undefined) => {
+    setSoldForm({ price: price != null ? String(price) : '', buyer: '', phone: '', idType: '', idNumber: '' });
+    setSoldDlg({ listingId, title });
+  };
+  const confirmSold = async () => {
+    if (!soldDlg) return;
+    const priceRaw = soldForm.price.replace(/[\s.]/g, '');
+    const price = Number(priceRaw);
+    if (priceRaw !== '' && (!Number.isFinite(price) || price <= 0)) { toast({ title: 'Prix invalide', variant: 'destructive' }); return; }
+    setSoldSaving(true);
+    try {
+      await customFetch(`/api/listings/${soldDlg.listingId}/sold`, { method: 'POST', body: JSON.stringify({
+        ...(priceRaw === '' ? {} : { soldPrice: price }),
+        ...(soldForm.buyer.trim() ? { buyerName: soldForm.buyer.trim() } : {}),
+        ...(soldForm.phone.trim() ? { buyerPhone: soldForm.phone.trim() } : {}),
+        ...(soldForm.idType.trim() ? { buyerIdType: soldForm.idType.trim() } : {}),
+        ...(soldForm.idNumber.trim() ? { buyerIdNumber: soldForm.idNumber.trim() } : {}),
+      }) });
+      toast({ title: 'Annonce marquée comme vendue ✓', description: soldForm.buyer.trim() ? 'Les documents de vente seront pré-remplis avec ces informations (Comptes → Ventes).' : undefined });
+      setSoldDlg(null);
+      refetch();
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSoldSaving(false);
+  };
   const [selectedListingIds, setSelectedListingIds] = useState<Set<number>>(new Set());
   const [bulkActionLoading, setBulkActionLoading] = useState(false);
 
@@ -13200,19 +13229,7 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                   {l.status === 'live' && (
                     <button
                       disabled={actionId === l.id}
-                      onClick={async () => {
-                        const finalRaw = prompt('Prix final de vente (FCFA) — laissez tel quel si vendu au prix affiché :', String(l.price ?? ''));
-                        if (finalRaw === null) return;
-                        const finalPrice = Number(finalRaw.replace(/[\s.]/g, ''));
-                        if (finalRaw.trim() !== '' && (!Number.isFinite(finalPrice) || finalPrice <= 0)) { toast({ title: 'Prix invalide', variant: 'destructive' }); return; }
-                        setActionId(l.id);
-                        try {
-                          await customFetch(`/api/listings/${l.id}/sold`, { method: 'POST', body: JSON.stringify(finalRaw.trim() === '' || finalPrice === l.price ? {} : { soldPrice: finalPrice }) });
-                          toast({ title: 'Annonce marquée comme vendue ✓' });
-                          refetch();
-                        } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
-                        setActionId(null);
-                      }}
+                      onClick={() => openSoldDlg(l.id, l.title ?? '', l.price)}
                       className="text-xs px-2.5 py-1.5 rounded-lg border border-border text-muted-foreground hover:border-muted-foreground transition-colors disabled:opacity-50"
                     >
                       {actionId === l.id ? <Loader2 className="w-3 h-3 animate-spin inline" /> : 'Vendu'}
@@ -13312,18 +13329,69 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
         </div>
       )}
 
+      {/* Mark-sold dialog — one entry point, feeds the sale documents */}
+      {soldDlg && (
+        <div className="fixed inset-0 z-[90] bg-black/50 flex items-center justify-center p-4" onClick={() => !soldSaving && setSoldDlg(null)}>
+          <div className="bg-card border border-border rounded-2xl w-full max-w-md p-5 space-y-3 max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div>
+              <h3 className="text-base font-bold">Marquer comme vendu</h3>
+              {soldDlg.title && <p className="text-xs text-muted-foreground mt-0.5">{soldDlg.title}</p>}
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Prix final de vente (FCFA)</label>
+              <input value={soldForm.price} onChange={e => setSoldForm(f => ({ ...f, price: e.target.value }))}
+                inputMode="numeric" placeholder="Laissez vide si vendu au prix affiché"
+                className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background" />
+            </div>
+            <div className="bg-muted/50 border border-dashed border-border rounded-lg p-2.5 text-[11px] text-muted-foreground">
+              Facultatif : renseignez l’acheteur maintenant et la facture / décharge se pré-rempliront automatiquement dans Comptes → Ventes.
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
+              <input value={soldForm.buyer} onChange={e => setSoldForm(f => ({ ...f, buyer: e.target.value }))}
+                placeholder="Nom de l’acheteur" className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Téléphone de l’acheteur</label>
+              <input value={soldForm.phone} onChange={e => setSoldForm(f => ({ ...f, phone: e.target.value }))}
+                inputMode="tel" className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background" />
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Pièce d’identité</label>
+                <select value={soldForm.idType} onChange={e => setSoldForm(f => ({ ...f, idType: e.target.value }))}
+                  className="mt-1 w-full border border-border rounded-lg px-2 py-2 text-sm bg-background">
+                  <option value="">— Type de pièce —</option>
+                  <option value="CNI">CNI</option>
+                  <option value="Passeport">Passeport</option>
+                  <option value="Permis de conduire">Permis de conduire</option>
+                  <option value="Carte consulaire">Carte consulaire</option>
+                  <option value="Autre">Autre</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">N° de la pièce</label>
+                <input value={soldForm.idNumber} onChange={e => setSoldForm(f => ({ ...f, idNumber: e.target.value }))}
+                  placeholder="Ex : CI00123456" className="mt-1 w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background" />
+              </div>
+            </div>
+            <div className="flex gap-2 pt-1">
+              <button onClick={confirmSold} disabled={soldSaving}
+                className="px-4 py-2 rounded-lg bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50">
+                {soldSaving ? <Loader2 className="w-4 h-4 animate-spin inline" /> : 'Confirmer la vente'}
+              </button>
+              <button onClick={() => setSoldDlg(null)} disabled={soldSaving}
+                className="px-4 py-2 rounded-lg border border-border text-sm">Annuler</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Auctions overview — displayed at the bottom when the Enchères link is active */}
       {auctionsView && (
-        <DealerAuctionsOverview rows={relevantAuctions} onRelaunch={relaunchAuction} onMarkSold={async (listingId) => {
-          const finalRaw = prompt('Prix final de vente (FCFA) — laissez vide si vendu au prix affiché :', '');
-          if (finalRaw === null) return;
-          const finalPrice = Number(finalRaw.replace(/[\s.]/g, ''));
-          if (finalRaw.trim() !== '' && (!Number.isFinite(finalPrice) || finalPrice <= 0)) { toast({ title: 'Prix invalide', variant: 'destructive' }); return; }
-          try {
-            await customFetch(`/api/listings/${listingId}/sold`, { method: 'POST', body: JSON.stringify(finalRaw.trim() === '' ? {} : { soldPrice: finalPrice }) });
-            toast({ title: 'Annonce marquée comme vendue ✓' });
-            refetch();
-          } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+        <DealerAuctionsOverview rows={relevantAuctions} onRelaunch={relaunchAuction} onMarkSold={(listingId) => {
+          const row = relevantAuctions.find((r: any) => r.listingId === listingId);
+          openSoldDlg(listingId, row?.title ?? '', null);
         }} />
       )}
     </div>
@@ -14605,6 +14673,9 @@ export default function DealerDashboardPage() {
     return staffPermissions.includes(n.id);
   });
 
+  // Document generation settings reuse the compta-gated APIs — same visibility rule.
+  const canDocgen = isOwner || staffPermissions === null || staffPermissions.includes('compta');
+
   // Pre-computed nav groups for the sidebar (Activité / Contenu / Vitrine / Équipe / Abonnement)
   const sidebarSettingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
   const sidebarOperationalNav = visibleNav.filter(n => ACTIVITY_SECTIONS.includes(n.id));
@@ -14767,7 +14838,8 @@ export default function DealerDashboardPage() {
                       <Sparkles className="w-4 h-4 flex-shrink-0" />
                       <span className="flex-1">My Autolab</span>
                     </button>
-                    {/* Génération de documents — modèles globaux facture / décharge + TVA */}
+                    {/* Génération de documents — modèles globaux facture / décharge + TVA (compta-gated) */}
+                    {canDocgen && (
                     <button
                       onClick={() => setSection('docgen')}
                       className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
@@ -14778,6 +14850,7 @@ export default function DealerDashboardPage() {
                       <FileText className="w-4 h-4 flex-shrink-0" />
                       <span className="flex-1">Génération de documents</span>
                     </button>
+                    )}
                     {/* Vitrine marketplace */}
                     <button
                       onClick={() => setSection('marketplace')}
@@ -14929,7 +15002,7 @@ export default function DealerDashboardPage() {
 
           {/* ── COMPTES ── */}
           {section === 'compta' && hasDealer && dealerId && <AccountsPanel dealerId={dealerId} />}
-          {section === 'docgen' && hasDealer && dealerId && (
+          {section === 'docgen' && hasDealer && dealerId && canDocgen && (
             <div className="max-w-3xl space-y-4">
               <div>
                 <h2 className="text-lg font-bold flex items-center gap-2"><FileText className="w-5 h-5 text-accent" />Génération de documents</h2>

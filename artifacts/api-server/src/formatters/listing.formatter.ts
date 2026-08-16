@@ -26,8 +26,18 @@ export function formatListing(
   dealer?: typeof dealersTable.$inferSelect | null,
   inspection?: { completedAt: Date | null; checklistJson: string | null; scannerResultUrl: string | null; inspectorNotes: string | null; inspectorName: string | null } | null,
 ) {
-  // Strip the internal admin-assignment field before sending to the client.
-  const { managedByAdminId: _stripped, ...publicListing } = listing as typeof listing & {
+  // Strip internal-only fields before sending to the client:
+  // - managedByAdminId: internal concierge assignment
+  // - soldBuyer*: buyer PII captured at mark-sold time, only exposed through the
+  //   compta-authorized sale-document data-pack route — never on public listings.
+  const {
+    managedByAdminId: _stripped,
+    soldBuyerName: _b1,
+    soldBuyerPhone: _b2,
+    soldBuyerIdType: _b3,
+    soldBuyerIdNumber: _b4,
+    ...publicListing
+  } = listing as typeof listing & {
     managedByAdminId?: number | null;
   };
 

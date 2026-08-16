@@ -480,8 +480,17 @@ export async function handleMarkSold(req: Request, res: Response): Promise<void>
     soldPrice = Math.round(n);
   }
 
+  const body = req.body ?? {};
+  const optStr = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+  const buyer = {
+    name: optStr(body.buyerName, 200),
+    phone: optStr(body.buyerPhone, 30),
+    idType: optStr(body.buyerIdType, 40),
+    idNumber: optStr(body.buyerIdNumber, 60),
+  };
+
   try {
-    const updated = await markListingSold(id, user.id, soldPrice);
+    const updated = await markListingSold(id, user.id, soldPrice, { buyer });
     if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
     res.json(formatListing(updated));
   } catch (err: unknown) {
