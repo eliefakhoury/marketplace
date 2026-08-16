@@ -1,6 +1,7 @@
 import { pgTable, serial, integer, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { dealersTable } from "./dealers";
 import { listingsTable } from "./listings";
+import { dealerManualSalesTable } from "./dealerManualSales";
 
 /** Customer invoices issued by a dealer (Comptes → Facturation). */
 export const dealerInvoicesTable = pgTable("dealer_invoices", {
@@ -24,6 +25,7 @@ export const dealerInvoicesTable = pgTable("dealer_invoices", {
   attachmentUrl: text("attachment_url"),
   /** Set when this issued invoice was generated from a vehicle sale — one per listing (idempotent). */
   listingId: integer("listing_id").unique().references(() => listingsTable.id, { onDelete: "set null" }),
+  manualSaleId: integer("manual_sale_id").unique().references(() => dealerManualSalesTable.id, { onDelete: "set null" }),
   /** When the due-date reminder notification was sent (received invoices only). */
   reminderSentAt: timestamp("reminder_sent_at", { withTimezone: true }),
   createdBy:     integer("created_by"),

@@ -3388,6 +3388,146 @@ router.get("/dealers/:dealerId/documents/sale/:listingId/archive", requireAuth, 
   res.json(rows);
 });
 
+// ─── Documents for direct (manual) sales ────────────────────────────────────
+// Same flow as listing sales, but the data pack is built entirely from the
+// manual-sale record: everything captured in the sale form (buyer, ID document,
+// color/mileage, conditions, warranty, TTC/HT amount) pre-fills the documents.
+
+async function loadManualSale(req: Parameters<typeof loadDealerForSection>[0], res: Response) {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return null;
+  const saleId = Number(req.params.saleId);
+  if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid sale id" }); return null; }
+  const [sale] = await db.select().from(dealerManualSalesTable)
+    .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id))).limit(1);
+  if (!sale) { res.status(404).json({ error: "Vente introuvable" }); return null; }
+  return { dealer, sale };
+}
+
+// GET /dealers/:dealerId/documents/manual-sale/:saleId — data pack for filling templates
+router.get("/dealers/:dealerId/documents/manual-sale/:saleId", requireAuth, async (req, res): Promise<void> => {
+  const ctx = await loadManualSale(req, res);
+  if (!ctx) return;
+  const { dealer, sale } = ctx;
+  const [dealerRow] = await db.select().from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+  const [stockRow] = sale.stockId != null
+    ? await db.select({ plate: dealerStockTable.plate, color: dealerStockTable.color, mileage: dealerStockTable.mileage, vin: dealerStockTable.vin, year: dealerStockTable.year })
+        .from(dealerStockTable).where(and(eq(dealerStockTable.id, sale.stockId), eq(dealerStockTable.dealerId, dealer.id))).limit(1)
+    : [];
+  const [linkedInvoice] = await db.select({
+      number: dealerInvoicesTable.number,
+      customerName: dealerInvoicesTable.customerName,
+      customerPhone: dealerInvoicesTable.customerPhone,
+      amount: dealerInvoicesTable.amount,
+    }).from(dealerInvoicesTable)
+    .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), eq(dealerInvoicesTable.manualSaleId, sale.id))).limit(1);
+  const vatRate = dealerRow?.vatRate ?? 18;
+  // Documents always show the TTC price: HT-recorded amounts are grossed up.
+  const prixTtc = sale.amountTaxMode === "ht" ? Math.round(sale.amount * (1 + vatRate / 100)) : sale.amount;
+  res.json({
+    invoice: linkedInvoice ?? null,
+    acheteur: sale.buyerName ?? "",
+    piece_type: sale.buyerIdType ?? "",
+    piece_numero: sale.buyerIdNumber ?? "",
+    conditions: sale.conditionsText ?? "",
+    garantie: sale.warrantyText ?? "",
+    vatRate,
+    logo: dealerRow?.logoUrl ?? "",
+    concession: dealerRow?.name ?? "",
+    concession_adresse: [dealerRow?.address, dealerRow?.city].filter(Boolean).join(", "),
+    vehicule: sale.vehicle,
+    plaque: stockRow?.plate ?? "",
+    vin: stockRow?.vin ?? "",
+    annee: stockRow?.year ?? "",
+    couleur: sale.vehicleColor ?? stockRow?.color ?? "",
+    kilometrage: sale.vehicleMileage ?? stockRow?.mileage ?? "",
+    prix: prixTtc,
+    soldAt: sale.saleDate,
+  });
+});
+
+// POST /dealers/:dealerId/documents/manual-sale/:saleId/invoice — record the official
+// invoice for a direct sale. Idempotent per sale (UNIQUE dealer_invoices.manual_sale_id).
+router.post("/dealers/:dealerId/documents/manual-sale/:saleId/invoice", requireAuth, async (req, res): Promise<void> => {
+  const ctx = await loadManualSale(req, res);
+  if (!ctx) return;
+  const { dealer, sale } = ctx;
+  const { customerName, customerPhone, amount } = req.body ?? {};
+  if (typeof customerName !== "string" || !customerName.trim()) { res.status(400).json({ error: "customerName is required" }); return; }
+  // Invoices are TTC: when no explicit amount is given, gross up HT-recorded sales
+  // exactly like the data-pack route so the official invoice never records an HT figure.
+  const [vrRow] = await db.select({ vatRate: dealersTable.vatRate }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+  const defaultTtc = sale.amountTaxMode === "ht" ? Math.round(sale.amount * (1 + (vrRow?.vatRate ?? 18) / 100)) : sale.amount;
+  const amt = Number(amount ?? defaultTtc);
+  if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const issueDate = new Date().toISOString().slice(0, 10);
+  const year = issueDate.slice(0, 4);
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(853211, ${dealer.id})`);
+    const [existing] = await tx.select().from(dealerInvoicesTable)
+      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), eq(dealerInvoicesTable.manualSaleId, sale.id))).limit(1);
+    if (existing) return { invoice: existing, created: false };
+    const [{ count: n }] = await tx.select({ count: sql<number>`count(*)::int` })
+      .from(dealerInvoicesTable)
+      .where(and(eq(dealerInvoicesTable.dealerId, dealer.id), sql`${dealerInvoicesTable.number} LIKE ${"FAC-" + year + "-%"}`));
+    const number = `FAC-${year}-${String(n + 1).padStart(4, "0")}`;
+    const [inserted] = await tx.insert(dealerInvoicesTable).values({
+      dealerId: dealer.id,
+      direction: "issued",
+      number,
+      customerName: customerName.trim().slice(0, 200),
+      customerPhone: typeof customerPhone === "string" && customerPhone.trim() ? customerPhone.trim().slice(0, 30) : null,
+      label: `Vente ${sale.vehicle}`.slice(0, 200),
+      amount: Math.round(amt),
+      issueDate,
+      dueDate: issueDate,
+      note: "Générée depuis les documents de vente",
+      manualSaleId: sale.id,
+      createdBy: user.id,
+    }).returning();
+    await logFinanceAudit(tx, dealer.id, user, "created", "invoice", inserted.id,
+      `Facture de vente ${inserted.number} : ${inserted.customerName} — ${inserted.amount} XOF (vente directe #${sale.id})`);
+    return { invoice: inserted, created: true };
+  });
+  res.status(result.created ? 201 : 200).json(result.invoice);
+});
+
+// POST /dealers/:dealerId/documents/manual-sale/:saleId/archive — append-only archive
+router.post("/dealers/:dealerId/documents/manual-sale/:saleId/archive", requireAuth, async (req, res): Promise<void> => {
+  const ctx = await loadManualSale(req, res);
+  if (!ctx) return;
+  const { dealer, sale } = ctx;
+  const { kind, content, number } = req.body ?? {};
+  if (kind !== "invoice" && kind !== "consent") { res.status(400).json({ error: "Invalid kind" }); return; }
+  if (typeof content !== "string" || !content.trim() || content.length > 40_000) { res.status(400).json({ error: "Invalid content" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const row = await db.transaction(async (tx) => {
+    const [inserted] = await tx.insert(dealerSaleDocumentsTable).values({
+      dealerId: dealer.id,
+      manualSaleId: sale.id,
+      kind,
+      number: typeof number === "string" && number.trim() ? number.trim().slice(0, 40) : null,
+      content,
+      createdBy: user.id,
+    }).returning();
+    await logFinanceAudit(tx, dealer.id, user, "created", "saleDocument", inserted.id,
+      `Document de vente archivé : ${kind === "invoice" ? "facture" : "décharge"}${inserted.number ? " " + inserted.number : ""} (vente directe #${sale.id})`);
+    return inserted;
+  });
+  res.status(201).json(row);
+});
+
+// GET /dealers/:dealerId/documents/manual-sale/:saleId/archive — stored documents
+router.get("/dealers/:dealerId/documents/manual-sale/:saleId/archive", requireAuth, async (req, res): Promise<void> => {
+  const ctx = await loadManualSale(req, res);
+  if (!ctx) return;
+  const rows = await db.select().from(dealerSaleDocumentsTable)
+    .where(and(eq(dealerSaleDocumentsTable.dealerId, ctx.dealer.id), eq(dealerSaleDocumentsTable.manualSaleId, ctx.sale.id)))
+    .orderBy(desc(dealerSaleDocumentsTable.createdAt));
+  res.json(rows);
+});
+
 // ─── Customer invoices (Facturation) ─────────────────────────────────────────
 
 function validateInvoiceBody(res: Response, b: Record<string, unknown>, partial: boolean): Record<string, unknown> | null {

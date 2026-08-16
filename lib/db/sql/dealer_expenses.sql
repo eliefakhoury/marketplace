@@ -151,3 +151,9 @@ ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS amount_tax_mode text NO
 
 -- Dealer VAT rate (percent) used for HT/TVA/TTC breakdowns
 ALTER TABLE dealers ADD COLUMN IF NOT EXISTS vat_rate integer NOT NULL DEFAULT 18;
+
+-- Documents & invoices for direct (manual) sales
+ALTER TABLE dealer_invoices ADD COLUMN IF NOT EXISTS manual_sale_id integer UNIQUE REFERENCES dealer_manual_sales(id) ON DELETE SET NULL;
+ALTER TABLE dealer_sale_documents ALTER COLUMN listing_id DROP NOT NULL;
+ALTER TABLE dealer_sale_documents ADD COLUMN IF NOT EXISTS manual_sale_id integer REFERENCES dealer_manual_sales(id) ON DELETE CASCADE;
+ALTER TABLE dealer_sale_documents ADD CONSTRAINT dealer_sale_docs_target_chk CHECK (listing_id IS NOT NULL OR manual_sale_id IS NOT NULL);

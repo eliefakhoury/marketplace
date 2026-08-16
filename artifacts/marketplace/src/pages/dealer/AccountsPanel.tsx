@@ -212,13 +212,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [docGenerating, setDocGenerating] = useState(false);
   // Data pack keyed by sale id so a stale response can never leak into another sale's
   // dialog or documents (generation refuses a pack whose saleId doesn't match).
-  const [docPack, setDocPack] = useState<{ saleId: number; data: Record<string, unknown> } | null>(null);
-  const docSaleIdRef = useRef<number | null>(null);
+  const [docPack, setDocPack] = useState<{ saleId: string; data: Record<string, unknown> } | null>(null);
+  const docSaleIdRef = useRef<string | null>(null);
+  // Manual and listing sales live in different tables, so their ids can collide — key everything by source+id.
+  const docKey = (sl: Sale) => `${sl.source}:${sl.id}`;
+  const docBase = (sl: Sale) => `/api/dealers/${dealerId}/documents/${sl.source === 'manual' ? 'manual-sale' : 'sale'}/${sl.id}`;
   const [docPreviewKind, setDocPreviewKind] = useState<'invoice' | 'consent'>('invoice');
   const openDocDialog = (sl: Sale) => {
     setDocSale(sl);
     setDocPack(null);
-    docSaleIdRef.current = sl.id;
+    docSaleIdRef.current = docKey(sl);
     setDocPreviewKind('invoice');
     const invSt = structOf('invoice');
     const initPrice = String(sl.soldPrice ?? sl.price);
@@ -227,17 +230,22 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     // Pre-populate from the sale data pack: linked invoice (buyer, phone, price) and
     // the warranty/conditions entered when the vehicle was put up for sale.
     // Only untouched fields are filled — user edits are never overwritten.
-    customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${sl.id}`).then(data => {
-      if (docSaleIdRef.current !== sl.id) return; // dialog moved on — drop stale response
-      setDocPack({ saleId: sl.id, data });
+    customFetch<Record<string, unknown>>(docBase(sl)).then(data => {
+      if (docSaleIdRef.current !== docKey(sl)) return; // dialog moved on — drop stale response
+      setDocPack({ saleId: docKey(sl), data });
       const inv = data.invoice as { number?: string; customerName?: string; customerPhone?: string | null; amount?: number } | null;
       const garantie = String(data.garantie ?? '').trim();
+      const saleConds = String(data.conditions ?? '').trim();
+      const extra = [saleConds, garantie].filter(Boolean).join('\n');
       setDocForm(f => ({
         ...f,
-        buyer: f.buyer || inv?.customerName || '',
+        buyer: f.buyer || inv?.customerName || String(data.acheteur ?? '') || '',
         buyerPhone: f.buyerPhone || inv?.customerPhone || '',
-        price: inv?.amount && f.price === initPrice ? String(inv.amount) : f.price,
-        conditions: garantie && f.conditions === initConditions ? garantie + '\n' + initConditions : f.conditions,
+        buyerIdType: f.buyerIdType || String(data.piece_type ?? ''),
+        buyerIdNumber: f.buyerIdNumber || String(data.piece_numero ?? ''),
+        price: inv?.amount && f.price === initPrice ? String(inv.amount)
+          : (data.prix && f.price === initPrice ? String(data.prix) : f.price),
+        conditions: extra && f.conditions === initConditions ? extra + '\n' + initConditions : f.conditions,
       }));
     }).catch(() => null);
   };
@@ -312,8 +320,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   // Archived documents for the sale currently open in the dialog
   interface ArchivedDoc { id: number; kind: 'invoice' | 'consent'; number: string | null; content: string; createdAt: string; }
   const { data: archivedDocs = [] } = useQuery<ArchivedDoc[]>({
-    queryKey: ['sale-doc-archive', dealerId, docSale?.id],
-    queryFn: () => customFetch(`/api/dealers/${dealerId}/documents/sale/${docSale!.id}/archive`),
+    queryKey: ['sale-doc-archive', dealerId, docSale ? docKey(docSale) : null],
+    queryFn: () => customFetch(`${docBase(docSale!)}/archive`),
     enabled: docSale != null,
   });
   const [docHead, setDocHead] = useState<{ logo: string; name: string; address: string } | null>(null);
@@ -321,7 +329,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     let head = docHead;
     if (!head) {
       try {
-        const data = await customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${docSale!.id}`);
+        const data = await customFetch<Record<string, unknown>>(docBase(docSale!));
         head = { logo: String(data.logo ?? ''), name: String(data.concession ?? ''), address: String(data.concession_adresse ?? '') };
         setDocHead(head);
       } catch { head = { logo: '', name: '', address: '' }; }
@@ -382,12 +390,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     if (!docForm.buyer.trim()) { toast({ title: 'Nom de l\u2019acheteur requis', variant: 'destructive' }); return; }
     setDocGenerating(true);
     try {
-      const data = (docPack && docPack.saleId === docSale.id ? docPack.data : null) ?? await customFetch<Record<string, unknown>>(`/api/dealers/${dealerId}/documents/sale/${docSale.id}`);
+      const data = (docPack && docPack.saleId === docKey(docSale) ? docPack.data : null) ?? await customFetch<Record<string, unknown>>(docBase(docSale));
       // Official number comes from the register (idempotent: one invoice per sale);
       // without recording, the printed number is explicitly provisional.
       let num = 'PROVISOIRE';
       if (docForm.genInvoice && docForm.recordInvoice) {
-        const inv = await customFetch<{ number: string }>(`/api/dealers/${dealerId}/documents/sale/${docSale.id}/invoice`, {
+        const inv = await customFetch<{ number: string }>(`${docBase(docSale)}/invoice`, {
           method: 'POST',
           body: JSON.stringify({
             customerName: docForm.buyer.trim(),
@@ -411,11 +419,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       if (!printDocs(parts, head)) { setDocGenerating(false); return; }
       // Archive exact copies so they can be reprinted identically later
       await Promise.all(parts.map(pt =>
-        customFetch(`/api/dealers/${dealerId}/documents/sale/${docSale.id}/archive`, {
+        customFetch(`${docBase(docSale)}/archive`, {
           method: 'POST',
           body: JSON.stringify({ kind: pt.kind, content: pt.content, number: pt.kind === 'invoice' ? num : null }),
         }).catch(() => null)));
-      qc.invalidateQueries({ queryKey: ['sale-doc-archive', dealerId, docSale.id] });
+      qc.invalidateQueries({ queryKey: ['sale-doc-archive', dealerId, docKey(docSale)] });
+      qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
       setDocSale(null); docSaleIdRef.current = null;
     } catch { toast({ title: 'Échec de la génération des documents', variant: 'destructive' }); }
     setDocGenerating(false);
@@ -842,18 +851,18 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
-                    {sl.source === 'listing' ? (
-                      <button onClick={() => openDocDialog(sl)}
+                    {sl.source === 'manual' && (
+                      <button onClick={() => deleteManualSale(sl.id)}
+                        className="text-muted-foreground hover:text-destructive p-1 mr-1" title="Supprimer cette vente directe">
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button onClick={() => openDocDialog(sl)}
                         className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
                         title="Générer la facture de vente et la décharge">
                         <FileText className="w-3.5 h-3.5" /> Documents
                       </button>
-                    ) : (
-                      <button onClick={() => deleteManualSale(sl.id)}
-                        className="text-muted-foreground hover:text-destructive p-1" title="Supprimer cette vente directe">
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+
                   </td>
                 </tr>
               ))}
@@ -915,7 +924,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 </label>
               )}
             </div>
-            {docPack && docSale && docPack.saleId === docSale.id && (
+            {docPack && docSale && docPack.saleId === docKey(docSale) && (
               <div className="border border-border rounded-lg overflow-hidden">
                 <div className="flex items-center justify-between bg-muted/60 border-b border-border px-2.5 py-1.5">
                   <p className="text-[11px] font-semibold text-muted-foreground">Aperçu</p>
