@@ -13196,10 +13196,13 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
                     <button
                       disabled={actionId === l.id}
                       onClick={async () => {
-                        if (!confirm('Marquer cet véhicule comme vendu ?')) return;
+                        const finalRaw = prompt('Prix final de vente (FCFA) — laissez tel quel si vendu au prix affiché :', String(l.price ?? ''));
+                        if (finalRaw === null) return;
+                        const finalPrice = Number(finalRaw.replace(/[\s.]/g, ''));
+                        if (finalRaw.trim() !== '' && (!Number.isFinite(finalPrice) || finalPrice <= 0)) { toast({ title: 'Prix invalide', variant: 'destructive' }); return; }
                         setActionId(l.id);
                         try {
-                          await markSold.mutateAsync({ listingId: l.id });
+                          await customFetch(`/api/listings/${l.id}/sold`, { method: 'POST', body: JSON.stringify(finalRaw.trim() === '' || finalPrice === l.price ? {} : { soldPrice: finalPrice }) });
                           toast({ title: 'Annonce marquée comme vendue ✓' });
                           refetch();
                         } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
@@ -13307,9 +13310,12 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
       {/* Auctions overview — displayed at the bottom when the Enchères link is active */}
       {auctionsView && (
         <DealerAuctionsOverview rows={relevantAuctions} onRelaunch={relaunchAuction} onMarkSold={async (listingId) => {
-          if (!confirm('Marquer ce véhicule comme vendu ?')) return;
+          const finalRaw = prompt('Prix final de vente (FCFA) — laissez vide si vendu au prix affiché :', '');
+          if (finalRaw === null) return;
+          const finalPrice = Number(finalRaw.replace(/[\s.]/g, ''));
+          if (finalRaw.trim() !== '' && (!Number.isFinite(finalPrice) || finalPrice <= 0)) { toast({ title: 'Prix invalide', variant: 'destructive' }); return; }
           try {
-            await markSold.mutateAsync({ listingId });
+            await customFetch(`/api/listings/${listingId}/sold`, { method: 'POST', body: JSON.stringify(finalRaw.trim() === '' ? {} : { soldPrice: finalPrice }) });
             toast({ title: 'Annonce marquée comme vendue ✓' });
             refetch();
           } catch { toast({ title: 'Erreur', variant: 'destructive' }); }

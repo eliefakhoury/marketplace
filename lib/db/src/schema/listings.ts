@@ -103,6 +103,8 @@ export const listingsTable = pgTable("listings", {
   sellerTags: text("seller_tags").array().default([]),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   soldAt: timestamp('sold_at', { withTimezone: true }),
+  /** Actual negotiated final sale price; falls back to asking price when null. */
+  soldPrice: integer('sold_price'),
   lastBumpedAt: timestamp('last_bumped_at', { withTimezone: true }),
 }, (t) => [
   index("idx_listings_user_id").on(t.userId),

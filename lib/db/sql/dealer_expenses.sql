@@ -9,7 +9,11 @@ CREATE TABLE IF NOT EXISTS dealer_expenses (
   amount integer NOT NULL,
   date text NOT NULL,
   note text,
+  receipt_url text,
   created_by integer,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_dealer_expenses_dealer_date ON dealer_expenses (dealer_id, date);
+
+-- listings: actual negotiated sale price (nullable, falls back to asking price)
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS sold_price integer;

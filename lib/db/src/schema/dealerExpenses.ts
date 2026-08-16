@@ -16,6 +16,7 @@ export const dealerExpensesTable = pgTable("dealer_expenses", {
   /** YYYY-MM-DD accounting date */
   date:      text("date").notNull(),
   note:      text("note"),
+  receiptUrl: text("receipt_url"),
   createdBy: integer("created_by"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

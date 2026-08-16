@@ -4,25 +4,25 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer } from 'lucide-react';
+import { Download, Plus, Trash2, Pencil, Loader2, BookOpenCheck, ReceiptText, Search, Printer, Paperclip, X } from 'lucide-react';
 import {
   DateRangeBar, presetRange, fmtXof, downloadCsv,
-  EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS,
+  EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS, uploadReceiptImage,
   type RangePreset, type DateRange,
 } from './DealerFinanceShared';
 
 interface Expense {
-  id: number; category: string; label: string; amount: number; date: string; note: string | null;
+  id: number; category: string; label: string; amount: number; date: string; note: string | null; receiptUrl: string | null;
 }
 interface Sale {
-  id: number; title: string; model: string; vehicleType: string; price: number; soldAt: string | null;
+  id: number; title: string; model: string; vehicleType: string; price: number; askingPrice: number; soldPrice: number | null; soldAt: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
   currency: string; vatRate: number; net: number; taxAmount: number; gross: number;
 }
 
-const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '' };
+const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', receiptUrl: '' };
 
 export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
@@ -57,12 +57,13 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [form, setForm] = useState(emptyForm);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   const closeForm = () => { setShowForm(false); setEditingId(null); setForm(emptyForm); };
 
   const saveExpense = useMutation({
     mutationFn: () => {
-      const body = JSON.stringify({ ...form, amount: Number(form.amount) });
+      const body = JSON.stringify({ ...form, amount: Number(form.amount), receiptUrl: form.receiptUrl || null });
       return editingId != null
         ? customFetch(`/api/dealers/${dealerId}/accounting/expenses/${editingId}`, { method: 'PATCH', body })
         : customFetch(`/api/dealers/${dealerId}/accounting/expenses`, { method: 'POST', body });
@@ -82,7 +83,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   });
 
   const startEdit = (e: Expense) => {
-    setForm({ category: e.category, label: e.label, amount: String(e.amount), date: e.date, note: e.note ?? '' });
+    setForm({ category: e.category, label: e.label, amount: String(e.amount), date: e.date, note: e.note ?? '', receiptUrl: e.receiptUrl ?? '' });
     setEditingId(e.id);
     setShowForm(true);
   };
@@ -223,7 +224,12 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <td className="px-4 py-2.5 whitespace-nowrap">{sl.soldAt ? String(sl.soldAt).slice(0, 10) : '—'}</td>
                   <td className="px-4 py-2.5">{sl.title}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">{sl.model}</td>
-                  <td className="px-4 py-2.5 text-right font-semibold text-green-600 whitespace-nowrap">{fmtXof(sl.price)}</td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    {sl.soldPrice != null && sl.soldPrice !== sl.askingPrice && (
+                      <span className="block text-[11px] text-muted-foreground line-through">{fmtXof(sl.askingPrice)}</span>
+                    )}
+                    <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -273,6 +279,39 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
                 <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Détail, fournisseur, n° de reçu…" className="mt-1" />
               </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Reçu / justificatif (photo)</label>
+                <div className="flex items-center gap-2 mt-1">
+                  {form.receiptUrl ? (
+                    <>
+                      <a href={form.receiptUrl} target="_blank" rel="noreferrer">
+                        <img src={form.receiptUrl} alt="Reçu" className="w-10 h-10 rounded-lg object-cover border border-border" />
+                      </a>
+                      <button type="button" onClick={() => setForm(f => ({ ...f, receiptUrl: '' }))}
+                        className="text-muted-foreground hover:text-destructive p-1" aria-label="Retirer le reçu">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <label className="inline-flex items-center gap-1.5 text-xs border border-border rounded-lg px-3 py-2 cursor-pointer hover:bg-muted transition-colors">
+                      {uploadingReceipt ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Paperclip className="w-3.5 h-3.5" />}
+                      {uploadingReceipt ? 'Envoi…' : 'Joindre une photo'}
+                      <input type="file" accept="image/*" className="hidden" disabled={uploadingReceipt}
+                        onChange={async ev => {
+                          const file = ev.target.files?.[0];
+                          ev.target.value = '';
+                          if (!file) return;
+                          setUploadingReceipt(true);
+                          try {
+                            const url = await uploadReceiptImage(file);
+                            setForm(f => ({ ...f, receiptUrl: url }));
+                          } catch { toast({ title: 'Échec de l\u2019envoi du reçu', variant: 'destructive' }); }
+                          setUploadingReceipt(false);
+                        }} />
+                    </label>
+                  )}
+                </div>
+              </div>
               <div className="flex gap-2 lg:col-span-3">
                 <Button type="submit" size="sm" disabled={saveExpense.isPending || !form.label.trim() || !Number(form.amount)}>
                   {saveExpense.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : editingId != null ? 'Mettre à jour' : 'Enregistrer'}
@@ -300,7 +339,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   <tr key={e.id} className="border-b border-border/50 last:border-0">
                     <td className="px-4 py-2.5 whitespace-nowrap">{e.date}</td>
                     <td className="px-4 py-2.5"><span className="bg-muted rounded-full px-2 py-0.5 text-xs font-medium">{EXPENSE_CATEGORY_LABELS[e.category] ?? e.category}</span></td>
-                    <td className="px-4 py-2.5">{e.label}{e.note && <span className="block text-xs text-muted-foreground">{e.note}</span>}</td>
+                    <td className="px-4 py-2.5">
+                      <span className="flex items-center gap-2">
+                        {e.receiptUrl && (
+                          <a href={e.receiptUrl} target="_blank" rel="noreferrer" title="Voir le reçu" className="flex-shrink-0">
+                            <img src={e.receiptUrl} alt="Reçu" className="w-8 h-8 rounded object-cover border border-border" />
+                          </a>
+                        )}
+                        <span>{e.label}{e.note && <span className="block text-xs text-muted-foreground">{e.note}</span>}</span>
+                      </span>
+                    </td>
                     <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(e.amount)}</td>
                     <td className="px-2 py-2.5 print:hidden whitespace-nowrap">
                       <button onClick={() => startEdit(e)} className="text-muted-foreground hover:text-foreground p-1" aria-label="Modifier">

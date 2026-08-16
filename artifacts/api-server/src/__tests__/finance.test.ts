@@ -1,0 +1,235 @@
+/**
+ * Tests locking the dealer finance classification invariant:
+ *  - Revenue = sold listings of the dealer (soldPrice ?? price), scoped by soldAt range
+ *  - Expenses = manual dealer_expenses + completed platform payments of the dealer owner
+ *  - Payments are NEVER counted as revenue
+ *  - Invoice VAT: net = round(gross / 1.18), tax = gross − net
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import request from "supertest";
+import crypto from "node:crypto";
+import app from "../app.js";
+import {
+  db,
+  dealersTable,
+  dealerExpensesTable,
+  listingsTable,
+  paymentsTable,
+  sessionsTable,
+  usersTable,
+} from "@workspace/db";
+import { eq } from "@workspace/db";
+
+vi.mock("web-push", () => ({
+  default: { setVapidDetails: vi.fn(), sendNotification: vi.fn().mockResolvedValue({ statusCode: 201 }) },
+}));
+vi.mock("../lib/twilio.js", () => ({
+  sendWhatsAppOtp: vi.fn().mockResolvedValue(undefined),
+  sendSms: vi.fn().mockResolvedValue(undefined),
+  generateOtp: vi.fn().mockReturnValue("123456"),
+  twilioConfigured: false,
+}));
+
+// ─── Helpers ─────────────────────────────────────────────────────────────────
+
+async function createUser() {
+  const phone = `+2250${Math.floor(Math.random() * 1e9)}`;
+  const [user] = await db.insert(usersTable).values({ phone, role: "user" }).returning();
+  return user;
+}
+
+async function createSession(userId: number) {
+  const token = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const [session] = await db.insert(sessionsTable).values({ userId, token, expiresAt }).returning();
+  return session;
+}
+
+async function createDealer(userId: number) {
+  const [dealer] = await db.insert(dealersTable).values({
+    userId,
+    name: `Finance Test Dealer ${crypto.randomUUID().slice(0, 8)}`,
+    location: "Abidjan",
+    status: "approved",
+  } as typeof dealersTable.$inferInsert).returning();
+  return dealer;
+}
+
+async function createSoldListing(userId: number, dealerId: number, opts: { price: number; soldPrice?: number | null; soldAt: Date }) {
+  const [listing] = await db.insert(listingsTable).values({
+    userId,
+    dealerId,
+    title: "Test Sold Corolla",
+    make: "Toyota",
+    model: "Corolla",
+    year: 2021,
+    price: opts.price,
+    soldPrice: opts.soldPrice ?? null,
+    location: "Abidjan",
+    vehicleType: "car",
+    condition: "used",
+    status: "sold",
+    soldAt: opts.soldAt,
+    durationDays: 30,
+  }).returning();
+  return listing;
+}
+
+// ─── Cleanup ─────────────────────────────────────────────────────────────────
+
+let userIds: number[] = [];
+let dealerIds: number[] = [];
+let listingIds: number[] = [];
+let paymentIds: number[] = [];
+let expenseIds: number[] = [];
+
+beforeEach(() => { userIds = []; dealerIds = []; listingIds = []; paymentIds = []; expenseIds = []; });
+
+afterEach(async () => {
+  for (const id of expenseIds) await db.delete(dealerExpensesTable).where(eq(dealerExpensesTable.id, id));
+  for (const id of paymentIds) await db.delete(paymentsTable).where(eq(paymentsTable.id, id));
+  for (const id of listingIds) await db.delete(listingsTable).where(eq(listingsTable.id, id));
+  for (const id of dealerIds) await db.delete(dealersTable).where(eq(dealersTable.id, id));
+  for (const id of userIds) await db.delete(usersTable).where(eq(usersTable.id, id));
+});
+
+// ─── Tests ───────────────────────────────────────────────────────────────────
+
+const RANGE = "?startDate=2026-06-01&endDate=2026-06-30";
+const IN_RANGE = new Date("2026-06-15T12:00:00Z");
+const OUT_OF_RANGE = new Date("2026-03-10T12:00:00Z");
+
+describe("Dealer finance classification invariant", () => {
+  async function setupDealer() {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    return { owner, session, dealer };
+  }
+
+  it("counts in-range sales as revenue (soldPrice preferred), excludes out-of-range sales", async () => {
+    const { owner, session, dealer } = await setupDealer();
+
+    // In-range sale, negotiated down: asking 5,000,000 → sold 4,500,000
+    const s1 = await createSoldListing(owner.id, dealer.id, { price: 5_000_000, soldPrice: 4_500_000, soldAt: IN_RANGE });
+    listingIds.push(s1.id);
+    // In-range sale at asking price
+    const s2 = await createSoldListing(owner.id, dealer.id, { price: 3_000_000, soldAt: IN_RANGE });
+    listingIds.push(s2.id);
+    // Out-of-range sale — must be excluded
+    const s3 = await createSoldListing(owner.id, dealer.id, { price: 9_999_999, soldAt: OUT_OF_RANGE });
+    listingIds.push(s3.id);
+
+    const res = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary${RANGE}`)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.kpis.totalRevenue).toBe(4_500_000 + 3_000_000);
+    expect(res.body.kpis.vehiclesSold).toBe(2);
+
+    // Sales ledger endpoint agrees and exposes the negotiated price
+    const salesRes = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/sales${RANGE}`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(salesRes.status).toBe(200);
+    expect(salesRes.body).toHaveLength(2);
+    const negotiated = salesRes.body.find((r: { id: number }) => r.id === s1.id);
+    expect(negotiated.price).toBe(4_500_000);
+    expect(negotiated.askingPrice).toBe(5_000_000);
+  });
+
+  it("classifies platform payments as expenses, never revenue; profit = revenue − (manual + platform)", async () => {
+    const { owner, session, dealer } = await setupDealer();
+
+    const sale = await createSoldListing(owner.id, dealer.id, { price: 2_000_000, soldAt: IN_RANGE });
+    listingIds.push(sale.id);
+
+    // Completed platform payment (an OUTGOING for the dealer)
+    const [pay] = await db.insert(paymentsTable).values({
+      userId: owner.id,
+      type: "listing_fee",
+      status: "completed",
+      amount: 118_000,
+      currency: "XOF",
+      createdAt: IN_RANGE,
+    } as typeof paymentsTable.$inferInsert).returning();
+    paymentIds.push(pay.id);
+
+    // Manual expense via the API
+    const expRes = await request(app)
+      .post(`/api/dealers/${dealer.id}/accounting/expenses`)
+      .set("Authorization", `Bearer ${session.token}`)
+      .send({ category: "paint", label: "Peinture Corolla", amount: 50_000, date: "2026-06-10" });
+    expect(expRes.status).toBe(201);
+    expenseIds.push(expRes.body.id);
+
+    const res = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary${RANGE}`)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    expect(res.status).toBe(200);
+    const { kpis, byMonth } = res.body;
+    // Revenue is ONLY the sale — the payment must not inflate it
+    expect(kpis.totalRevenue).toBe(2_000_000);
+    // Expenses = manual 50,000 + platform 118,000
+    expect(kpis.platformSpend).toBe(118_000);
+    expect(kpis.totalExpenses).toBe(50_000 + 118_000);
+    expect(kpis.profit).toBe(2_000_000 - 168_000);
+    // Monthly series maintains the same invariant
+    const june = byMonth.find((m: { month: string }) => m.month === "2026-06");
+    expect(june.revenue).toBe(2_000_000);
+    expect(june.expenses).toBe(168_000);
+    expect(june.profit).toBe(june.revenue - june.expenses);
+  });
+
+  it("computes invoice VAT breakdown: net = round(gross / 1.18)", async () => {
+    const { owner, session, dealer } = await setupDealer();
+
+    const [pay] = await db.insert(paymentsTable).values({
+      userId: owner.id,
+      type: "listing_fee",
+      status: "completed",
+      amount: 118_000,
+      currency: "XOF",
+      createdAt: IN_RANGE,
+    } as typeof paymentsTable.$inferInsert).returning();
+    paymentIds.push(pay.id);
+
+    const res = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/invoices${RANGE}`)
+      .set("Authorization", `Bearer ${session.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.vatRate).toBe(18);
+    const inv = res.body.invoices.find((i: { id: number }) => i.id === pay.id);
+    expect(inv.gross).toBe(118_000);
+    expect(inv.net).toBe(100_000);
+    expect(inv.taxAmount).toBe(18_000);
+  });
+
+  it("rejects invalid or reversed date ranges and forbids other users", async () => {
+    const { session, dealer } = await setupDealer();
+
+    const bad = await request(app)
+      .get(`/api/dealers/${dealer.id}/reporting/summary?startDate=2026-99-99`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(bad.status).toBe(400);
+
+    const reversed = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/expenses?startDate=2026-06-30&endDate=2026-06-01`)
+      .set("Authorization", `Bearer ${session.token}`);
+    expect(reversed.status).toBe(400);
+
+    // A stranger cannot read the dealer's finances
+    const stranger = await createUser();
+    userIds.push(stranger.id);
+    const strangerSession = await createSession(stranger.id);
+    const forbidden = await request(app)
+      .get(`/api/dealers/${dealer.id}/accounting/expenses${RANGE}`)
+      .set("Authorization", `Bearer ${strangerSession.token}`);
+    expect(forbidden.status).toBe(403);
+  });
+});

@@ -246,6 +246,7 @@ export async function editListing(
 export async function markListingSold(
   listingId: number,
   userId:    number,
+  soldPrice?: number,
 ): Promise<typeof listingsTable.$inferSelect | null> {
   const existing = await findListingRawById(listingId);
   if (!existing) return null;
@@ -253,7 +254,7 @@ export async function markListingSold(
   if (existing.status !== "live") {
     throw Object.assign(new Error("Only live listings can be marked as sold"), { status: 400 });
   }
-  const sold = await updateListing(listingId, { status: "sold", isFeatured: false, soldAt: new Date() });
+  const sold = await updateListing(listingId, { status: "sold", isFeatured: false, soldAt: new Date(), soldPrice: soldPrice ?? null });
 
   // Notify users who saved this listing that it has been sold
   try {

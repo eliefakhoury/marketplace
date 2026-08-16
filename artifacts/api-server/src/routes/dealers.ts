@@ -2839,7 +2839,13 @@ router.get("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, re
 router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { category, label, amount, date, note } = req.body ?? {};
+  const { category, label, amount, date, note, receiptUrl } = req.body ?? {};
+  let receiptVal: string | null | undefined = undefined;
+  if (receiptUrl !== undefined) {
+    if (receiptUrl === null || receiptUrl === "") receiptVal = null;
+    else if (typeof receiptUrl === "string" && (receiptUrl.startsWith("/api/storage/") || receiptUrl.startsWith("https://"))) receiptVal = receiptUrl.slice(0, 500);
+    else { res.status(400).json({ error: "Invalid receiptUrl" }); return; }
+  }
   if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) { res.status(400).json({ error: "Invalid category" }); return; }
   if (!label || typeof label !== "string" || !label.trim()) { res.status(400).json({ error: "label is required" }); return; }
   const amt = Number(amount);
@@ -2853,6 +2859,7 @@ router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, r
     amount: Math.round(amt),
     date,
     note: typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null,
+    receiptUrl: receiptVal ?? null,
     createdBy: user.id,
   }).returning();
   res.status(201).json(row);
@@ -2865,7 +2872,14 @@ router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, a
   const expenseId = parseInt(String(req.params.expenseId), 10);
   if (isNaN(expenseId)) { res.status(400).json({ error: "Invalid expense id" }); return; }
   const patch: Record<string, unknown> = {};
-  const { category, label, amount, date, note } = req.body ?? {};
+  const { category, label, amount, date, note, receiptUrl } = req.body ?? {};
+  let receiptVal: string | null | undefined = undefined;
+  if (receiptUrl !== undefined) {
+    if (receiptUrl === null || receiptUrl === "") receiptVal = null;
+    else if (typeof receiptUrl === "string" && (receiptUrl.startsWith("/api/storage/") || receiptUrl.startsWith("https://"))) receiptVal = receiptUrl.slice(0, 500);
+    else { res.status(400).json({ error: "Invalid receiptUrl" }); return; }
+  }
+  if (receiptVal !== undefined) patch.receiptUrl = receiptVal;
   if (category !== undefined) {
     if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) { res.status(400).json({ error: "Invalid category" }); return; }
     patch.category = category;
@@ -2917,7 +2931,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
   if (start) conds.push(gte(listingsTable.soldAt, new Date(`${start}T00:00:00Z`)));
   if (end)   conds.push(lte(listingsTable.soldAt, new Date(`${end}T23:59:59.999Z`)));
   const rows = await db
-    .select({ id: listingsTable.id, title: listingsTable.title, model: listingsTable.model, vehicleType: listingsTable.vehicleType, price: listingsTable.price, soldAt: listingsTable.soldAt })
+    .select({ id: listingsTable.id, title: listingsTable.title, model: listingsTable.model, vehicleType: listingsTable.vehicleType, price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, askingPrice: listingsTable.price, soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt })
     .from(listingsTable)
     .where(and(...conds))
     .orderBy(desc(listingsTable.soldAt));
@@ -2980,7 +2994,7 @@ router.get("/dealers/:dealerId/reporting/summary", requireAuth, async (req, res)
   if (startTs) saleConds.push(gte(listingsTable.soldAt, startTs));
   if (endTs)   saleConds.push(lte(listingsTable.soldAt, endTs));
   const sales = await db
-    .select({ id: listingsTable.id, price: listingsTable.price, vehicleType: listingsTable.vehicleType, soldAt: listingsTable.soldAt })
+    .select({ id: listingsTable.id, price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, vehicleType: listingsTable.vehicleType, soldAt: listingsTable.soldAt })
     .from(listingsTable).where(and(...saleConds));
 
   // Manual expenses in range
@@ -3074,7 +3088,7 @@ router.get("/dealers/:dealerId/reporting/ai", requireAuth, async (req, res): Pro
   const saleConds2 = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
   if (startTs) saleConds2.push(gte(listingsTable.soldAt, startTs));
   if (endTs)   saleConds2.push(lte(listingsTable.soldAt, endTs));
-  const sales = await db.select({ price: listingsTable.price, soldAt: listingsTable.soldAt }).from(listingsTable).where(and(...saleConds2));
+  const sales = await db.select({ price: sql<number>`COALESCE(${listingsTable.soldPrice}, ${listingsTable.price})`, soldAt: listingsTable.soldAt }).from(listingsTable).where(and(...saleConds2));
   const expConds = [eq(dealerExpensesTable.dealerId, dealer.id)];
   if (start) expConds.push(gte(dealerExpensesTable.date, start));
   if (end)   expConds.push(lte(dealerExpensesTable.date, end));

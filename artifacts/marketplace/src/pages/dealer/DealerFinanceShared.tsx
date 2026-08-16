@@ -1,4 +1,5 @@
 import React from 'react';
+import { customFetch } from '@workspace/api-client-react';
 
 // ── Shared helpers for the Accounts & Reporting panels ────────────────────────
 
@@ -106,3 +107,14 @@ export const PAYMENT_TYPE_LABELS: Record<string, string> = {
   dealer_radius:    'Rayon concessionnaire',
   inspection_fee:   'Frais d\u2019inspection',
 };
+
+/** Upload an image via object storage; returns the /api/storage path. */
+export async function uploadReceiptImage(file: File): Promise<string> {
+  const { uploadURL, objectPath } = await customFetch<{ uploadURL: string; objectPath: string }>(
+    '/api/storage/uploads/request-url',
+    { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }) },
+  );
+  const putRes = await fetch(uploadURL, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+  if (!putRes.ok) throw new Error('upload failed');
+  return `/api/storage${objectPath}`;
+}

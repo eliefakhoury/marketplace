@@ -472,8 +472,16 @@ export async function handleMarkSold(req: Request, res: Response): Promise<void>
 
   const { user } = req as AuthenticatedRequest;
 
+  const rawSoldPrice = (req.body ?? {}).soldPrice;
+  let soldPrice: number | undefined = undefined;
+  if (rawSoldPrice !== undefined && rawSoldPrice !== null && rawSoldPrice !== "") {
+    const n = Number(rawSoldPrice);
+    if (!Number.isFinite(n) || n <= 0 || n > 10_000_000_000) { res.status(400).json({ error: "Invalid soldPrice" }); return; }
+    soldPrice = Math.round(n);
+  }
+
   try {
-    const updated = await markListingSold(id, user.id);
+    const updated = await markListingSold(id, user.id, soldPrice);
     if (!updated) { res.status(404).json({ error: "Listing not found" }); return; }
     res.json(formatListing(updated));
   } catch (err: unknown) {
