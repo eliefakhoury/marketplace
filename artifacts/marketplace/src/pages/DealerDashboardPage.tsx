@@ -13163,18 +13163,25 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
         <p className="text-sm text-muted-foreground">Toutes les conversations acheteurs sur les véhicules de la concession. Répondez directement ici, au nom de la concession.</p>
       </div>
 
-      {/* Filter bar */}
-      <div className="flex gap-2">
+      {/* Filter bar — segmented control */}
+      <div className="inline-flex items-center gap-0.5 bg-muted rounded-xl p-1 border border-border/60">
         {(['all', 'unread', 'replied'] as const).map(f => (
           <button
             key={f}
             type="button"
             onClick={() => setFilter(f)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors focus:outline-none ${
-              filter === f ? 'bg-accent text-accent-foreground' : 'bg-muted text-muted-foreground hover:bg-muted/80'
+            className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-all focus:outline-none flex items-center gap-1.5 ${
+              filter === f
+                ? 'bg-background text-foreground shadow-sm border border-border/60'
+                : 'text-muted-foreground hover:text-foreground'
             }`}
           >
-            {f === 'all' ? 'Tous' : f === 'unread' ? `Non lus${unreadCount > 0 ? ` (${unreadCount})` : ''}` : 'Répondus'}
+            {f === 'all' ? 'Tous' : f === 'unread' ? 'Non lus' : 'Répondus'}
+            {f === 'unread' && unreadCount > 0 && (
+              <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-accent-foreground text-[10px] font-bold flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
           </button>
         ))}
       </div>
@@ -13207,11 +13214,16 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-0.5">
-                      <span className={`text-sm font-semibold truncate ${unread ? 'text-foreground' : 'text-muted-foreground'}`}>{buyerName}</span>
+                      <span className={`text-sm truncate ${unread ? 'text-foreground font-bold' : 'text-muted-foreground font-semibold'}`}>{buyerName}</span>
+                      {unread && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-accent/15 text-accent flex-shrink-0">
+                          Nouveau message{(conv.unreadCount ?? 0) > 1 ? `s (${conv.unreadCount})` : ''}
+                        </span>
+                      )}
                       <span className="text-[10px] text-muted-foreground flex-shrink-0">{formatRelativeTime(conv.lastMessageAt)}</span>
                     </div>
                     <p className="text-xs text-accent font-medium truncate mb-0.5">{conv.listingTitle ?? 'Annonce'}</p>
-                    <p className={`text-xs truncate ${unread ? 'text-foreground font-medium' : 'text-muted-foreground'}`}>{conv.lastMessageBody || 'Nouvelle conversation'}</p>
+                    <p className={`text-xs truncate ${unread ? 'text-foreground font-semibold' : 'text-muted-foreground'}`}>{conv.lastMessageBody || 'Nouvelle conversation'}</p>
                   </div>
                   <div className="flex items-center gap-2 flex-shrink-0 pt-1">
                     {unread && <span className="w-2 h-2 rounded-full bg-accent" />}
