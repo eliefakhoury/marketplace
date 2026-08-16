@@ -1,0 +1,28 @@
+### SYSTEM EXPANSION: ACCOUNTING vs REPORTING SEPARATION (WITH FILTERS & EXPORTS)
+We are adding two completely independent, physically isolated modules to our existing build. Both modules must feature comprehensive date/time filtering and direct data export capabilities. Do not write any code until reviewing our existing project structure.
+
+### MODULE 1: THE ACCOUNTS PANEL (Data Entry & Operational Ledger)
+*   **Purpose:** Operational bookkeeping workspace for daily transactions.
+*   **UI Structure:** Dense data tables, input forms, and data controls.
+*   **Features:**
+    *   Manual tracking panels for Expenses (Vehicles, parts, paint, servicing, rent, cleaning, paper, wages, commissions).
+    *   Automated Invoicing Log (Automated entries from platform subscription/boost purchases) with backend-calculated VAT %, Net, Tax Amount, and Gross fields.
+*   **Data Controls (Required):**
+    *   **Time Filters:** A master date-range picker at the top of the ledger to filter all table entries by Custom Range, Day, Week, Month, Quarter, or Year.
+    *   **Universal Export:** A "Download CSV/Excel" button that exports the currently filtered ledger dataset for physical accounting back-ups.
+
+### MODULE 2: THE FINANCIALS & REPORTING PANEL (Read-Only Executive AI Analytics)
+*   **Purpose:** High-level executive dashboard for performance assessment and predictive trends.
+*   **UI Structure:** Visual chart containers, KPI metric cards, and text layout for AI reports. No data entry inputs or forms allowed.
+*   **Features:**
+    *   KPI Breakdown: Profit margins per vehicle category, overhead burn rates, and top revenue drivers.
+    *   Time-Series Trends: Charts mapping busy hours of the day, popular days of the week, and seasonal spikes.
+    *   AI Prediction Core: A forecasting engine displaying automatically generated cash-flow predictions and business optimization text summaries.
+*   **Data Controls (Required):**
+    *   **Time Filters:** Changing the master time filter (Day, Week, Month, Year) must instantly update all charts, KPIs, and re-trigger the AI analytical assessments for that specific timeframe.
+    *   **Universal Export:** An "Export Report" button to download a clean PDF summary or image capture of the current dashboard charts and executive KPIs.
+
+### INTEGRATION STEP-BY-STEP
+1. Add two separate links to our navigation menu: "Accounts" and "Financials & Reporting".
+2. Scaffold separate frontend views and separate API routes for data writes (Accounts) vs. data aggregates (Reporting).
+3. Ensure the backend SQL queries or API routes dynamically accept `?startDate=` and `?endDate=` query parameters to power the frontend filters accurately.

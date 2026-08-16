@@ -9,6 +9,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { DealerMarketplaceContent } from '@/pages/DealerMarketplacePage';
+import AccountsPanel from '@/pages/dealer/AccountsPanel';
+import ReportingPanel from '@/pages/dealer/ReportingPanel';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 import { BUYER_PAYMENT_METHODS } from '@/data/paymentMethods';
 import {
@@ -9790,7 +9792,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'compta' | 'rapports';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
@@ -9801,6 +9803,8 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
   { id: 'avis',        label: 'Avis clients',     icon: Star },
   { id: 'marketplace', label: 'Place de marché',  icon: Building2 },
+  { id: 'compta',      label: 'Comptes',          icon: BookOpen },
+  { id: 'rapports',    label: 'Finances & Rapports', icon: BarChart2 },
   // Vitrine — storefront configuration
   { id: 'profil',      label: 'Profil',           icon: User },
   { id: 'vitrine',     label: 'Vitrine hero',     icon: Image },
@@ -9821,7 +9825,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace', 'compta', 'rapports'];
 // Contenu — blog & guide posts
 const CONTENT_SECTIONS: Section[] = ['blog', 'guide'];
 // Team / subscription categories
@@ -14382,7 +14386,7 @@ export default function DealerDashboardPage() {
   const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
-  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab'];
+  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','compta','rapports'];
   const [section, setSection] = useState<Section>(() =>
     ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
@@ -14900,6 +14904,12 @@ export default function DealerDashboardPage() {
 
           {/* ── PLACE DE MARCHÉ ── */}
           {section === 'marketplace' && <DealerMarketplaceContent />}
+
+          {/* ── COMPTES ── */}
+          {section === 'compta' && hasDealer && dealerId && <AccountsPanel dealerId={dealerId} />}
+
+          {/* ── FINANCES & RAPPORTS ── */}
+          {section === 'rapports' && hasDealer && dealerId && <ReportingPanel dealerId={dealerId} />}
 
           {/* ── MY AUTOLAB ── */}
           {section === 'myautolab' && hasDealer && dealerId && (

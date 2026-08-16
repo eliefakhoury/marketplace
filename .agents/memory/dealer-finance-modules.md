@@ -1,0 +1,15 @@
+---
+name: Dealer finance modules (Comptes / Finances & Rapports)
+description: Economics model and gotchas for the dealer accounting + reporting panels
+---
+
+**Rule:** In dealer reporting, platform payments (boosts, listing fees) are dealer OUTGOINGS, never revenue. Revenue = sold listings (`dealerId` + `status='sold'` + `soldAt` range, `price`). totalExpenses = manual `dealer_expenses` + platform spend.
+**Why:** First implementation counted the dealer's own platform purchases as revenue — all KPIs were economically inverted; caught in code review.
+**How to apply:** Any new KPI/AI-forecast endpoint touching dealer finances must classify payments as spend and derive revenue from sales.
+
+Other notes:
+- `dealer_expenses` table was created by direct SQL because `drizzle-kit push` is blocked by an unrelated interactive prompt (dealers_slug_unique truncate question). Committed DDL lives at `lib/db/sql/dealer_expenses.sql` — run it on fresh/prod DBs.
+- Routes follow the monolithic dealers.ts pattern (inline validation, no api-zod). Section permission ids: `compta`, `rapports` via `hasDealerSection`.
+- VAT breakdown for invoices: 18% CI, net = round(gross/1.18).
+- CSV export helper neutralizes formula injection (`=+-@` prefix) — keep when adding exports.
+- Gemini called via plain REST fetch (`gemini-2.0-flash`, responseMimeType application/json) with GEMINI_API_KEY; no AI SDK in api-server.

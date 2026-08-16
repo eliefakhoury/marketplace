@@ -1,0 +1,227 @@
+import React, { useMemo, useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { customFetch } from '@workspace/api-client-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { Download, Plus, Trash2, Loader2, BookOpenCheck, ReceiptText } from 'lucide-react';
+import {
+  DateRangeBar, presetRange, fmtXof, downloadCsv,
+  EXPENSE_CATEGORY_LABELS, PAYMENT_TYPE_LABELS,
+  type RangePreset, type DateRange,
+} from './DealerFinanceShared';
+
+interface Expense {
+  id: number; category: string; label: string; amount: number; date: string; note: string | null;
+}
+interface Invoice {
+  id: number; date: string; type: string; reference: string | null; provider: string | null;
+  currency: string; vatRate: number; net: number; taxAmount: number; gross: number;
+}
+
+export default function AccountsPanel({ dealerId }: { dealerId: number }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+
+  const [preset, setPreset] = useState<RangePreset>('month');
+  const [range, setRange] = useState<DateRange>(() => presetRange('month'));
+  const [tab, setTab] = useState<'expenses' | 'invoices'>('expenses');
+
+  const qs = `?startDate=${range.start}&endDate=${range.end}`;
+
+  const { data: expenses = [], isLoading: expLoading } = useQuery<Expense[]>({
+    queryKey: ['dealer-expenses', dealerId, range.start, range.end],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/expenses${qs}`),
+    enabled: !!dealerId,
+  });
+  const { data: invoiceData, isLoading: invLoading } = useQuery<{ vatRate: number; invoices: Invoice[] }>({
+    queryKey: ['dealer-invoices', dealerId, range.start, range.end],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/invoices${qs}`),
+    enabled: !!dealerId,
+  });
+  const invoices = invoiceData?.invoices ?? [];
+
+  // ── Add expense form ──
+  const emptyForm = { category: 'vehicles', label: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '' };
+  const [form, setForm] = useState(emptyForm);
+  const [showForm, setShowForm] = useState(false);
+
+  const addExpense = useMutation({
+    mutationFn: () => customFetch(`/api/dealers/${dealerId}/accounting/expenses`, {
+      method: 'POST',
+      body: JSON.stringify({ ...form, amount: Number(form.amount) }),
+    }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['dealer-expenses', dealerId] });
+      setForm(emptyForm); setShowForm(false);
+      toast({ title: 'Dépense enregistrée ✓' });
+    },
+    onError: () => toast({ title: 'Erreur lors de l\u2019enregistrement', variant: 'destructive' }),
+  });
+
+  const deleteExpense = useMutation({
+    mutationFn: (id: number) => customFetch(`/api/dealers/${dealerId}/accounting/expenses/${id}`, { method: 'DELETE' }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['dealer-expenses', dealerId] }); toast({ title: 'Dépense supprimée ✓' }); },
+    onError: () => toast({ title: 'Erreur lors de la suppression', variant: 'destructive' }),
+  });
+
+  const totalExpenses = useMemo(() => expenses.reduce((a, e) => a + e.amount, 0), [expenses]);
+  const totalInvoices = useMemo(() => invoices.reduce((a, i) => a + i.gross, 0), [invoices]);
+
+  const exportCsv = () => {
+    if (tab === 'expenses') {
+      downloadCsv(`depenses-${range.start}-${range.end}.csv`,
+        ['Date', 'Catégorie', 'Libellé', 'Montant (XOF)', 'Note'],
+        expenses.map(e => [e.date, EXPENSE_CATEGORY_LABELS[e.category] ?? e.category, e.label, e.amount, e.note]));
+    } else {
+      downloadCsv(`factures-${range.start}-${range.end}.csv`,
+        ['Date', 'Type', 'Référence', 'Fournisseur', 'Net (XOF)', `TVA ${invoiceData?.vatRate ?? 18}% (XOF)`, 'Brut (XOF)'],
+        invoices.map(i => [String(i.date).slice(0, 10), PAYMENT_TYPE_LABELS[i.type] ?? i.type, i.reference, i.provider, i.net, i.taxAmount, i.gross]));
+    }
+  };
+
+  const loading = tab === 'expenses' ? expLoading : invLoading;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold flex items-center gap-2"><BookOpenCheck className="w-5 h-5 text-accent" />Comptes</h1>
+          <p className="text-sm text-muted-foreground mt-0.5">Registre opérationnel : dépenses manuelles et factures automatiques de la plateforme.</p>
+        </div>
+        <Button variant="outline" size="sm" onClick={exportCsv} disabled={loading}>
+          <Download className="w-4 h-4 mr-2" />Télécharger CSV
+        </Button>
+      </div>
+
+      <DateRangeBar preset={preset} range={range} onChange={(p, r) => { setPreset(p); setRange(r); }} />
+
+      {/* Totals strip */}
+      <div className="grid grid-cols-2 gap-3 max-w-lg">
+        <div className="bg-card border border-border rounded-xl p-3.5">
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Dépenses (période)</p>
+          <p className="text-lg font-bold mt-0.5">{fmtXof(totalExpenses)}</p>
+        </div>
+        <div className="bg-card border border-border rounded-xl p-3.5">
+          <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Achats plateforme (brut)</p>
+          <p className="text-lg font-bold mt-0.5">{fmtXof(totalInvoices)}</p>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-1.5 border-b border-border">
+        {([['expenses', 'Dépenses'], ['invoices', 'Factures automatiques']] as const).map(([id, label]) => (
+          <button key={id} onClick={() => setTab(id)}
+            className={`px-4 py-2 text-sm font-semibold border-b-2 -mb-px transition-colors ${
+              tab === id ? 'border-accent text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
+            }`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'expenses' && (
+        <div className="space-y-4">
+          {!showForm ? (
+            <Button size="sm" onClick={() => setShowForm(true)}><Plus className="w-4 h-4 mr-2" />Ajouter une dépense</Button>
+          ) : (
+            <form
+              className="bg-card border border-border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end"
+              onSubmit={e => { e.preventDefault(); if (!form.label.trim() || !Number(form.amount)) return; addExpense.mutate(); }}
+            >
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Catégorie</label>
+                <select value={form.category} onChange={e => setForm(f => ({ ...f, category: e.target.value }))}
+                  className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background mt-1">
+                  {Object.entries(EXPENSE_CATEGORY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Libellé *</label>
+                <Input value={form.label} onChange={e => setForm(f => ({ ...f, label: e.target.value }))} placeholder="Ex : peinture Corolla" className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Montant (FCFA) *</label>
+                <Input type="number" min={1} value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} className="mt-1" />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground">Date</label>
+                <Input type="date" value={form.date} onChange={e => setForm(f => ({ ...f, date: e.target.value }))} className="mt-1" />
+              </div>
+              <div className="flex gap-2">
+                <Button type="submit" size="sm" disabled={addExpense.isPending || !form.label.trim() || !Number(form.amount)}>
+                  {addExpense.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enregistrer'}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setShowForm(false); setForm(emptyForm); }}>Annuler</Button>
+              </div>
+            </form>
+          )}
+
+          <div className="bg-card border border-border rounded-xl overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Catégorie</th>
+                  <th className="px-4 py-2.5">Libellé</th><th className="px-4 py-2.5 text-right">Montant</th>
+                  <th className="px-4 py-2.5 w-10 print:hidden"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {expLoading ? (
+                  <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+                ) : expenses.length === 0 ? (
+                  <tr><td colSpan={5} className="px-4 py-8 text-center text-muted-foreground">Aucune dépense sur cette période.</td></tr>
+                ) : expenses.map(e => (
+                  <tr key={e.id} className="border-b border-border/50 last:border-0">
+                    <td className="px-4 py-2.5 whitespace-nowrap">{e.date}</td>
+                    <td className="px-4 py-2.5"><span className="bg-muted rounded-full px-2 py-0.5 text-xs font-medium">{EXPENSE_CATEGORY_LABELS[e.category] ?? e.category}</span></td>
+                    <td className="px-4 py-2.5">{e.label}{e.note && <span className="block text-xs text-muted-foreground">{e.note}</span>}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(e.amount)}</td>
+                    <td className="px-2 py-2.5 print:hidden">
+                      <button onClick={() => { if (confirm('Supprimer cette dépense ?')) deleteExpense.mutate(e.id); }}
+                        className="text-muted-foreground hover:text-destructive p-1" aria-label="Supprimer">
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'invoices' && (
+        <div className="bg-card border border-border rounded-xl overflow-x-auto">
+          <div className="px-4 pt-3 pb-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <ReceiptText className="w-3.5 h-3.5" />Entrées automatiques issues de vos achats plateforme (boosts, publications…). TVA {invoiceData?.vatRate ?? 18}% calculée par le système.
+          </div>
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                <th className="px-4 py-2.5">Date</th><th className="px-4 py-2.5">Type</th><th className="px-4 py-2.5">Référence</th>
+                <th className="px-4 py-2.5 text-right">Net</th><th className="px-4 py-2.5 text-right">TVA</th><th className="px-4 py-2.5 text-right">Brut</th>
+              </tr>
+            </thead>
+            <tbody>
+              {invLoading ? (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
+              ) : invoices.length === 0 ? (
+                <tr><td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">Aucune facture sur cette période.</td></tr>
+              ) : invoices.map(i => (
+                <tr key={i.id} className="border-b border-border/50 last:border-0">
+                  <td className="px-4 py-2.5 whitespace-nowrap">{String(i.date).slice(0, 10)}</td>
+                  <td className="px-4 py-2.5">{PAYMENT_TYPE_LABELS[i.type] ?? i.type}</td>
+                  <td className="px-4 py-2.5 text-xs text-muted-foreground">{i.reference ?? '—'}</td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtXof(i.net)}</td>
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">{fmtXof(i.taxAmount)}</td>
+                  <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">{fmtXof(i.gross)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -2,8 +2,8 @@ import { Router, type IRouter } from "express";
 import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
-import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable } from "@workspace/db";
+import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -2775,5 +2775,343 @@ router.delete("/dealers/:dealerId/blocked-slots/:slotId", requireAuth, async (re
   res.json({ ok: true });
 });
 
+
+
+// ═══════════════════════════════════════════════════════════════════════════
+// ── ACCOUNTS PANEL (operational ledger) & FINANCIALS/REPORTING ─────────────
+// ═══════════════════════════════════════════════════════════════════════════
+
+const EXPENSE_CATEGORIES = ["vehicles","parts","paint","servicing","rent","cleaning","paper","wages","commissions","other"] as const;
+const VAT_RATE = 18; // % — TVA Côte d'Ivoire
+
+/** Resolve dealer + enforce section permission. Returns dealer row or null (response already sent). */
+async function loadDealerForSection(req: any, res: any, sections: string[]): Promise<{ id: number; userId: number } | null> {
+  const dealerId = parseInt(String(Array.isArray(req.params.dealerId) ? req.params.dealerId[0] : req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealer id" }); return null; }
+  const user = (req as AuthenticatedRequest).user;
+  const [dealer] = await db
+    .select({ id: dealersTable.id, userId: dealersTable.userId })
+    .from(dealersTable)
+    .where(eq(dealersTable.id, dealerId))
+    .limit(1);
+  if (!dealer) { res.status(404).json({ error: "Dealer not found" }); return null; }
+  if (user.role !== "admin" && !(await hasDealerSection(user.id, dealer, sections))) { res.status(403).json({ error: "Forbidden" }); return null; }
+  return dealer;
+}
+
+function isValidIsoDate(v: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+}
+
+/** Parses ?startDate/?endDate. Sends a 400 and returns null when values are invalid or reversed. */
+function parseDateRange(req: any, res: any): { start: string | null; end: string | null } | null {
+  const norm = (v: any): string | null | false => {
+    const sVal = typeof v === "string" ? v : Array.isArray(v) ? v[0] : null;
+    if (!sVal) return null;
+    return isValidIsoDate(sVal) ? sVal : false;
+  };
+  const start = norm(req.query.startDate);
+  const end   = norm(req.query.endDate);
+  if (start === false || end === false) { res.status(400).json({ error: "Invalid date (YYYY-MM-DD)" }); return null; }
+  if (start && end && start > end) { res.status(400).json({ error: "startDate must be before endDate" }); return null; }
+  return { start, end };
+}
+
+// GET /dealers/:dealerId/accounting/expenses?startDate&endDate&category
+router.get("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const cat = typeof req.query.category === "string" && (EXPENSE_CATEGORIES as readonly string[]).includes(req.query.category) ? req.query.category : null;
+  const conds = [eq(dealerExpensesTable.dealerId, dealer.id)];
+  if (start) conds.push(gte(dealerExpensesTable.date, start));
+  if (end)   conds.push(lte(dealerExpensesTable.date, end));
+  if (cat)   conds.push(eq(dealerExpensesTable.category, cat));
+  const rows = await db.select().from(dealerExpensesTable).where(and(...conds)).orderBy(desc(dealerExpensesTable.date), desc(dealerExpensesTable.id));
+  res.json(rows);
+});
+
+// POST /dealers/:dealerId/accounting/expenses
+router.post("/dealers/:dealerId/accounting/expenses", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const { category, label, amount, date, note } = req.body ?? {};
+  if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) { res.status(400).json({ error: "Invalid category" }); return; }
+  if (!label || typeof label !== "string" || !label.trim()) { res.status(400).json({ error: "label is required" }); return; }
+  const amt = Number(amount);
+  if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
+  if (typeof date !== "string" || !isValidIsoDate(date)) { res.status(400).json({ error: "Invalid date (YYYY-MM-DD)" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const [row] = await db.insert(dealerExpensesTable).values({
+    dealerId: dealer.id,
+    category,
+    label: label.trim().slice(0, 200),
+    amount: Math.round(amt),
+    date,
+    note: typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null,
+    createdBy: user.id,
+  }).returning();
+  res.status(201).json(row);
+});
+
+// PATCH /dealers/:dealerId/accounting/expenses/:expenseId
+router.patch("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const expenseId = parseInt(String(req.params.expenseId), 10);
+  if (isNaN(expenseId)) { res.status(400).json({ error: "Invalid expense id" }); return; }
+  const patch: Record<string, unknown> = {};
+  const { category, label, amount, date, note } = req.body ?? {};
+  if (category !== undefined) {
+    if (!(EXPENSE_CATEGORIES as readonly string[]).includes(category)) { res.status(400).json({ error: "Invalid category" }); return; }
+    patch.category = category;
+  }
+  if (label !== undefined) {
+    if (typeof label !== "string" || !label.trim()) { res.status(400).json({ error: "Invalid label" }); return; }
+    patch.label = label.trim().slice(0, 200);
+  }
+  if (amount !== undefined) {
+    const amt = Number(amount);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
+    patch.amount = Math.round(amt);
+  }
+  if (date !== undefined) {
+    if (typeof date !== "string" || !isValidIsoDate(date)) { res.status(400).json({ error: "Invalid date" }); return; }
+    patch.date = date;
+  }
+  if (note !== undefined) patch.note = typeof note === "string" && note.trim() ? note.trim().slice(0, 500) : null;
+  if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
+  const [row] = await db.update(dealerExpensesTable).set(patch)
+    .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
+    .returning();
+  if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
+  res.json(row);
+});
+
+// DELETE /dealers/:dealerId/accounting/expenses/:expenseId
+router.delete("/dealers/:dealerId/accounting/expenses/:expenseId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const expenseId = parseInt(String(req.params.expenseId), 10);
+  if (isNaN(expenseId)) { res.status(400).json({ error: "Invalid expense id" }); return; }
+  const [row] = await db.delete(dealerExpensesTable)
+    .where(and(eq(dealerExpensesTable.id, expenseId), eq(dealerExpensesTable.dealerId, dealer.id)))
+    .returning();
+  if (!row) { res.status(404).json({ error: "Expense not found" }); return; }
+  res.json({ ok: true });
+});
+
+// GET /dealers/:dealerId/accounting/invoices?startDate&endDate
+// Automated invoicing log: platform purchases (boosts, listing fees…) made by the
+// dealer's owner account, with backend-calculated VAT/Net/Gross breakdown.
+router.get("/dealers/:dealerId/accounting/invoices", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const conds = [eq(paymentsTable.userId, dealer.userId), eq(paymentsTable.status, "completed")];
+  if (start) conds.push(gte(paymentsTable.createdAt, new Date(`${start}T00:00:00Z`)));
+  if (end)   conds.push(lte(paymentsTable.createdAt, new Date(`${end}T23:59:59.999Z`)));
+  const rows = await db.select().from(paymentsTable).where(and(...conds)).orderBy(desc(paymentsTable.createdAt));
+  const invoices = rows.map((pmt) => {
+    const gross = pmt.amount;
+    const net = Math.round(gross / (1 + VAT_RATE / 100));
+    return {
+      id: pmt.id,
+      date: pmt.createdAt,
+      type: pmt.type,
+      reference: pmt.reference,
+      provider: pmt.provider,
+      currency: pmt.currency,
+      vatRate: VAT_RATE,
+      net,
+      taxAmount: gross - net,
+      gross,
+    };
+  });
+  res.json({ vatRate: VAT_RATE, invoices });
+});
+
+// GET /dealers/:dealerId/reporting/summary?startDate&endDate
+// Read-only aggregates powering the Financials & Reporting executive panel.
+router.get("/dealers/:dealerId/reporting/summary", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["rapports"]);
+  if (!dealer) return;
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const startTs = start ? new Date(`${start}T00:00:00Z`) : null;
+  const endTs   = end   ? new Date(`${end}T23:59:59.999Z`) : null;
+
+  // Platform spend: completed platform purchases (boosts, fees…) by the dealer owner — an OUTGOING
+  const payConds = [eq(paymentsTable.userId, dealer.userId), eq(paymentsTable.status, "completed")];
+  if (startTs) payConds.push(gte(paymentsTable.createdAt, startTs));
+  if (endTs)   payConds.push(lte(paymentsTable.createdAt, endTs));
+  const pays = await db
+    .select({ id: paymentsTable.id, amount: paymentsTable.amount, type: paymentsTable.type, createdAt: paymentsTable.createdAt })
+    .from(paymentsTable).where(and(...payConds));
+
+  // Revenue: vehicles actually SOLD by the dealer in range
+  const saleConds = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
+  if (startTs) saleConds.push(gte(listingsTable.soldAt, startTs));
+  if (endTs)   saleConds.push(lte(listingsTable.soldAt, endTs));
+  const sales = await db
+    .select({ id: listingsTable.id, price: listingsTable.price, vehicleType: listingsTable.vehicleType, soldAt: listingsTable.soldAt })
+    .from(listingsTable).where(and(...saleConds));
+
+  // Manual expenses in range
+  const expConds = [eq(dealerExpensesTable.dealerId, dealer.id)];
+  if (start) expConds.push(gte(dealerExpensesTable.date, start));
+  if (end)   expConds.push(lte(dealerExpensesTable.date, end));
+  const exps = await db
+    .select({ amount: dealerExpensesTable.amount, category: dealerExpensesTable.category, date: dealerExpensesTable.date })
+    .from(dealerExpensesTable).where(and(...expConds));
+
+  // Activity signals: bookings + leads for busy-hours / busy-days trends
+  const bookConds = [eq(bookingsTable.dealerId, dealer.id)];
+  if (startTs) bookConds.push(gte(bookingsTable.scheduledAt, startTs));
+  if (endTs)   bookConds.push(lte(bookingsTable.scheduledAt, endTs));
+  const books = await db.select({ scheduledAt: bookingsTable.scheduledAt }).from(bookingsTable).where(and(...bookConds));
+
+  const leadConds = [eq(dealerLeadsTable.dealerId, dealer.id)];
+  if (startTs) leadConds.push(gte(dealerLeadsTable.createdAt, startTs));
+  if (endTs)   leadConds.push(lte(dealerLeadsTable.createdAt, endTs));
+  const leads = await db.select({ createdAt: dealerLeadsTable.createdAt }).from(dealerLeadsTable).where(and(...leadConds));
+
+  const totalRevenue   = sales.reduce((a, sl) => a + sl.price, 0);
+  const platformSpend  = pays.reduce((a, pmt) => a + pmt.amount, 0);
+  const manualExpenses = exps.reduce((a, e2) => a + e2.amount, 0);
+  const totalExpenses  = manualExpenses + platformSpend;
+  const profit = totalRevenue - totalExpenses;
+
+  const spanDays = start && end
+    ? Math.max(1, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1)
+    : 30;
+
+  const byHour = Array.from({ length: 24 }, (_, h) => ({ hour: h, count: 0 }));
+  const byWeekday = Array.from({ length: 7 }, (_, dow) => ({ weekday: dow, count: 0 }));
+  for (const b2 of books) { const dt = b2.scheduledAt; if (!dt) continue; byHour[dt.getUTCHours()].count++; byWeekday[dt.getUTCDay()].count++; }
+  for (const l2 of leads) { const dt = l2.createdAt; if (!dt) continue; byHour[dt.getUTCHours()].count++; byWeekday[dt.getUTCDay()].count++; }
+
+  const byMonth: Record<string, { revenue: number; expenses: number }> = {};
+  for (const sl of sales) { if (!sl.soldAt) continue; const k = sl.soldAt.toISOString().slice(0, 7); (byMonth[k] ??= { revenue: 0, expenses: 0 }).revenue += sl.price; }
+  for (const pmt of pays) { const k = pmt.createdAt.toISOString().slice(0, 7); (byMonth[k] ??= { revenue: 0, expenses: 0 }).expenses += pmt.amount; }
+  for (const e2 of exps)  { const k = e2.date.slice(0, 7); (byMonth[k] ??= { revenue: 0, expenses: 0 }).expenses += e2.amount; }
+
+  const revenueByVehicleCategory: Record<string, number> = {};
+  for (const sl of sales) revenueByVehicleCategory[sl.vehicleType] = (revenueByVehicleCategory[sl.vehicleType] ?? 0) + sl.price;
+
+  const platformSpendByType: Record<string, number> = {};
+  for (const pmt of pays) platformSpendByType[pmt.type] = (platformSpendByType[pmt.type] ?? 0) + pmt.amount;
+
+  const expensesByCategory: Record<string, number> = { ...(platformSpend > 0 ? { platform: platformSpend } : {}) };
+  for (const e2 of exps) expensesByCategory[e2.category] = (expensesByCategory[e2.category] ?? 0) + e2.amount;
+
+  res.json({
+    range: { start, end },
+    kpis: {
+      totalRevenue,
+      vehiclesSold: sales.length,
+      totalExpenses,
+      platformSpend,
+      profit,
+      profitMarginPct: totalRevenue > 0 ? Math.round((profit / totalRevenue) * 1000) / 10 : null,
+      overheadBurnPerDay: Math.round(totalExpenses / spanDays),
+      bookings: books.length,
+      leads: leads.length,
+    },
+    revenueByVehicleCategory,
+    platformSpendByType,
+    expensesByCategory,
+    byMonth: Object.entries(byMonth).sort(([a2], [b3]) => a2.localeCompare(b3)).map(([month, v]) => ({ month, ...v, profit: v.revenue - v.expenses })),
+    byHour,
+    byWeekday,
+  });
+});
+
+// GET /dealers/:dealerId/reporting/ai?startDate&endDate
+// AI Prediction Core: cash-flow forecast + optimization summary (Gemini).
+router.get("/dealers/:dealerId/reporting/ai", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["rapports"]);
+  if (!dealer) return;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) { res.status(503).json({ error: "AI indisponible (clé manquante)" }); return; }
+
+  // Reuse the summary aggregates by querying inline (compact set)
+  const pr = parseDateRange(req, res);
+  if (!pr) return;
+  const { start, end } = pr;
+  const startTs = start ? new Date(`${start}T00:00:00Z`) : null;
+  const endTs   = end   ? new Date(`${end}T23:59:59.999Z`) : null;
+  const payConds = [eq(paymentsTable.userId, dealer.userId), eq(paymentsTable.status, "completed")];
+  if (startTs) payConds.push(gte(paymentsTable.createdAt, startTs));
+  if (endTs)   payConds.push(lte(paymentsTable.createdAt, endTs));
+  const pays = await db.select({ amount: paymentsTable.amount, type: paymentsTable.type, createdAt: paymentsTable.createdAt }).from(paymentsTable).where(and(...payConds));
+  const saleConds2 = [eq(listingsTable.dealerId, dealer.id), eq(listingsTable.status, "sold" as const)];
+  if (startTs) saleConds2.push(gte(listingsTable.soldAt, startTs));
+  if (endTs)   saleConds2.push(lte(listingsTable.soldAt, endTs));
+  const sales = await db.select({ price: listingsTable.price, soldAt: listingsTable.soldAt }).from(listingsTable).where(and(...saleConds2));
+  const expConds = [eq(dealerExpensesTable.dealerId, dealer.id)];
+  if (start) expConds.push(gte(dealerExpensesTable.date, start));
+  if (end)   expConds.push(lte(dealerExpensesTable.date, end));
+  const exps = await db.select({ amount: dealerExpensesTable.amount, category: dealerExpensesTable.category, date: dealerExpensesTable.date }).from(dealerExpensesTable).where(and(...expConds));
+
+  const byMonth: Record<string, { revenue: number; expenses: number }> = {};
+  for (const sl of sales) { if (!sl.soldAt) continue; const k = sl.soldAt.toISOString().slice(0, 7); (byMonth[k] ??= { revenue: 0, expenses: 0 }).revenue += sl.price; }
+  for (const pmt of pays) { const k = pmt.createdAt.toISOString().slice(0, 7); (byMonth[k] ??= { revenue: 0, expenses: 0 }).expenses += pmt.amount; }
+  for (const e2 of exps)  { const k = e2.date.slice(0, 7); (byMonth[k] ??= { revenue: 0, expenses: 0 }).expenses += e2.amount; }
+  const expensesByCategory: Record<string, number> = {};
+  for (const e2 of exps) expensesByCategory[e2.category] = (expensesByCategory[e2.category] ?? 0) + e2.amount;
+  const platformSpend = pays.reduce((a, pmt) => a + pmt.amount, 0);
+  const totalRevenue = sales.reduce((a, sl) => a + sl.price, 0);
+  const totalExpenses = exps.reduce((a, e2) => a + e2.amount, 0) + platformSpend;
+
+  const prompt = `Tu es un analyste financier pour un concessionnaire automobile en Côte d'Ivoire (devise XOF).
+Période analysée : ${start ?? "début"} → ${end ?? "aujourd'hui"}.
+Revenus (ventes de véhicules) : ${totalRevenue} XOF sur ${sales.length} ventes.
+Dépenses totales : ${totalExpenses} XOF (dont achats plateforme : ${platformSpend} XOF). Détail dépenses manuelles par catégorie : ${JSON.stringify(expensesByCategory)}.
+Évolution mensuelle (revenus/dépenses) : ${JSON.stringify(byMonth)}.
+
+Réponds en français, format JSON strict avec exactement ces clés :
+{"cashflowForecast": "prévision de trésorerie pour les 3 prochains mois en 2-4 phrases, avec des montants estimés",
+ "optimization": "3 recommandations concrètes d'optimisation en phrases courtes séparées par des sauts de ligne",
+ "healthScore": <nombre 0-100 évaluant la santé financière>}
+Si les données sont trop limitées, dis-le honnêtement dans les textes. Ne mets AUCUN texte hors du JSON.`;
+
+  try {
+    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.3, responseMimeType: "application/json" } }),
+    });
+    if (!resp.ok) {
+      console.error("[reporting/ai] Gemini error", resp.status, await resp.text().catch(() => ""));
+      res.status(502).json({ error: "Le service d'analyse IA est temporairement indisponible" });
+      return;
+    }
+    const data: any = await resp.json();
+    const text: string = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    let parsed: any = null;
+    try { parsed = JSON.parse(text); } catch { /* fall through */ }
+    if (!parsed || typeof parsed.cashflowForecast !== "string" || typeof parsed.optimization !== "string") {
+      res.status(502).json({ error: "Réponse IA invalide, réessayez" });
+      return;
+    }
+    res.json({
+      cashflowForecast: parsed.cashflowForecast,
+      optimization: parsed.optimization,
+      healthScore: typeof parsed.healthScore === "number" ? Math.max(0, Math.min(100, Math.round(parsed.healthScore))) : null,
+      generatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error("[reporting/ai] failed:", err);
+    res.status(502).json({ error: "Le service d'analyse IA est temporairement indisponible" });
+  }
+});
 
 export default router;
