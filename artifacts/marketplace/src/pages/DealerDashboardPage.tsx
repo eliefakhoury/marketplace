@@ -14549,13 +14549,11 @@ export default function DealerDashboardPage() {
                 <MessageCircle className="w-3.5 h-3.5 flex-shrink-0" />
                 Messages
               </button>
-              {!isOwner && (
-                <button type="button" onClick={openPinChangeModal}
-                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors w-full text-left focus:outline-none mb-0.5">
-                  <KeyRound className="w-3.5 h-3.5 flex-shrink-0" />
-                  Changer mon code PIN
-                </button>
-              )}
+              <button type="button" onClick={openPinChangeModal}
+                className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs text-white/40 hover:text-white/70 hover:bg-white/5 transition-colors w-full text-left focus:outline-none mb-0.5">
+                <KeyRound className="w-3.5 h-3.5 flex-shrink-0" />
+                Changer mon code PIN
+              </button>
               <a
                 href={`/dealers/${(d as any).slug ?? dealerId}/storefront`}
                 target="_blank"
