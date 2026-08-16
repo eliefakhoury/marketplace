@@ -31,6 +31,7 @@ interface Sale {
   source: 'listing' | 'manual'; buyerName: string | null; note: string | null;
   buyerIdType?: string | null; buyerIdNumber?: string | null;
   conditionsText?: string | null; warrantyText?: string | null;
+  amountTaxMode?: 'ttc' | 'ht' | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -288,7 +289,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', vehicleColor: '', vehicleMileage: '', amount: '', amountTaxMode: 'ttc' as 'ttc' | 'ht', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
   interface LiveListing { id: number; title: string; price: number; }
   const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
     queryKey: ['dealer-live-listings', dealerId],
@@ -310,6 +311,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
               buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
+              amountTaxMode: saleForm.amountTaxMode,
               vehicleColor: saleForm.vehicleColor.trim() || null,
               vehicleMileage: saleForm.vehicleMileage !== '' && Number.isFinite(Number(saleForm.vehicleMileage)) ? Number(saleForm.vehicleMileage) : null,
               conditionsText: saleForm.hasConditions && saleForm.conditionsText.trim() ? saleForm.conditionsText.trim() : null,
@@ -717,7 +719,18 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               </>)}
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Montant (FCFA) *</label>
-                <Input type="number" min={1} value={saleForm.amount} onChange={e => setSaleForm(f => ({ ...f, amount: e.target.value }))} className="mt-1" />
+                <div className="flex gap-1.5 mt-1">
+                  <Input type="number" min={1} value={saleForm.amount} onChange={e => setSaleForm(f => ({ ...f, amount: e.target.value }))} className="flex-1" />
+                  <div className="flex rounded-lg border border-border overflow-hidden shrink-0">
+                    {(['ttc', 'ht'] as const).map(m => (
+                      <button key={m} type="button" onClick={() => setSaleForm(f => ({ ...f, amountTaxMode: m }))}
+                        className={`px-2.5 text-xs font-semibold transition-colors ${saleForm.amountTaxMode === m ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:text-foreground'}`}>
+                        {m === 'ttc' ? 'TTC' : 'HT'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-0.5">TTC = TVA comprise · HT = hors TVA</p>
               </div>
               {!saleForm.listingId && (<>
               <div>
@@ -763,7 +776,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     {sl.title}
                     {sl.source === 'manual' && <span className="ml-2 bg-muted rounded-full px-2 py-0.5 text-[10px] font-medium">vente directe</span>}
                     {sl.source === 'manual' && (sl.buyerName || sl.note || sl.buyerIdNumber) && (
-                      <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.buyerIdNumber ? `${sl.buyerIdType || 'Pièce'} n° ${sl.buyerIdNumber}` : null, sl.note].filter(Boolean).join(' — ')}</span>
+                      <span className="block text-xs text-muted-foreground">{[sl.buyerName, sl.buyerIdNumber ? `${sl.buyerIdType || 'Pièce'} n° ${sl.buyerIdNumber}` : null, sl.amountTaxMode ? (sl.amountTaxMode === 'ht' ? 'Montant HT' : 'Montant TTC') : null, sl.note].filter(Boolean).join(' — ')}</span>
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{sl.source === 'manual' ? '' : sl.model}</td>

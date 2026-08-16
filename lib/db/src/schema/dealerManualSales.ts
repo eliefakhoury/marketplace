@@ -12,6 +12,8 @@ export const dealerManualSalesTable = pgTable("dealer_manual_sales", {
   buyerIdType: text("buyer_id_type"),
   buyerIdNumber: text("buyer_id_number"),
   /** Specific sale conditions agreed with the buyer (pre-fills sale documents). */
+  /** 'ttc' = VAT inclusive, 'ht' = VAT exclusive. */
+  amountTaxMode: text("amount_tax_mode").notNull().default("ttc"),
   vehicleColor: text("vehicle_color"),
   vehicleMileage: integer("vehicle_mileage"),
   conditionsText: text("conditions_text"),

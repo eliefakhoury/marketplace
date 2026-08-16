@@ -145,3 +145,6 @@ ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS warranty_text text;
 -- Vehicle color & mileage captured on direct (manual) sales
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS vehicle_color text;
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS vehicle_mileage integer;
+
+-- Whether the direct-sale amount is inclusive (TTC) or exclusive (HT) of VAT
+ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS amount_tax_mode text NOT NULL DEFAULT 'ttc';

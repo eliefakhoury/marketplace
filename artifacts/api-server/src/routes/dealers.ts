@@ -3034,6 +3034,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       buyerIdType: m.buyerIdType, buyerIdNumber: m.buyerIdNumber,
       conditionsText: m.conditionsText, warrantyText: m.warrantyText,
       vehicleColor: m.vehicleColor, vehicleMileage: m.vehicleMileage,
+      amountTaxMode: m.amountTaxMode,
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   res.json(merged);
@@ -3043,7 +3044,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
 router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, vehicleColor, vehicleMileage, amount, date, note, stockId, listingId } = req.body ?? {};
+  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, vehicleColor, vehicleMileage, amount, amountTaxMode, date, note, stockId, listingId } = req.body ?? {};
   // Selling a vehicle that is currently listed: mark the listing sold (same as the
   // seller-side flow) so it lands in the ledger as a listing sale, with documents available.
   if (listingId !== undefined && listingId !== null && listingId !== "") {
@@ -3088,6 +3089,7 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       conditionsText: typeof conditionsText === "string" && conditionsText.trim() ? conditionsText.trim().slice(0, 2000) : null,
       warrantyText: typeof warrantyText === "string" && warrantyText.trim() ? warrantyText.trim().slice(0, 2000) : null,
       amount: Math.round(amt),
+      amountTaxMode: amountTaxMode === "ht" ? "ht" : "ttc",
       saleDate: date,
       note: typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null,
       stockId: stockVal,
