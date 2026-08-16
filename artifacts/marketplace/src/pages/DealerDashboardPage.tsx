@@ -14858,11 +14858,11 @@ export default function DealerDashboardPage() {
         </aside>
 
         {/* ── Mobile tab bar ── */}
-        <div className="md:hidden flex flex-col bg-gradient-to-r from-[#040e24] to-[#0a1a3d] border-b border-white/10 flex-shrink-0 w-full">
+        <div className="md:hidden flex flex-col bg-gradient-to-r from-[#040e24] to-[#0a1a3d] border-b border-white/10 flex-shrink-0 w-full" style={portalMenuBg ? { background: portalMenuBg } : undefined}>
           <div className="flex items-center gap-2.5 px-4 pt-3 pb-2">
             <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-white/15 to-white/5 ring-1 ring-white/20 overflow-hidden flex-shrink-0 flex items-center justify-center text-white font-bold text-[11px]">
-              {d?.logoUrl
-                ? <img src={d.logoUrl} alt="" className="w-full h-full object-cover" />
+              {(portalLogoUrl || d?.logoUrl)
+                ? <img src={portalLogoUrl || d.logoUrl} alt="" className="w-full h-full object-cover" />
                 : d?.name?.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) ?? 'C'
               }
             </div>
@@ -14884,6 +14884,9 @@ export default function DealerDashboardPage() {
                   ? 'text-white border-accent'
                   : 'text-white/45 border-transparent hover:text-white/70'
               }`}
+              style={section === id
+                ? (portalPrimary ? { borderBottomColor: portalPrimary, color: '#ffffff' } : undefined)
+                : (portalFontColor ? { color: portalFontColor } : undefined)}
             >
               <Icon className="w-4 h-4" />
               {label}
