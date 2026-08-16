@@ -920,6 +920,31 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
 });
 
 /**
+ * Normalize a phone number for lookup: returns candidate formats so a user
+ * stored as "+22507809723397" is found when the owner types "07809723397",
+ * "22507809723397" or "+225 07 80 97 23 397".
+ */
+function phoneCandidates(input: string): string[] {
+  const raw = input.trim();
+  const digits = raw.replace(/[^\d]/g, "");
+  const out = new Set<string>([raw]);
+  if (digits) {
+    out.add(`+${digits}`);
+    if (digits.startsWith("00")) out.add(`+${digits.slice(2)}`);
+    if (digits.startsWith("225")) out.add(`+${digits}`);
+    else out.add(`+225${digits}`);          // local format e.g. 07809723397
+  }
+  return [...out];
+}
+
+/** Find a user by phone, tolerant of local vs international formats. */
+async function findUserByPhoneLoose(phone: string) {
+  const [u] = await db.select().from(usersTable)
+    .where(inArray(usersTable.phone, phoneCandidates(phone))).limit(1);
+  return u ?? null;
+}
+
+/**
  * Shared permission check for staff onboarding.
  * Returns { dealer, isManagerUser } or null after writing the error response.
  */
@@ -961,7 +986,7 @@ router.post("/dealers/:dealerId/staff/invite", requireAuth, async (req, res): Pr
   const ok = await checkStaffAddPermission(req, res, dealerId, parsed.data.role);
   if (!ok) return;
 
-  const [targetUser] = await db.select().from(usersTable).where(eq(usersTable.phone, parsed.data.phone)).limit(1);
+  const targetUser = await findUserByPhoneLoose(parsed.data.phone);
   if (!targetUser) { res.status(404).json({ error: "Aucun utilisateur avec ce numéro. Le collaborateur doit d'abord créer un compte sur la plateforme." }); return; }
 
   const [existing] = await db.select({ id: dealerStaffTable.id }).from(dealerStaffTable)
@@ -970,7 +995,7 @@ router.post("/dealers/:dealerId/staff/invite", requireAuth, async (req, res): Pr
 
   try {
     const { requestOtp } = await import("../services/auth.service.js");
-    await requestOtp(parsed.data.phone);
+    await requestOtp(targetUser.phone);
   } catch {
     res.status(500).json({ error: "Impossible d'envoyer le code de vérification" }); return;
   }
@@ -989,8 +1014,8 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
   const ok = await checkStaffAddPermission(req, res, dealerId, parsed.data.role);
   if (!ok) return;
 
-  // Find user by phone — staff must already be a platform user
-  const [targetUser] = await db.select().from(usersTable).where(eq(usersTable.phone, parsed.data.phone)).limit(1);
+  // Find user by phone — staff must already be a platform user (tolerant of local format)
+  const targetUser = await findUserByPhoneLoose(parsed.data.phone);
   if (!targetUser) { res.status(404).json({ error: "Aucun utilisateur avec ce numéro. Le collaborateur doit d'abord créer un compte sur la plateforme." }); return; }
 
   // Duplicate guard
@@ -1005,7 +1030,7 @@ router.post("/dealers/:dealerId/staff", requireAuth, async (req, res): Promise<v
   const devBypass = !twilioConfigured && process.env.NODE_ENV !== "production" && otpCode === "000000";
   if (!devBypass) {
     const { findValidOtp, deleteOtpById } = await import("../repositories/auth.repository.js");
-    const record = await findValidOtp(parsed.data.phone, otpCode, new Date());
+    const record = await findValidOtp(targetUser.phone, otpCode, new Date());
     if (!record) { res.status(400).json({ error: "Code de vérification invalide ou expiré" }); return; }
     await deleteOtpById(record.id);
   }
