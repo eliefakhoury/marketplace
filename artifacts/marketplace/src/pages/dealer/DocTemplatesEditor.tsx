@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Pencil } from 'lucide-react';
-import { DocTemplate, TplStruct, parseTpl, DEFAULT_STRUCT } from './docTemplates';
+import { Loader2, Pencil, Upload, X, Eye } from 'lucide-react';
+import { DocTemplate, TplStruct, parseTpl, DEFAULT_STRUCT, composeStruct } from './docTemplates';
 
 /**
  * Global sale-document settings: the two document templates (invoice + consent
@@ -49,7 +49,6 @@ export default function DocTemplatesEditor({ dealerId, showVat = true }: { deale
   const { data: acctSettings } = useQuery<{ vatRate: number }>({
     queryKey: ['dealer-acct-settings', dealerId],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/settings`),
-    enabled: showVat,
     staleTime: 60_000,
   });
   const [vatEditing, setVatEditing] = useState(false);
@@ -69,11 +68,142 @@ export default function DocTemplatesEditor({ dealerId, showVat = true }: { deale
     setVatSaving(false);
   };
 
+  // ── Company header (logo + coordonnées shown on every document) ──
+  interface DealerHeader { id: number; name: string | null; logoUrl: string | null; address: string | null; city: string | null; phone: string | null; }
+  const { data: dealerRow } = useQuery<DealerHeader>({
+    queryKey: ['dealer-doc-header', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}`),
+    staleTime: 60_000,
+  });
+  const [hdrDraft, setHdrDraft] = useState<{ name: string; address: string; city: string; phone: string } | null>(null);
+  const hdr = hdrDraft ?? {
+    name: dealerRow?.name ?? '', address: dealerRow?.address ?? '',
+    city: dealerRow?.city ?? '', phone: dealerRow?.phone ?? '',
+  };
+  const hdrDirty = hdrDraft !== null && JSON.stringify(hdrDraft) !== JSON.stringify({
+    name: dealerRow?.name ?? '', address: dealerRow?.address ?? '', city: dealerRow?.city ?? '', phone: dealerRow?.phone ?? '',
+  });
+  const [hdrSaving, setHdrSaving] = useState(false);
+  const patchDealer = async (data: Record<string, unknown>, okMsg: string) => {
+    try {
+      await customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify(data) });
+      toast({ title: okMsg });
+      qc.invalidateQueries({ queryKey: ['dealer-doc-header', dealerId] });
+      return true;
+    } catch { toast({ title: 'Échec de l\u2019enregistrement', variant: 'destructive' }); return false; }
+  };
+  const saveHeader = async () => {
+    if (!hdr.name.trim()) { toast({ title: 'Le nom de la concession est requis', variant: 'destructive' }); return; }
+    setHdrSaving(true);
+    const ok = await patchDealer({
+      name: hdr.name.trim(), address: hdr.address.trim() || null,
+      city: hdr.city.trim() || null, phone: hdr.phone.trim() || null,
+    }, 'Coordonnées enregistrées ✓');
+    if (ok) setHdrDraft(null);
+    setHdrSaving(false);
+  };
+  const logoInputRef = useRef<HTMLInputElement>(null);
+  const [logoUploading, setLogoUploading] = useState(false);
+  const uploadLogo = async (file: File) => {
+    if (!file.type.startsWith('image/')) { toast({ title: 'Choisissez une image', variant: 'destructive' }); return; }
+    if (file.size > 5 * 1024 * 1024) { toast({ title: 'Image trop lourde (max 5 Mo)', variant: 'destructive' }); return; }
+    setLogoUploading(true);
+    try {
+      const { uploadURL, objectPath } = await customFetch<{ uploadURL: string; objectPath: string }>(
+        '/api/storage/uploads/request-url',
+        { method: 'POST', body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type }) });
+      const put = await fetch(uploadURL, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      if (!put.ok) throw new Error('upload failed');
+      await patchDealer({ logoUrl: `/api/storage${objectPath}` }, 'Logo enregistré ✓');
+    } catch { toast({ title: 'Échec de l\u2019envoi du logo', variant: 'destructive' }); }
+    setLogoUploading(false);
+  };
+
+  // ── Live preview (uses current drafts, sample buyer/vehicle data) ──
+  const [previewKind, setPreviewKind] = useState<'invoice' | 'consent'>('invoice');
+  const previewText = (() => {
+    const st = tplStructDrafts[previewKind] ?? structOf(previewKind);
+    const tpl = st ? composeStruct(st, previewKind)
+      : (tplDrafts[previewKind] ?? docTemplates.find(t => t.kind === previewKind)?.body ?? '');
+    const rate = acctSettings?.vatRate ?? 18;
+    const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+    const ttc = 8_500_000;
+    const ht = Math.round(ttc / (1 + rate / 100));
+    const vars: Record<string, string> = {
+      numero: 'FAC-' + new Date().getFullYear() + '-0001',
+      concession: hdr.name || 'Votre concession',
+      concession_adresse: [hdr.address, hdr.city].filter(Boolean).join(', ') || '________',
+      date: new Date().toLocaleDateString('fr-FR'),
+      acheteur: 'Aya Kouassi',
+      acheteur_tel: '+225 07 00 00 00 00',
+      vehicule: 'Toyota Corolla 2018',
+      plaque: 'AA-123-BB',
+      vin: 'JTDBR32E720123456',
+      annee: '2018',
+      couleur: 'Gris métallisé',
+      kilometrage: fmt(85000),
+      prix: fmt(ttc),
+      piece: 'CNI n° CI00123456',
+      prix_ht: fmt(ht),
+      tva: fmt(ttc - ht),
+      prix_detail: rate === 0 ? `PRIX DE VENTE : ${fmt(ttc)} FCFA`
+        : `PRIX DE VENTE TTC : ${fmt(ttc)} FCFA\ndont TVA (${rate} %) : ${fmt(ttc - ht)} FCFA — Prix HT : ${fmt(ht)} FCFA`,
+      conditions: (tplStructDrafts.invoice ?? structOf('invoice'))?.conditions?.trim() || 'Aucune condition particulière.',
+    };
+    return tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
+  })();
+
   return (
     <div className="space-y-4">
       <div className="bg-muted/60 border border-border rounded-xl p-3 text-xs text-muted-foreground">
         <p className="font-semibold text-foreground mb-1">Modèles de documents de vente</p>
         <p>Personnalisez la facture de vente et la décharge / formulaire de consentement générés depuis l'onglet Ventes. Les informations de la concession, du client et du véhicule sont insérées automatiquement — vous ne rédigez que les textes ci-dessous. Astuce : vous pouvez utiliser des champs comme <span className="font-mono">{'{{acheteur}}'}</span>, <span className="font-mono">{'{{date}}'}</span> ou <span className="font-mono">{'{{concession}}'}</span> dans vos textes. Pour la facture, <span className="font-mono">{'{{prix_detail}}'}</span> insère le détail TTC / TVA / HT (selon votre taux de TVA), et <span className="font-mono">{'{{prix_ht}}'}</span> / <span className="font-mono">{'{{tva}}'}</span> sont aussi disponibles.</p>
+      </div>
+
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div>
+          <h3 className="text-sm font-bold">En-tête des documents</h3>
+          <p className="text-[11px] text-muted-foreground mt-0.5">Logo et coordonnées de la concession imprimés en tête de chaque facture et décharge.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          {dealerRow?.logoUrl ? (
+            <img src={dealerRow.logoUrl} alt="Logo" className="w-14 h-14 rounded-lg object-contain border border-border bg-background" />
+          ) : (
+            <div className="w-14 h-14 rounded-lg border border-dashed border-border flex items-center justify-center text-[10px] text-muted-foreground text-center px-1">Aucun logo</div>
+          )}
+          <input ref={logoInputRef} type="file" accept="image/*" className="hidden"
+            onChange={e => { const f = e.target.files?.[0]; if (f) uploadLogo(f); e.target.value = ''; }} />
+          <Button size="sm" variant="outline" onClick={() => logoInputRef.current?.click()} disabled={logoUploading}>
+            {logoUploading ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <Upload className="w-3.5 h-3.5 mr-1.5" />}
+            {dealerRow?.logoUrl ? 'Changer le logo' : 'Ajouter un logo'}
+          </Button>
+          {dealerRow?.logoUrl && (
+            <Button size="sm" variant="ghost" onClick={() => patchDealer({ logoUrl: null }, 'Logo retiré')} disabled={logoUploading}>
+              <X className="w-3.5 h-3.5 mr-1" /> Retirer
+            </Button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Nom de la concession</label>
+            <Input value={hdr.name} onChange={e => setHdrDraft({ ...hdr, name: e.target.value })} className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Téléphone</label>
+            <Input value={hdr.phone} onChange={e => setHdrDraft({ ...hdr, phone: e.target.value })} className="mt-1" inputMode="tel" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Adresse</label>
+            <Input value={hdr.address} onChange={e => setHdrDraft({ ...hdr, address: e.target.value })} className="mt-1" />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Ville</label>
+            <Input value={hdr.city} onChange={e => setHdrDraft({ ...hdr, city: e.target.value })} className="mt-1" />
+          </div>
+        </div>
+        <Button size="sm" onClick={saveHeader} disabled={hdrSaving || !hdrDirty}>
+          {hdrSaving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : null} Enregistrer les coordonnées
+        </Button>
       </div>
 
       {showVat && (
@@ -173,6 +303,31 @@ export default function DocTemplatesEditor({ dealerId, showVat = true }: { deale
           </div>
         );
       })}
+
+      <div className="bg-card border border-border rounded-xl p-4 space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <h3 className="text-sm font-bold flex items-center gap-1.5"><Eye className="w-4 h-4 text-muted-foreground" /> Aperçu</h3>
+          <div className="flex rounded-lg border border-border overflow-hidden text-xs">
+            {(['invoice', 'consent'] as const).map(k => (
+              <button key={k} onClick={() => setPreviewKind(k)}
+                className={`px-3 py-1.5 font-semibold ${previewKind === k ? 'bg-primary text-primary-foreground' : 'bg-background text-muted-foreground hover:bg-muted'}`}>
+                {k === 'invoice' ? 'Facture' : 'Décharge'}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-[11px] text-muted-foreground">Exemple avec des données fictives — vos modifications ci-dessus (même non enregistrées) sont reflétées ici.</p>
+        <div className="border border-border rounded-lg bg-background p-4 max-h-96 overflow-y-auto">
+          <div className="flex items-center gap-3 border-b border-border pb-3 mb-3">
+            {dealerRow?.logoUrl && <img src={dealerRow.logoUrl} alt="" className="w-10 h-10 object-contain" />}
+            <div>
+              <p className="text-sm font-bold">{hdr.name || 'Votre concession'}</p>
+              <p className="text-[11px] text-muted-foreground">{[hdr.address, hdr.city].filter(Boolean).join(', ')}{hdr.phone ? ` — ${hdr.phone}` : ''}</p>
+            </div>
+          </div>
+          <pre className="whitespace-pre-wrap font-serif text-xs leading-5">{previewText}</pre>
+        </div>
+      </div>
     </div>
   );
 }
