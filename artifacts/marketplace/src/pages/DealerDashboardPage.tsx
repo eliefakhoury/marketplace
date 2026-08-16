@@ -14568,7 +14568,7 @@ export default function DealerDashboardPage() {
                       className="flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none text-white/55 hover:text-white hover:bg-white/[0.07]"
                     >
                       <Sparkles className="w-4 h-4 flex-shrink-0" />
-                      <span className="flex-1">My Autolabs</span>
+                      <span className="flex-1">My Autolab</span>
                       <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${myAutolabsOpen ? '' : '-rotate-90'}`} />
                     </button>
                     {myAutolabsOpen && (
