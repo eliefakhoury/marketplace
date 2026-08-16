@@ -13250,9 +13250,10 @@ export default function DealerDashboardPage() {
         : 'vitrine'
     )
   );
+  const [vitrinePubOpen, setVitrinePubOpen] = useState<boolean>(true);
   // Auto-open settings group when navigating into a settings section from anywhere
   useEffect(() => {
-    if (SETTINGS_SECTIONS.includes(section)) setSettingsOpen(true);
+    if (SETTINGS_SECTIONS.includes(section)) { setSettingsOpen(true); setVitrinePubOpen(true); }
   }, [section]);
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0);
   const unreadLeadsCount = 0;
@@ -13473,18 +13474,45 @@ export default function DealerDashboardPage() {
                   <span className="flex-1">Paramètres</span>
                   <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${settingsOpen ? '' : '-rotate-90'}`} />
                 </button>
-                {settingsOpen && sidebarSettingsNav.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    onClick={() => setSection(id)}
-                    className={`flex items-center gap-3 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
-                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 flex-shrink-0" />
-                    <span className="flex-1">{label}</span>
-                  </button>
-                ))}
+                {settingsOpen && (
+                  <>
+                    {/* Vitrine publique — nested group holding all setup sections */}
+                    <button
+                      onClick={() => setVitrinePubOpen(o => !o)}
+                      className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
+                        isSettingsActive && !vitrinePubOpen
+                          ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20'
+                          : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <Globe className="w-4 h-4 flex-shrink-0" />
+                      <span className="flex-1">Vitrine publique</span>
+                      <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${vitrinePubOpen ? '' : '-rotate-90'}`} />
+                    </button>
+                    {vitrinePubOpen && sidebarSettingsNav.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        onClick={() => setSection(id)}
+                        className={`flex items-center gap-3 pl-12 pr-3.5 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                          section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                        }`}
+                      >
+                        <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span className="flex-1">{label}</span>
+                      </button>
+                    ))}
+                    {/* Vitrine marketplace */}
+                    <button
+                      onClick={() => setSection('marketplace')}
+                      className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                        section === 'marketplace' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                      }`}
+                    >
+                      <Building2 className="w-4 h-4 flex-shrink-0" />
+                      <span className="flex-1">Vitrine marketplace</span>
+                    </button>
+                  </>
+                )}
               </>
             )}
 
