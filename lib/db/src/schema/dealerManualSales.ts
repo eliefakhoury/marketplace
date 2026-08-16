@@ -11,6 +11,10 @@ export const dealerManualSalesTable = pgTable("dealer_manual_sales", {
   /** Identity document shown by the buyer (e.g. CNI, Passeport). */
   buyerIdType: text("buyer_id_type"),
   buyerIdNumber: text("buyer_id_number"),
+  /** Specific sale conditions agreed with the buyer (pre-fills sale documents). */
+  conditionsText: text("conditions_text"),
+  /** Warranty granted on this sale, if any (pre-fills sale documents). */
+  warrantyText: text("warranty_text"),
   amount:    integer("amount").notNull(),
   saleDate:  date("sale_date").notNull(),
   note:      text("note"),

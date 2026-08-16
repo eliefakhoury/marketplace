@@ -30,6 +30,7 @@ interface Sale {
   id: number; title: string; model: string; vehicleType: string; price: number; askingPrice: number; soldPrice: number | null; soldAt: string | null;
   source: 'listing' | 'manual'; buyerName: string | null; note: string | null;
   buyerIdType?: string | null; buyerIdNumber?: string | null;
+  conditionsText?: string | null; warrantyText?: string | null;
 }
 interface Invoice {
   id: number; date: string; type: string; reference: string | null; provider: string | null;
@@ -287,7 +288,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   };
 
   // ── Manual (direct) sale form ──
-  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '' });
+  const emptyManualSale = () => ({ vehicle: '', buyerName: '', buyerIdType: '', buyerIdNumber: '', amount: '', date: new Date().toISOString().slice(0, 10), note: '', stockId: '', listingId: '', hasConditions: false, conditionsText: '', hasWarranty: false, warrantyText: '' });
   interface LiveListing { id: number; title: string; price: number; }
   const { data: liveListingsRes } = useQuery<{ items: LiveListing[] }>({
     queryKey: ['dealer-live-listings', dealerId],
@@ -309,6 +310,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
               buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
+              conditionsText: saleForm.hasConditions && saleForm.conditionsText.trim() ? saleForm.conditionsText.trim() : null,
+              warrantyText: saleForm.hasConditions && saleForm.hasWarranty && saleForm.warrantyText.trim() ? saleForm.warrantyText.trim() : null,
               amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
               stockId: saleForm.stockId ? Number(saleForm.stockId) : null,
             }
@@ -661,6 +664,41 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">N° de la pièce</label>
                 <Input value={saleForm.buyerIdNumber} onChange={e => setSaleForm(f => ({ ...f, buyerIdNumber: e.target.value }))} placeholder="Ex : CI00123456" className="mt-1" />
+              </div>
+              <div className="lg:col-span-3 space-y-2">
+                <div className="flex items-center gap-3">
+                  <span className="text-[11px] font-semibold text-muted-foreground">Conditions particulières de vente ?</span>
+                  {([['oui', true], ['non', false]] as const).map(([lbl, val]) => (
+                    <label key={lbl} className="flex items-center gap-1.5 text-sm">
+                      <input type="radio" name="msHasConditions" checked={saleForm.hasConditions === val}
+                        onChange={() => setSaleForm(f => ({ ...f, hasConditions: val, ...(val ? {} : { conditionsText: '', hasWarranty: false, warrantyText: '' }) }))} />
+                      {lbl === 'oui' ? 'Oui' : 'Non'}
+                    </label>
+                  ))}
+                </div>
+                {saleForm.hasConditions && (
+                  <>
+                    <textarea value={saleForm.conditionsText} onChange={e => setSaleForm(f => ({ ...f, conditionsText: e.target.value }))}
+                      rows={2} maxLength={2000} placeholder="Ex : vendu en l'état, contrôle technique à la charge de l'acheteur…"
+                      className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y" />
+                    <div className="flex items-center gap-3">
+                      <span className="text-[11px] font-semibold text-muted-foreground">Garantie accordée ?</span>
+                      {([['oui', true], ['non', false]] as const).map(([lbl, val]) => (
+                        <label key={lbl} className="flex items-center gap-1.5 text-sm">
+                          <input type="radio" name="msHasWarranty" checked={saleForm.hasWarranty === val}
+                            onChange={() => setSaleForm(f => ({ ...f, hasWarranty: val, ...(val ? {} : { warrantyText: '' }) }))} />
+                          {lbl === 'oui' ? 'Oui' : 'Non'}
+                        </label>
+                      ))}
+                    </div>
+                    {saleForm.hasWarranty && (
+                      <textarea value={saleForm.warrantyText} onChange={e => setSaleForm(f => ({ ...f, warrantyText: e.target.value }))}
+                        rows={2} maxLength={2000} placeholder="Ex : garantie moteur et boîte 3 mois…"
+                        className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y" />
+                    )}
+                    <p className="text-[10px] text-muted-foreground">Ces informations pré-rempliront les documents de vente (facture, décharge).</p>
+                  </>
+                )}
               </div>
               </>)}
               <div>

@@ -3032,6 +3032,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       price: m.amount, askingPrice: m.amount, soldPrice: m.amount,
       soldAt: m.saleDate, source: "manual" as const, buyerName: m.buyerName, note: m.note,
       buyerIdType: m.buyerIdType, buyerIdNumber: m.buyerIdNumber,
+      conditionsText: m.conditionsText, warrantyText: m.warrantyText,
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
   res.json(merged);
@@ -3041,7 +3042,7 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
 router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { vehicle, buyerName, buyerIdType, buyerIdNumber, amount, date, note, stockId, listingId } = req.body ?? {};
+  const { vehicle, buyerName, buyerIdType, buyerIdNumber, conditionsText, warrantyText, amount, date, note, stockId, listingId } = req.body ?? {};
   // Selling a vehicle that is currently listed: mark the listing sold (same as the
   // seller-side flow) so it lands in the ledger as a listing sale, with documents available.
   if (listingId !== undefined && listingId !== null && listingId !== "") {
@@ -3081,6 +3082,8 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 200) : null,
       buyerIdType: typeof buyerIdType === "string" && buyerIdType.trim() ? buyerIdType.trim().slice(0, 50) : null,
       buyerIdNumber: typeof buyerIdNumber === "string" && buyerIdNumber.trim() ? buyerIdNumber.trim().slice(0, 100) : null,
+      conditionsText: typeof conditionsText === "string" && conditionsText.trim() ? conditionsText.trim().slice(0, 2000) : null,
+      warrantyText: typeof warrantyText === "string" && warrantyText.trim() ? warrantyText.trim().slice(0, 2000) : null,
       amount: Math.round(amt),
       saleDate: date,
       note: typeof note === "string" && note.trim() ? note.trim().slice(0, 1000) : null,
