@@ -15602,14 +15602,59 @@ export default function DealerDashboardPage() {
 
 
           {/* ── ANNONCES ── */}
-          {section === 'annonces' && hasDealer && (
+          {section === 'annonces' && hasDealer && (() => {
+            const allItems: any[] = (allListingsForStats as any)?.items ?? [];
+            const nLive = allItems.filter((l: any) => l.status === 'live').length;
+            const nPending = allItems.filter((l: any) => l.status === 'pending').length;
+            const nSold = allItems.filter((l: any) => l.status === 'sold').length;
+            const cells = [
+              { icon: Car, label: 'Annonces en ligne', value: (stats as any)?.liveListings ?? nLive, tint: 'text-sky-600', bg: 'bg-sky-50 dark:bg-sky-950/30' },
+              { icon: Clock, label: 'En attente', value: nPending, tint: 'text-amber-600', bg: 'bg-amber-50 dark:bg-amber-950/30' },
+              { icon: CheckCircle, label: 'Vendues', value: (stats as any)?.totalSold ?? nSold, tint: 'text-emerald-600', bg: 'bg-emerald-50 dark:bg-emerald-950/30' },
+              { icon: Eye, label: 'Vues cumulées', value: (stats as any)?.totalViews ?? 0, tint: 'text-purple-600', bg: 'bg-purple-50 dark:bg-purple-950/30' },
+              { icon: MessageCircle, label: 'Contacts (7 j)', value: (stats as any)?.conversationsLast7Days ?? 0, tint: 'text-teal-600', bg: 'bg-teal-50 dark:bg-teal-950/30' },
+              { icon: Heart, label: 'Favoris', value: (stats as any)?.totalSaved ?? 0, tint: 'text-rose-600', bg: 'bg-rose-50 dark:bg-rose-950/30' },
+            ];
+            return (
+            <div className="space-y-6">
+              {/* System dashboard — all stats in one card */}
+              <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+                <div className="px-5 pt-4 pb-3 flex items-center justify-between gap-3 flex-wrap border-b border-border/60">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-accent/10 flex items-center justify-center">
+                      <BarChart2 className="w-4 h-4 text-accent" />
+                    </div>
+                    <div>
+                      <h2 className="text-sm font-bold leading-tight">Tableau de bord</h2>
+                      <p className="text-[11px] text-muted-foreground">Vue d'ensemble de votre activité</p>
+                    </div>
+                  </div>
+                  <button onClick={() => setSection('stats')}
+                    className="text-xs font-medium text-accent hover:underline focus:outline-none">
+                    Statistiques détaillées →
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-y sm:divide-y-0 lg:divide-y-0 divide-border/50">
+                  {cells.map(({ icon: Ico, label, value, tint, bg }) => (
+                    <div key={label} className="px-4 py-4 flex flex-col gap-1.5">
+                      <div className={`w-7 h-7 rounded-lg ${bg} flex items-center justify-center`}>
+                        <Ico className={`w-3.5 h-3.5 ${tint}`} />
+                      </div>
+                      <p className="text-xl font-bold leading-none">{Number(value).toLocaleString('fr-FR')}</p>
+                      <p className="text-[11px] text-muted-foreground leading-tight">{label}</p>
+                    </div>
+                  ))}
+                </div>
+              </div>
             <DealerListingsManager
               dealerId={dealerId!}
               onSell={() => setLocation('/sell/formulaire')}
               onMarketplace={() => setSection('marketplace')}
               storefrontUrl={`/dealers/${(d as any)?.slug ?? dealerId}/storefront`}
             />
-          )}
+            </div>
+            );
+          })()}
 
           {/* ── STATISTIQUES ── */}
           {section === 'stats' && hasDealer && (
