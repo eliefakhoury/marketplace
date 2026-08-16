@@ -180,3 +180,8 @@ CREATE INDEX IF NOT EXISTS idx_sig_req_dealer ON sale_signature_requests(dealer_
 -- Target binding: a remote signature is only valid for the exact sale it was requested for
 ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS sale_kind TEXT;
 ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS sale_id INTEGER;
+
+-- Invoice processing choice: which document the remote request covers + delivery channel
+ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS doc_kind TEXT NOT NULL DEFAULT 'consent';
+ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS channel TEXT NOT NULL DEFAULT 'whatsapp';
+ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS recipient_user_id INTEGER;

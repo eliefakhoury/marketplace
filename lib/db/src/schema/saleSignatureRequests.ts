@@ -11,6 +11,9 @@ export const saleSignatureRequestsTable = pgTable("sale_signature_requests", {
   dealerId:   integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
   token:      text("token").notNull().unique(),
   content:    text("content").notNull(),
+  docKind:    text("doc_kind").notNull().default("consent"),   // 'invoice' | 'consent' — which document the buyer signs
+  channel:    text("channel").notNull().default("whatsapp"),    // 'whatsapp' | 'inapp'
+  recipientUserId: integer("recipient_user_id"),                 // AutoMoto account notified for 'inapp'
   saleKind:   text("sale_kind"),                            // 'listing' | 'manual' — the sale this request belongs to
   saleId:     integer("sale_id"),
   buyerName:  text("buyer_name"),

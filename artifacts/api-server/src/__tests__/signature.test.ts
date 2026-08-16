@@ -211,6 +211,48 @@ describe("remote signature integrity", () => {
     await db.delete(listingsTable).where(eq(listingsTable.id, otherListing.id));
   });
 
+  it("binds an invoice-kind request to invoice archiving only, and requires an account for in-app delivery", async () => {
+    const { user, dealer, auth } = await setup();
+    const [listing] = await db.insert(listingsTable).values({
+      userId: user.id, dealerId: dealer.id, title: "Sig Test Invoice", make: "Toyota", model: "RAV4",
+      year: 2022, price: 9_000_000, location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "sold", soldAt: new Date(), durationDays: 30,
+    } as typeof listingsTable.$inferInsert).returning();
+    // invoice-kind request
+    const snapshot = "FACTURE N° FAC-1\nTotal: 9 000 000 FCFA";
+    const create = await request(app).post(`/api/dealers/${dealer.id}/signature-requests`).set(auth)
+      .send({ content: snapshot, buyerName: "B", saleKind: "listing", saleId: listing.id, docKind: "invoice" });
+    expect(create.status).toBe(201);
+    const token = create.body.token as string;
+    await request(app).post(`/api/sign/${token}`).send({ signature: PNG });
+    const marker = `[[SIGNATURE:Signature de l\u2019acheteur (signée à distance):${PNG}]]`;
+    const base = `/api/dealers/${dealer.id}/documents/sale/${listing.id}/archive`;
+    // invoice signature cannot be archived as a consent
+    expect((await request(app).post(base).set(auth).send({ kind: "consent", content: `${snapshot}\n${marker}` })).status).toBe(400);
+    const legit = await request(app).post(base).set(auth).send({ kind: "invoice", content: `${snapshot}\n${marker}` });
+    expect(legit.status).toBe(201);
+    // in-app delivery requires an account matching the phone
+    const noAccount = await request(app).post(`/api/dealers/${dealer.id}/signature-requests`).set(auth)
+      .send({ content: "x", buyerPhone: "+22599999999", saleKind: "listing", saleId: listing.id, channel: "inapp" });
+    expect(noAccount.status).toBe(404);
+    const withAccount = await request(app).post(`/api/dealers/${dealer.id}/signature-requests`).set(auth)
+      .send({ content: "x", buyerPhone: user.phone, saleKind: "listing", saleId: listing.id, channel: "inapp" });
+    expect(withAccount.status).toBe(201);
+    // account check endpoint
+    const check = await request(app).get(`/api/dealers/${dealer.id}/buyer-account?phone=${encodeURIComponent(user.phone)}`).set(auth);
+    expect(check.body.exists).toBe(true);
+    // Suffix collision must NOT match: same trailing digits under a different country code
+    const foreign = `+999${user.phone.replace(/\D/g, "").slice(-10)}`;
+    const noMatch = await request(app).get(`/api/dealers/${dealer.id}/buyer-account?phone=${encodeURIComponent(foreign)}`).set(auth);
+    expect(noMatch.body.exists).toBe(false);
+    // Local format (national digits without +225) still resolves to the CI account
+    const local = user.phone.replace(/\D/g, "").replace(/^225/, "");
+    const localMatch = await request(app).get(`/api/dealers/${dealer.id}/buyer-account?phone=${local}`).set(auth);
+    expect(localMatch.body.exists).toBe(true);
+    await db.delete(dealerSaleDocumentsTable).where(eq(dealerSaleDocumentsTable.id, legit.body.id));
+    await db.delete(listingsTable).where(eq(listingsTable.id, listing.id));
+  });
+
   it("blocks strangers from creating, listing, or cancelling another dealer's requests", async () => {
     const { dealer, auth } = await setup();
     const stranger = await setup();

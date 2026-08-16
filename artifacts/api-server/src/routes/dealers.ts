@@ -4395,6 +4395,22 @@ const SIGN_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // presenting altered text as remotely signed.
 const SIG_MARKER_RE = /\[\[SIGNATURE:[^\]]*?:(data:image\/png;base64,[A-Za-z0-9+/=]+)\]\]/g;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+// Match a buyer to an AutoMoto account by phone using deterministic canonical forms
+// only: the full digit string as given (international) or with the Côte d'Ivoire
+// country code prepended (local format). Never suffix-match — different country
+// codes can share trailing digits, which would deliver the document to a stranger.
+async function findUserByPhone(phone: string): Promise<{ id: number } | null> {
+  let d = phone.replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2); // international 00 prefix
+  if (d.length < 8) return null;
+  const variants = [...new Set([d, d.startsWith("225") ? d : `225${d}`])];
+  const rows = await db.select({ id: usersTable.id }).from(usersTable)
+    .where(inArray(sql`regexp_replace(${usersTable.phone}, '[^0-9]', '', 'g')`, variants))
+    .limit(2);
+  // Ambiguous match (should not happen with unique phones) → refuse rather than guess
+  return rows.length === 1 ? rows[0] : null;
+}
 // Digest of the DECODED bytes: Base64 has non-canonical representations (padding,
 // alternate final chars) that decode to the same image, so string comparison of
 // data URLs is bypassable — byte-hash comparison is the durable control.
@@ -4417,6 +4433,7 @@ async function checkRemoteSignatureBinding(
     signature: saleSignatureRequestsTable.signature,
     saleKind: saleSignatureRequestsTable.saleKind,
     saleId: saleSignatureRequestsTable.saleId,
+    docKind: saleSignatureRequestsTable.docKind,
   })
     .from(saleSignatureRequestsTable)
     .where(and(
@@ -4427,8 +4444,8 @@ async function checkRemoteSignatureBinding(
   for (const reqRow of signedReqs) {
     // Target binding: the buyer signed a consent for ONE specific sale — the
     // signature cannot be archived under another sale or as another document kind.
-    if (target.kind !== "consent") {
-      return "Cette signature à distance ne peut être utilisée que sur la décharge, pas sur un autre document";
+    if (target.kind !== reqRow.docKind) {
+      return "Cette signature à distance a été donnée pour un autre type de document";
     }
     if (reqRow.saleKind !== target.saleKind || reqRow.saleId !== target.saleId) {
       return "Cette signature à distance appartient à une autre vente";
@@ -4458,10 +4475,19 @@ const signSubmitRateLimit = rateLimit({
 router.post("/dealers/:dealerId/signature-requests", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { content, buyerName, buyerPhone, saleKind, saleId } = req.body ?? {};
+  const { content, buyerName, buyerPhone, saleKind, saleId, docKind, channel } = req.body ?? {};
   if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
   if (saleKind !== "listing" && saleKind !== "manual") { res.status(400).json({ error: "Invalid saleKind" }); return; }
   if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid saleId" }); return; }
+  const dk = docKind === "invoice" ? "invoice" : "consent";
+  const ch = channel === "inapp" ? "inapp" : "whatsapp";
+  let recipientUserId: number | null = null;
+  if (ch === "inapp") {
+    // "Send on AutoMoto" requires the buyer to have an account, matched by phone
+    const buyerUser = await findUserByPhone(typeof buyerPhone === "string" ? buyerPhone : "");
+    if (!buyerUser) { res.status(404).json({ error: "Aucun compte AutoMoto trouvé avec ce numéro. Utilisez WhatsApp ou l'impression." }); return; }
+    recipientUserId = buyerUser.id;
+  }
   const user = (req as AuthenticatedRequest).user;
   const token = randomBytes(24).toString("hex");
   const [row] = await db.insert(saleSignatureRequestsTable).values({
@@ -4471,11 +4497,32 @@ router.post("/dealers/:dealerId/signature-requests", requireAuth, async (req, re
     content: content.replace(/\[\[SIGNATURE:/g, "[[SIGNATURE :"),
     saleKind,
     saleId,
+    docKind: dk,
+    channel: ch,
+    recipientUserId,
     buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 120) : null,
     buyerPhone: typeof buyerPhone === "string" && buyerPhone.trim() ? buyerPhone.trim().slice(0, 30) : null,
     createdBy: user.id,
   }).returning();
-  res.status(201).json({ token: row.token, id: row.id });
+  if (ch === "inapp" && recipientUserId) {
+    const [d] = await db.select({ name: dealersTable.name }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+    await createNotification({
+      userId: recipientUserId,
+      type: "system",
+      title: dk === "invoice" ? "Facture à signer" : "Décharge à signer",
+      body: `${d?.name ?? "Un concessionnaire"} vous demande de signer ${dk === "invoice" ? "une facture" : "une décharge"} électroniquement.`,
+      url: `/signer/${row.token}`,
+    });
+  }
+  res.status(201).json({ token: row.token, id: row.id, channel: ch });
+});
+
+// GET /dealers/:dealerId/buyer-account?phone= — does the buyer have an AutoMoto account?
+router.get("/dealers/:dealerId/buyer-account", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const found = await findUserByPhone(String(req.query.phone ?? ""));
+  res.json({ exists: !!found });
 });
 
 // GET /dealers/:dealerId/signature-requests — recent requests (compta staff only)
@@ -4490,6 +4537,8 @@ router.get("/dealers/:dealerId/signature-requests", requireAuth, async (req, res
     token: r.token,
     buyerName: r.buyerName,
     buyerPhone: r.buyerPhone,
+    docKind: r.docKind,
+    channel: r.channel,
     // A pending link past its TTL is reported as expired (the public routes reject it too)
     status: r.status === "pending" && Date.now() - new Date(r.createdAt).getTime() > SIGN_LINK_TTL_MS ? "expired" : r.status,
     createdAt: r.createdAt,
