@@ -11,6 +11,8 @@ export const saleSignatureRequestsTable = pgTable("sale_signature_requests", {
   dealerId:   integer("dealer_id").notNull().references(() => dealersTable.id, { onDelete: "cascade" }),
   token:      text("token").notNull().unique(),
   content:    text("content").notNull(),
+  saleKind:   text("sale_kind"),                            // 'listing' | 'manual' — the sale this request belongs to
+  saleId:     integer("sale_id"),
   buyerName:  text("buyer_name"),
   buyerPhone: text("buyer_phone"),
   status:     text("status").notNull().default("pending"), // pending | signed

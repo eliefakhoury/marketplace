@@ -165,6 +165,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       // The remote signature stays bound to the exact snapshot the buyer signed —
       // it is never mixed into the editable pad state.
       setWaSign(w => (w ? { ...w, signature: waStatus.signature, content: waStatus.content ?? w.content } : w));
+      qc.invalidateQueries({ queryKey: ['wa-sign-list', dealerId] });
       toast({ title: 'Signature de l\u2019acheteur reçue ✓', description: 'La décharge signée sera utilisée telle quelle à la génération.' });
     }
   }, [waStatus]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -179,16 +180,39 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       const content = fillTpl(composedTplOf('consent'), vars).replace(/\[\[SIGNATURE:/g, '[[SIGNATURE :');
       const { token } = await customFetch<{ token: string }>(`/api/dealers/${dealerId}/signature-requests`, {
         method: 'POST',
-        body: JSON.stringify({ content, buyerName: docForm.buyer.trim(), buyerPhone: docForm.buyerPhone.trim() || null }),
+        body: JSON.stringify({
+          content,
+          buyerName: docForm.buyer.trim(),
+          buyerPhone: docForm.buyerPhone.trim() || null,
+          // Target binding: the server refuses to attach this signature to any other sale
+          saleKind: docSale.source === 'manual' ? 'manual' : 'listing',
+          saleId: docSale.id,
+        }),
       });
       waToastShown.current = false;
       setWaSign({ token, signature: null, content });
+      qc.invalidateQueries({ queryKey: ['wa-sign-list', dealerId] });
       const link = `${window.location.origin}/signer/${token}`;
       const msg = encodeURIComponent(`Bonjour ${docForm.buyer.trim()}, merci de lire et signer votre document de vente en ligne : ${link}`);
       const digits = docForm.buyerPhone.replace(/\D/g, '');
       window.open(digits ? `https://wa.me/${digits}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
     } catch { toast({ title: 'Impossible de créer le lien de signature', variant: 'destructive' }); }
     setWaCreating(false);
+  };
+  // Recent signature requests (shown in electronic mode) + cancel for pending ones
+  type WaReq = { id: number; token: string; buyerName: string | null; status: string; createdAt: string; signedAt: string | null };
+  const { data: waList } = useQuery<WaReq[]>({
+    queryKey: ['wa-sign-list', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/signature-requests`),
+    enabled: docSale != null && docForm.signMode === 'electronic',
+  });
+  const cancelWaRequest = async (token: string) => {
+    try {
+      await customFetch(`/api/dealers/${dealerId}/signature-requests/${token}`, { method: 'DELETE' });
+      if (waSign?.token === token) { setWaSign(null); waToastShown.current = false; }
+      qc.invalidateQueries({ queryKey: ['wa-sign-list', dealerId] });
+      toast({ title: 'Demande de signature annulée' });
+    } catch { toast({ title: 'Impossible d\u2019annuler cette demande', variant: 'destructive' }); }
   };
   const [docGenerating, setDocGenerating] = useState(false);
   // Data pack keyed by sale id so a stale response can never leak into another sale's
@@ -986,6 +1010,26 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         </button>
                       )}
                       {!waSign && <p className="text-[10px] text-muted-foreground mt-1">Envoie la décharge par WhatsApp : l’acheteur la lit, signe sur son téléphone et sa signature revient automatiquement ici.</p>}
+                      {(waList?.length ?? 0) > 0 && (
+                        <div className="mt-3 border-t border-border pt-2">
+                          <p className="text-[11px] font-semibold text-muted-foreground mb-1">Demandes de signature récentes</p>
+                          <div className="space-y-1 max-h-32 overflow-y-auto pr-1">
+                            {waList!.slice(0, 8).map(rq => (
+                              <div key={rq.id} className="flex items-center gap-2 text-[11px]">
+                                <span className={`inline-block w-2 h-2 rounded-full shrink-0 ${rq.status === 'signed' ? 'bg-green-500' : rq.status === 'pending' ? 'bg-amber-400' : 'bg-gray-300'}`} />
+                                <span className="truncate">{rq.buyerName || 'Acheteur'} · {new Date(rq.createdAt).toLocaleDateString('fr-FR')}</span>
+                                <span className="text-muted-foreground shrink-0">
+                                  {rq.status === 'signed' ? 'Signée' : rq.status === 'pending' ? 'En attente' : rq.status === 'cancelled' ? 'Annulée' : 'Expirée'}
+                                </span>
+                                {rq.status === 'pending' && (
+                                  <button type="button" onClick={() => cancelWaRequest(rq.token)}
+                                    className="ml-auto text-red-600 hover:underline shrink-0">Annuler</button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}

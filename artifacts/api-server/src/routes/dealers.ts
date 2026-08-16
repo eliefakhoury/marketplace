@@ -1,6 +1,6 @@
 import { markListingSold } from "../services/listing.service";
 import { Router, type IRouter, type Response } from "express";
-import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
+import { scryptSync, randomBytes, timingSafeEqual, createHash } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
@@ -3364,6 +3364,8 @@ router.post("/dealers/:dealerId/documents/sale/:listingId/archive", requireAuth,
   if (kind !== "invoice" && kind !== "consent") { res.status(400).json({ error: "Invalid kind" }); return; }
   if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
   const user = (req as AuthenticatedRequest).user;
+  const bindingError = await checkRemoteSignatureBinding(dealer.id, content, { saleKind: "listing", saleId: listingId, kind });
+  if (bindingError) { res.status(400).json({ error: bindingError }); return; }
   // Append-only: every generation is archived as a new immutable row (audit trail of issued documents)
   const row = await db.transaction(async (tx) => {
     const [inserted] = await tx.insert(dealerSaleDocumentsTable).values({
@@ -3507,6 +3509,8 @@ router.post("/dealers/:dealerId/documents/manual-sale/:saleId/archive", requireA
   if (kind !== "invoice" && kind !== "consent") { res.status(400).json({ error: "Invalid kind" }); return; }
   if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
   const user = (req as AuthenticatedRequest).user;
+  const bindingError = await checkRemoteSignatureBinding(dealer.id, content, { saleKind: "manual", saleId: sale.id, kind });
+  if (bindingError) { res.status(400).json({ error: bindingError }); return; }
   const row = await db.transaction(async (tx) => {
     const [inserted] = await tx.insert(dealerSaleDocumentsTable).values({
       dealerId: dealer.id,
@@ -4385,6 +4389,64 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
 // Signing links are bearer URLs: they expire after 7 days to limit exposure if forwarded or logged.
 const SIGN_LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+// Server-side binding: if archived content embeds a remotely-collected signature PNG,
+// the text must be EXACTLY the snapshot the buyer signed, plus only signature markers
+// and the electronic-signature stamp line. Prevents a privileged caller from
+// presenting altered text as remotely signed.
+const SIG_MARKER_RE = /\[\[SIGNATURE:[^\]]*?:(data:image\/png;base64,[A-Za-z0-9+/=]+)\]\]/g;
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+// Digest of the DECODED bytes: Base64 has non-canonical representations (padding,
+// alternate final chars) that decode to the same image, so string comparison of
+// data URLs is bypassable — byte-hash comparison is the durable control.
+function pngDigest(dataUrl: string): string | null {
+  const b64 = dataUrl.slice("data:image/png;base64,".length);
+  const bytes = Buffer.from(b64, "base64");
+  if (bytes.length < 8 || !bytes.subarray(0, 8).equals(PNG_MAGIC)) return null;
+  return createHash("sha256").update(bytes).digest("hex");
+}
+async function checkRemoteSignatureBinding(
+  dealerId: number, content: string,
+  target: { saleKind: "listing" | "manual"; saleId: number; kind: string },
+): Promise<string | null> {
+  const pngs = [...content.matchAll(SIG_MARKER_RE)].map(m => m[1]);
+  if (!pngs.length) return null;
+  const embeddedDigests = new Set(pngs.map(pngDigest).filter((d): d is string => d !== null));
+  if (!embeddedDigests.size) return null;
+  const candidates = await db.select({
+    content: saleSignatureRequestsTable.content,
+    signature: saleSignatureRequestsTable.signature,
+    saleKind: saleSignatureRequestsTable.saleKind,
+    saleId: saleSignatureRequestsTable.saleId,
+  })
+    .from(saleSignatureRequestsTable)
+    .where(and(
+      eq(saleSignatureRequestsTable.dealerId, dealerId),
+      eq(saleSignatureRequestsTable.status, "signed"),
+    ));
+  const signedReqs = candidates.filter(r => r.signature && embeddedDigests.has(pngDigest(r.signature) ?? ""));
+  for (const reqRow of signedReqs) {
+    // Target binding: the buyer signed a consent for ONE specific sale — the
+    // signature cannot be archived under another sale or as another document kind.
+    if (target.kind !== "consent") {
+      return "Cette signature à distance ne peut être utilisée que sur la décharge, pas sur un autre document";
+    }
+    if (reqRow.saleKind !== target.saleKind || reqRow.saleId !== target.saleId) {
+      return "Cette signature à distance appartient à une autre vente";
+    }
+    if (!content.startsWith(reqRow.content)) {
+      return "Le texte du document ne correspond pas exactement à la version signée à distance par l'acheteur";
+    }
+    const tail = content.slice(reqRow.content.length).split("\n");
+    const ok = tail.every(line => {
+      const t = line.trim();
+      return t === "" || /^\[\[SIGNATURE:[^\]]*?:data:image\/png;base64,[A-Za-z0-9+/=]+\]\]$/.test(t)
+        || /^Document signé électroniquement le .{1,80} via AutoMoto\.$/.test(t);
+    });
+    if (!ok) return "Du texte a été ajouté après la version signée à distance par l'acheteur";
+  }
+  return null;
+}
+
 const signSubmitRateLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 20,
@@ -4396,8 +4458,10 @@ const signSubmitRateLimit = rateLimit({
 router.post("/dealers/:dealerId/signature-requests", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
   if (!dealer) return;
-  const { content, buyerName, buyerPhone } = req.body ?? {};
+  const { content, buyerName, buyerPhone, saleKind, saleId } = req.body ?? {};
   if (typeof content !== "string" || !content.trim() || content.length > 400_000) { res.status(400).json({ error: "Invalid content" }); return; }
+  if (saleKind !== "listing" && saleKind !== "manual") { res.status(400).json({ error: "Invalid saleKind" }); return; }
+  if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid saleId" }); return; }
   const user = (req as AuthenticatedRequest).user;
   const token = randomBytes(24).toString("hex");
   const [row] = await db.insert(saleSignatureRequestsTable).values({
@@ -4405,11 +4469,49 @@ router.post("/dealers/:dealerId/signature-requests", requireAuth, async (req, re
     token,
     // Anti-forgery: a remote-signed snapshot must not carry marker lookalikes either
     content: content.replace(/\[\[SIGNATURE:/g, "[[SIGNATURE :"),
+    saleKind,
+    saleId,
     buyerName: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 120) : null,
     buyerPhone: typeof buyerPhone === "string" && buyerPhone.trim() ? buyerPhone.trim().slice(0, 30) : null,
     createdBy: user.id,
   }).returning();
   res.status(201).json({ token: row.token, id: row.id });
+});
+
+// GET /dealers/:dealerId/signature-requests — recent requests (compta staff only)
+router.get("/dealers/:dealerId/signature-requests", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const rows = await db.select().from(saleSignatureRequestsTable)
+    .where(eq(saleSignatureRequestsTable.dealerId, dealer.id))
+    .orderBy(desc(saleSignatureRequestsTable.createdAt)).limit(20);
+  res.json(rows.map(r => ({
+    id: r.id,
+    token: r.token,
+    buyerName: r.buyerName,
+    buyerPhone: r.buyerPhone,
+    // A pending link past its TTL is reported as expired (the public routes reject it too)
+    status: r.status === "pending" && Date.now() - new Date(r.createdAt).getTime() > SIGN_LINK_TTL_MS ? "expired" : r.status,
+    createdAt: r.createdAt,
+    signedAt: r.signedAt,
+  })));
+});
+
+// DELETE /dealers/:dealerId/signature-requests/:token — cancel a pending link (compta staff only)
+// Cancellation is one-way and only possible while pending: a signed request is immutable.
+router.delete("/dealers/:dealerId/signature-requests/:token", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const [row] = await db.update(saleSignatureRequestsTable)
+    .set({ status: "cancelled" })
+    .where(and(
+      eq(saleSignatureRequestsTable.token, String(req.params.token)),
+      eq(saleSignatureRequestsTable.dealerId, dealer.id),
+      eq(saleSignatureRequestsTable.status, "pending"),
+    ))
+    .returning({ id: saleSignatureRequestsTable.id });
+  if (!row) { res.status(409).json({ error: "Introuvable ou déjà signée/annulée" }); return; }
+  res.json({ ok: true });
 });
 
 // GET /dealers/:dealerId/signature-requests/:token — dealer-side polling
@@ -4427,7 +4529,7 @@ router.get("/sign/:token", async (req, res): Promise<void> => {
   const [row] = await db.select().from(saleSignatureRequestsTable)
     .where(eq(saleSignatureRequestsTable.token, String(req.params.token))).limit(1);
   if (!row) { res.status(404).json({ error: "Lien de signature introuvable ou expiré" }); return; }
-  if (row.status === "pending" && Date.now() - new Date(row.createdAt).getTime() > SIGN_LINK_TTL_MS) {
+  if (row.status === "cancelled" || Date.now() - new Date(row.createdAt).getTime() > SIGN_LINK_TTL_MS) {
     res.status(410).json({ error: "Ce lien de signature a expiré. Demandez un nouveau lien au vendeur." }); return;
   }
   const [dealer] = await db.select({ name: dealersTable.name, logoUrl: dealersTable.logoUrl, address: dealersTable.address, city: dealersTable.city })
@@ -4444,7 +4546,8 @@ router.get("/sign/:token", async (req, res): Promise<void> => {
 // POST /sign/:token — public: the buyer submits their drawn signature (one-shot)
 router.post("/sign/:token", signSubmitRateLimit, async (req, res): Promise<void> => {
   const { signature } = req.body ?? {};
-  if (typeof signature !== "string" || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) || signature.length > 300_000) {
+  if (typeof signature !== "string" || !/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) || signature.length > 300_000
+      || pngDigest(signature) === null) {
     res.status(400).json({ error: "Signature invalide" }); return;
   }
   const [row] = await db.update(saleSignatureRequestsTable)

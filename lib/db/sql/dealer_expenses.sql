@@ -176,3 +176,7 @@ CREATE TABLE IF NOT EXISTS sale_signature_requests (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_sig_req_dealer ON sale_signature_requests(dealer_id);
+
+-- Target binding: a remote signature is only valid for the exact sale it was requested for
+ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS sale_kind TEXT;
+ALTER TABLE sale_signature_requests ADD COLUMN IF NOT EXISTS sale_id INTEGER;
