@@ -9790,7 +9790,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab';
 
 const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
   // Activité — operational sections
@@ -9819,7 +9819,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 ];
 
 // Sections that belong under the "Vitrine" collapsible group
-const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo'];
+const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab'];
 // Operational sections shown under the "Activité" category
 const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
 // Contenu — blog & guide posts
@@ -14231,6 +14231,96 @@ export function DealerAvisSection({ dealerId }: { dealerId: number }) {
   );
 }
 
+
+// ── My Autolab — portal appearance settings ──────────────────────────────────
+function PortalThemeSection({ dealerId, displayOptions }: { dealerId: number; displayOptions?: string | null }) {
+  const qc = useQueryClient();
+  const { toast } = useToast();
+  const parsed = React.useMemo(() => { try { return displayOptions ? JSON.parse(displayOptions) : {}; } catch { return {}; } }, [displayOptions]);
+
+  const FIELDS: { key: string; label: string; hint: string; fallback: string }[] = [
+    { key: 'portalPrimary',   label: 'Couleur principale',    hint: 'Élément de menu actif et accents', fallback: '#f97316' },
+    { key: 'portalSecondary', label: 'Couleur secondaire',    hint: 'Dégradé de l\u2019élément actif',      fallback: '#fb923c' },
+    { key: 'portalMenuBg',    label: 'Fond du menu',          hint: 'Arrière-plan de la barre latérale', fallback: '#061530' },
+    { key: 'portalFontColor', label: 'Couleur de la police',  hint: 'Texte du menu',                    fallback: '#94a3b8' },
+  ];
+
+  const [local, setLocal] = React.useState<Record<string, string>>(() =>
+    Object.fromEntries(FIELDS.map(f => [f.key, parsed[f.key] ?? ''])));
+  React.useEffect(() => {
+    setLocal(Object.fromEntries(FIELDS.map(f => [f.key, parsed[f.key] ?? ''])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [displayOptions]);
+  const [saving, setSaving] = React.useState(false);
+
+  const save = async (patch: Record<string, string>) => {
+    setSaving(true);
+    try {
+      const _lraw = ((qc.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? (qc.getQueryData([`/api/dealers/${dealerId}`]) as any)?.displayOptions ?? displayOptions) as string | null | undefined;
+      const _latest = (() => { try { return _lraw ? JSON.parse(_lraw) : {}; } catch { return {}; } })();
+      const newOpts = JSON.stringify({ ..._latest, ...patch });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      postDisplayOptions(dealerId, newOpts);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, {
+        method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }),
+      }));
+      toast({ title: 'Apparence enregistrée ✓' });
+    } catch {
+      toast({ title: 'Erreur lors de la sauvegarde', variant: 'destructive' });
+    } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="bg-card border border-border rounded-2xl p-6 space-y-5 max-w-2xl">
+      <div>
+        <h2 className="text-lg font-bold flex items-center gap-2"><Sparkles className="w-5 h-5 text-accent" />My Autolab</h2>
+        <p className="text-sm text-muted-foreground mt-1">Personnalisez les couleurs de votre portail professionnel. Ces réglages ne changent que votre tableau de bord, pas votre vitrine publique.</p>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {FIELDS.map(f => (
+          <div key={f.key} className="space-y-1.5">
+            <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{f.label}</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={local[f.key] || f.fallback}
+                onChange={e => setLocal(l => ({ ...l, [f.key]: e.target.value }))}
+                className="w-10 h-10 rounded-lg border border-border cursor-pointer bg-background p-1"
+              />
+              <input
+                type="text"
+                value={local[f.key]}
+                placeholder="Défaut"
+                onChange={e => setLocal(l => ({ ...l, [f.key]: e.target.value }))}
+                className="flex-1 border border-border rounded-xl px-3 py-2 text-sm bg-background focus:outline-none focus:ring-2 focus:ring-accent/50"
+              />
+              {local[f.key] && (
+                <button type="button" onClick={() => setLocal(l => ({ ...l, [f.key]: '' }))}
+                  className="text-xs text-muted-foreground hover:text-foreground underline">Défaut</button>
+              )}
+            </div>
+            <p className="text-[11px] text-muted-foreground">{f.hint}</p>
+          </div>
+        ))}
+      </div>
+
+      <div className="flex gap-3 pt-1">
+        <Button onClick={() => save(local)} disabled={saving}>
+          {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+          Enregistrer
+        </Button>
+        <Button variant="outline" disabled={saving}
+          onClick={() => { const cleared = Object.fromEntries(FIELDS.map(f => [f.key, ''])); setLocal(cleared); save(cleared); }}>
+          Réinitialiser
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 export default function DealerDashboardPage() {
   const _qcTop = useQueryClient();
   React.useEffect(() => { _qcRef = _qcTop; return () => { if (_qcRef === _qcTop) _qcRef = null; }; }, [_qcTop]);
@@ -14247,7 +14337,7 @@ export default function DealerDashboardPage() {
   const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
-  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide'];
+  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab'];
   const [section, setSection] = useState<Section>(() =>
     ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
@@ -14257,7 +14347,6 @@ export default function DealerDashboardPage() {
     )
   );
   const [vitrinePubOpen, setVitrinePubOpen] = useState<boolean>(true);
-  const [myAutolabsOpen, setMyAutolabsOpen] = useState<boolean>(false);
   // Auto-open settings group when navigating into a settings section from anywhere
   useEffect(() => {
     if (SETTINGS_SECTIONS.includes(section)) { setSettingsOpen(true); setVitrinePubOpen(true); }
@@ -14399,6 +14488,17 @@ export default function DealerDashboardPage() {
   }
 
   const d = dealer as any;
+  // ── My Autolab portal theme (dealer-chosen dashboard colors) ──
+  const _portalDisp = (() => { try { const _r = ((qc.getQueryData(['/api/dealers/my']) as any)?.displayOptions ?? d?.displayOptions) as string | null | undefined; return _r ? JSON.parse(_r) : {}; } catch { return {}; } })();
+  const portalPrimary: string = _portalDisp.portalPrimary ?? '';
+  const portalSecondary: string = _portalDisp.portalSecondary ?? '';
+  const portalMenuBg: string = _portalDisp.portalMenuBg ?? '';
+  const portalFontColor: string = _portalDisp.portalFontColor ?? '';
+  const portalActiveStyle: React.CSSProperties | undefined = portalPrimary
+    ? { background: `linear-gradient(to right, ${portalPrimary}, ${portalSecondary || portalPrimary})`, color: '#ffffff' }
+    : undefined;
+  const portalInactiveStyle: React.CSSProperties | undefined = portalFontColor ? { color: portalFontColor } : undefined;
+  const portalNavStyle = (active: boolean) => (active ? portalActiveStyle : portalInactiveStyle);
   // Staff access: owner sees everything; staff sees only their permitted sections
   const isOwner: boolean = (d?.isOwner !== false); // true if isOwner field absent (old API) or explicitly true
   const staffRole: string | undefined = d?.staffRole;
@@ -14431,7 +14531,7 @@ export default function DealerDashboardPage() {
       <div className="flex flex-1 w-full">
 
         {/* ── Sidebar ── */}
-        <aside className="hidden md:flex flex-col w-72 flex-shrink-0 bg-gradient-to-b from-[#040e24] via-[#061530] to-[#071633] min-h-full border-r border-white/5">
+        <aside className="hidden md:flex flex-col w-72 flex-shrink-0 bg-gradient-to-b from-[#040e24] via-[#061530] to-[#071633] min-h-full border-r border-white/5" style={portalMenuBg ? { background: portalMenuBg } : undefined}>
           {/* ── Identity: logo + name above the menu ── */}
           <div className="px-4 pt-5 pb-4 border-b border-white/[0.07]">
             <div className="flex items-center gap-3">
@@ -14464,6 +14564,7 @@ export default function DealerDashboardPage() {
               className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                 section === 'dashboard' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
               }`}
+              style={portalNavStyle(section === 'dashboard')}
             >
               <LayoutDashboard className="w-4 h-4 flex-shrink-0" />
               <span className="flex-1">Tableau de bord</span>
@@ -14480,6 +14581,7 @@ export default function DealerDashboardPage() {
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                       section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
+                    style={portalNavStyle(section === id)}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
                     <span className="flex-1">{label}</span>
@@ -14511,6 +14613,7 @@ export default function DealerDashboardPage() {
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                       section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
+                    style={portalNavStyle(section === id)}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
                     <span className="flex-1">{label}</span>
@@ -14557,29 +14660,30 @@ export default function DealerDashboardPage() {
                         className={`flex items-center gap-3 pl-12 pr-3.5 py-2 rounded-xl text-[13px] font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                           section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                         }`}
+                        style={portalNavStyle(section === id)}
                       >
                         <Icon className="w-3.5 h-3.5 flex-shrink-0" />
                         <span className="flex-1">{label}</span>
                       </button>
                     ))}
-                    {/* My Autolabs — nested group */}
+                    {/* My Autolab — portal appearance settings */}
                     <button
-                      onClick={() => setMyAutolabsOpen(o => !o)}
-                      className="flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none text-white/55 hover:text-white hover:bg-white/[0.07]"
+                      onClick={() => setSection('myautolab')}
+                      className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                        section === 'myautolab' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                      }`}
+                      style={portalNavStyle(section === 'myautolab')}
                     >
                       <Sparkles className="w-4 h-4 flex-shrink-0" />
                       <span className="flex-1">My Autolab</span>
-                      <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${myAutolabsOpen ? '' : '-rotate-90'}`} />
                     </button>
-                    {myAutolabsOpen && (
-                      <p className="pl-12 pr-3.5 py-1.5 text-[12px] text-white/35">Bientôt disponible</p>
-                    )}
                     {/* Vitrine marketplace */}
                     <button
                       onClick={() => setSection('marketplace')}
                       className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                         section === 'marketplace' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                       }`}
+                      style={portalNavStyle(section === 'marketplace')}
                     >
                       <Building2 className="w-4 h-4 flex-shrink-0" />
                       <span className="flex-1">Vitrine marketplace</span>
@@ -14601,6 +14705,7 @@ export default function DealerDashboardPage() {
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                       section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
+                    style={portalNavStyle(section === id)}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
                     <span className="flex-1">{label}</span>
@@ -14621,6 +14726,7 @@ export default function DealerDashboardPage() {
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                       section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
+                    style={portalNavStyle(section === id)}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
                     <span className="flex-1">{label}</span>
@@ -14640,6 +14746,7 @@ export default function DealerDashboardPage() {
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                       section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                     }`}
+                    style={portalNavStyle(section === id)}
                   >
                     <Icon className="w-4 h-4 flex-shrink-0" />
                     <span className="flex-1">{label}</span>
@@ -14715,6 +14822,11 @@ export default function DealerDashboardPage() {
 
           {/* ── PLACE DE MARCHÉ ── */}
           {section === 'marketplace' && <DealerMarketplaceContent />}
+
+          {/* ── MY AUTOLAB ── */}
+          {section === 'myautolab' && hasDealer && dealerId && (
+            <PortalThemeSection dealerId={dealerId} displayOptions={d?.displayOptions} />
+          )}
 
           {/* ── VITRINE ── */}
           {section === 'vitrine' && hasDealer && (
