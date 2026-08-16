@@ -61,6 +61,34 @@ const SHARE_SVGS: Record<string, string> = {
   linkedin: 'M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.605 0 4.276 2.372 4.276 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z',
 };
 
+
+/** Generate selectable 30-min booking slots for a date from availability data; null = day unavailable. */
+function computeBookingSlots(avData: any, date: string): string[] | null {
+  if (!date) return null;
+  const jsDN = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  let hm: Record<string, any> = {};
+  try { hm = Object.fromEntries((JSON.parse(avData?.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch {}
+  const row = hm[jsDN[new Date(date + 'T12:00:00').getDay()]];
+  if (avData?.blockOutsideHours && !!row && !row.open) return null;
+  if (avData?.blocks?.some((b: any) => b.date === date && b.startTime == null)) return null;
+  const from = row && row.open ? row.from : '08:00';
+  const to   = row && row.open ? row.to   : '18:00';
+  const toMin = (x: string) => parseInt(x.slice(0,2),10)*60 + parseInt(x.slice(3,5),10);
+  const pad = (n: number) => String(n).padStart(2,'0');
+  const isToday = date === new Date().toISOString().slice(0,10);
+  const nowMin = isToday ? new Date().getHours()*60 + new Date().getMinutes() : -1;
+  const blocks = (avData?.blocks ?? []).filter((b: any) => b.date === date && b.startTime != null);
+  const slots: string[] = [];
+  for (let m = toMin(from); m + 30 <= toMin(to); m += 30) {
+    const t    = `${pad(Math.floor(m/60))}:${pad(m%60)}`;
+    const tEnd = `${pad(Math.floor((m+30)/60))}:${pad((m+30)%60)}`;
+    if (m <= nowMin) continue;
+    if (blocks.some((b: any) => t < b.endTime && tEnd > b.startTime)) continue;
+    slots.push(t);
+  }
+  return slots;
+}
+
 function PostShareBar({ title, t = (s) => s }: { title: string; t?: (s: string) => string }) {
   const [copied, setCopied] = React.useState(false);
   const url = typeof window !== 'undefined' ? window.location.href : '';
@@ -1660,7 +1688,7 @@ export default function DealerPage() {
   const [callbackSubmitting, setCallbackSubmitting] = useState(false);
   const [callbackDone, setCallbackDone] = useState(false);
   const [inlineBookingDate, setInlineBookingDate] = useState('');
-  const [inlineBookingTime, setInlineBookingTime] = useState('09:00');
+  const [inlineBookingTime, setInlineBookingTime] = useState('');
   const [inlineBookingNote, setInlineBookingNote] = useState('');
   const [inlineBookingSaving, setInlineBookingSaving] = useState(false);
   const [inlineBookingDone, setInlineBookingDone] = useState(false);
@@ -4243,6 +4271,7 @@ export default function DealerPage() {
                   onSubmit={async e => {
                     e.preventDefault();
                     if (!inlineBookingDate || !inlineBookingTime) return;
+                    { const _s = computeBookingSlots(inlineAvData, inlineBookingDate); if (!_s || !_s.includes(inlineBookingTime)) { setInlineBookingTime(''); return; } }
                     if (branches.length > 1 && !inlineBookingBranchId) return;
                     setInlineBookingSaving(true);
                     try {
@@ -4283,7 +4312,7 @@ export default function DealerPage() {
                       <div className="space-y-1.5">
                         {branches.map(b => (
                           <button key={b.id} type="button"
-                            onClick={() => setInlineBookingBranchId(prev => prev === b.id ? '' : b.id)}
+                            onClick={() => { setInlineBookingBranchId(prev => prev === b.id ? '' : b.id); setInlineBookingTime(''); }}
                             className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
                               inlineBookingBranchId === b.id
                                 ? 'border-primary bg-primary/5'
@@ -4328,7 +4357,7 @@ export default function DealerPage() {
                       ) : null;
                     })()}
                     <input type="date" value={inlineBookingDate} min={new Date().toISOString().slice(0,10)}
-                      onChange={e => setInlineBookingDate(e.target.value)} required
+                      onChange={e => { setInlineBookingDate(e.target.value); setInlineBookingTime(''); }} required
                       className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${(() => { if (!inlineBookingDate || !inlineAvData) return 'border-border'; const _jsDN2b = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam']; const _hm2b: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })(); const _row = _hm2b[_jsDN2b[new Date(inlineBookingDate + 'T12:00:00').getDay()]]; const _schedClosed = inlineAvData.blockOutsideHours && !!_row && !_row.open; const _manualBlocked = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null); return (_schedClosed || _manualBlocked) ? 'border-destructive/60' : 'border-border'; })()} `} />
                     {/* Date unavailability warnings */}
                     {inlineBookingDate && inlineAvData && (() => {
@@ -4345,19 +4374,27 @@ export default function DealerPage() {
                   </div>
                   <div>
                     <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">{t('Heure')}</label>
-                    <input type="time" value={inlineBookingTime}
-                      onChange={e => setInlineBookingTime(e.target.value)} required
-                      className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${inlineBookingDate && inlineBookingTime && inlineAvData && inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime != null && inlineBookingTime >= b.startTime && inlineBookingTime < b.endTime) ? 'border-destructive/60' : 'border-border'}`} />
-                    {/* Time unavailability warnings */}
-                    {inlineBookingDate && inlineBookingTime && inlineAvData && (() => {
-                      const _slotBlocked3 = inlineAvData.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime != null && inlineBookingTime >= b.startTime && inlineBookingTime < b.endTime);
+                    {(() => {
+                      if (!inlineBookingDate) return <p className="text-xs text-muted-foreground">{t('Choisissez d\'abord une date pour voir les horaires disponibles.')}</p>;
                       const _jsDN3 = ['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
-                      const _hm3: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })();
+                      const _hm3: Record<string,any> = (() => { try { return Object.fromEntries((JSON.parse(inlineAvData?.openingHours || '[]') as any[]).map((r: any) => [r.day, r])); } catch { return {}; } })();
                       const _row3 = _hm3[_jsDN3[new Date(inlineBookingDate + 'T12:00:00').getDay()]];
-                      const _timeOutside3 = inlineAvData.blockOutsideHours && !!_row3 && _row3.open && (inlineBookingTime < _row3.from || inlineBookingTime >= _row3.to);
-                      if (_slotBlocked3) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Ce créneau est bloqué. Choisissez un autre horaire.')}</p>;
-                      if (_timeOutside3 && _row3) return <p className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('En dehors des horaires')} ({_row3.from}–{_row3.to}). {t('Votre demande pourrait être refusée.')}</p>;
-                      return null;
+                      const _schedClosed3 = !!inlineAvData?.blockOutsideHours && !!_row3 && !_row3.open;
+                      const _manualBlocked3 = !!inlineAvData?.blocks.some((b: any) => b.date === inlineBookingDate && b.startTime == null);
+                      if (_schedClosed3 || _manualBlocked3) return <p className="text-xs text-muted-foreground">{t('Aucun horaire disponible ce jour-là.')}</p>;
+                      const _slots = computeBookingSlots(inlineAvData, inlineBookingDate) ?? [];
+                      if (_slots.length === 0) return <p className="flex items-center gap-1.5 text-xs text-destructive"><AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />{t('Plus aucun créneau disponible ce jour-là. Choisissez une autre date.')}</p>;
+                      return (
+                        <div className="grid grid-cols-4 gap-1.5">
+                          {_slots.map(tt => (
+                            <button key={tt} type="button" onClick={() => setInlineBookingTime(prev => prev === tt ? '' : tt)}
+                              className={`px-2 py-2 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${inlineBookingTime === tt ? 'text-white' : 'border-border hover:bg-muted/50'}`}
+                              style={inlineBookingTime === tt ? { backgroundColor: brandCta ?? 'var(--accent)', borderColor: brandCta ?? 'var(--accent)' } : undefined}>
+                              {tt}
+                            </button>
+                          ))}
+                        </div>
+                      );
                     })()}
                   </div>
                   <div>

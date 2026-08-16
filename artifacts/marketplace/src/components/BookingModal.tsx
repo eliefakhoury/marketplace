@@ -72,7 +72,7 @@ export default function BookingModal({
   const { toast } = useToast();
   const qc = useQueryClient();
   const [date, setDate]     = useState('');
-  const [time, setTime]     = useState('09:00');
+  const [time, setTime]     = useState('');
   const [note, setNote]     = useState('');
   const [saving, setSaving] = useState(false);
   const [branchId, setBranchId] = useState<string>(
@@ -134,6 +134,35 @@ export default function BookingModal({
     return t < row.from || t >= row.to;
   };
 
+  // ── Selectable time slots (30-min steps within opening hours, blocked slots removed) ──
+  const timeSlots: string[] = useMemo(() => {
+    if (!date || isDateFullyBlocked(date)) return [];
+    const row = getHoursRow(date);
+    const from = row && row.open ? row.from : '08:00';
+    const to   = row && row.open ? row.to   : '18:00';
+    const toMin = (t: string) => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3, 5), 10);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const out: string[] = [];
+    const isToday = date === todayStr();
+    const nowMin = isToday ? new Date().getHours() * 60 + new Date().getMinutes() : -1;
+    const blocks = (avData?.blocks ?? []).filter(b => b.date === date && b.startTime != null);
+    for (let m = toMin(from); m + 30 <= toMin(to); m += 30) {
+      const t    = `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;
+      const tEnd = `${pad(Math.floor((m + 30) / 60))}:${pad((m + 30) % 60)}`;
+      if (m <= nowMin) continue; // past slots today
+      // Exclude slots that overlap any manually blocked interval
+      if (blocks.some(b => t < b.endTime! && tEnd > b.startTime!)) continue;
+      out.push(t);
+    }
+    return out;
+  }, [date, avData]);
+  const timeOk = !!time && timeSlots.includes(time);
+
+  // Reset selected time when the date changes or the slot disappears
+  useEffect(() => {
+    if (time && !timeSlots.includes(time)) setTime('');
+  }, [date, timeSlots.join(',')]);
+
   // Derived warnings
   const dateBlocked     = date ? isDateFullyBlocked(date) : false;
   const timeSlotBlocked = date && time ? isTimeSlotBlocked(date, time) : false;
@@ -143,7 +172,7 @@ export default function BookingModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!date || !time || needsBranch || hardBlock) return;
+    if (!date || !timeOk || needsBranch || hardBlock) return;
     setSaving(true);
     try {
       const scheduledAt = new Date(`${date}T${time}:00`).toISOString();
@@ -207,7 +236,7 @@ export default function BookingModal({
               </label>
               <div className="space-y-1.5">
                 {branches.map(b => (
-                  <button key={b.id} type="button" onClick={() => setBranchId(b.id)}
+                  <button key={b.id} type="button" onClick={() => { setBranchId(b.id); setTime(''); }}
                     className={`w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl border text-left transition-all focus:outline-none ${
                       branchId === b.id
                         ? (brandPrimary ? '' : 'border-primary bg-primary/5')
@@ -268,23 +297,32 @@ export default function BookingModal({
             )}
           </div>
 
-          {/* Time */}
+          {/* Time — selectable slots */}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground block mb-1.5">Heure</label>
-            <input type="time" value={time} onChange={e => setTime(e.target.value)} required
-              className={`w-full rounded-xl border bg-background px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 ${(timeSlotBlocked || timeOutside) ? 'border-destructive/60' : 'border-border'}`}
-              style={fieldStyle} />
-            {timeSlotBlocked && (
-              <p className="flex items-center gap-1.5 mt-1.5 text-xs text-destructive">
+            {!date ? (
+              <p className="text-xs text-muted-foreground">Choisissez d'abord une date pour voir les horaires disponibles.</p>
+            ) : dateBlocked ? (
+              <p className="text-xs text-muted-foreground">Aucun horaire disponible ce jour-là.</p>
+            ) : timeSlots.length === 0 ? (
+              <p className="flex items-center gap-1.5 text-xs text-destructive">
                 <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-                Ce créneau est bloqué. Choisissez un autre horaire.
+                Plus aucun créneau disponible ce jour-là. Choisissez une autre date.
               </p>
-            )}
-            {!timeSlotBlocked && timeOutside && hoursRow?.open && (
-              <p className="flex items-center gap-1.5 mt-1.5 text-xs text-amber-600">
-                <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" />
-                En dehors des horaires ({hoursRow.from}–{hoursRow.to}). Votre demande pourrait être refusée.
-              </p>
+            ) : (
+              <div className="grid grid-cols-4 gap-1.5">
+                {timeSlots.map(t => (
+                  <button key={t} type="button" onClick={() => setTime(prev => prev === t ? '' : t)}
+                    className={`px-2 py-2 rounded-lg border text-xs font-medium transition-colors focus:outline-none ${
+                      time === t
+                        ? (brandPrimary ? 'text-white' : 'border-primary bg-primary text-primary-foreground')
+                        : 'border-border hover:border-primary/40 hover:bg-muted/50'
+                    }`}
+                    style={time === t && brandPrimary ? { backgroundColor: brandPrimary, borderColor: brandPrimary } : undefined}>
+                    {t}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
 
@@ -300,7 +338,7 @@ export default function BookingModal({
             <Button type="button" variant="outline" className="flex-1" onClick={onClose} disabled={saving}
               style={brandCta ? { borderRadius: brandCtaRadius } : undefined}>Annuler</Button>
             {brandCta ? (
-              <button type="submit" disabled={!date || !time || needsBranch || saving || hardBlock}
+              <button type="submit" disabled={!date || !timeOk || needsBranch || saving || hardBlock}
                 className={`flex-1 flex items-center justify-center text-sm font-semibold py-2.5 disabled:opacity-50 focus:outline-none ${hoverCls}`}
                 style={brandCtaKind === 'modern'
                   ? { color: brandCta, border: `2px solid ${brandCta}`, backgroundColor: 'transparent', borderRadius: '9999px' }
@@ -309,7 +347,7 @@ export default function BookingModal({
                 Envoyer la demande
               </button>
             ) : (
-              <Button type="submit" className="flex-1" disabled={!date || !time || needsBranch || saving || hardBlock}>
+              <Button type="submit" className="flex-1" disabled={!date || !timeOk || needsBranch || saving || hardBlock}>
                 {saving ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <CalendarCheck className="w-4 h-4 mr-2" />}
                 Envoyer la demande
               </Button>
