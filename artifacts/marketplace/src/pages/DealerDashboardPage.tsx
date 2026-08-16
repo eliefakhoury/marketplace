@@ -13217,37 +13217,60 @@ export function DealerLeads({ dealerId, onUnreadCountChange }: { dealerId: numbe
                     {threadLoading ? (
                       <div className="flex justify-center py-6"><Loader2 className="w-5 h-5 animate-spin text-muted-foreground" /></div>
                     ) : (
-                      <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+                      <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
                         {thread.map((m: any) => (
-                          <div key={m.id} className={`flex ${m.fromBuyer ? 'justify-start' : 'justify-end'}`}>
-                            <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${m.fromBuyer ? 'bg-background border border-border' : 'bg-accent text-accent-foreground'}`}>
-                              {m.imageUrl && <img src={m.imageUrl} alt="" className="rounded-lg mb-1 max-h-48" />}
-                              <p className="whitespace-pre-wrap break-words">{m.body}</p>
-                              <p className={`text-[10px] mt-0.5 ${m.fromBuyer ? 'text-muted-foreground' : 'text-accent-foreground/70'}`}>
-                                {new Date(m.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+                          <div key={m.id} className={`flex items-end gap-2 ${m.fromBuyer ? 'justify-start' : 'justify-end flex-row-reverse'}`}>
+                            {/* Avatar next to each message */}
+                            {m.fromBuyer ? (
+                              <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-bold overflow-hidden bg-primary/10 text-primary border border-border" title={buyerName}>
+                                {conv.buyerAvatarUrl
+                                  ? <img src={conv.buyerAvatarUrl} alt={buyerName} className="w-full h-full object-cover rounded-full" />
+                                  : buyerName.split(' ').map((w: string) => w[0]).join('').toUpperCase().slice(0, 2) || '?'}
+                              </div>
+                            ) : (
+                              <div className="w-8 h-8 rounded-full flex-shrink-0 flex items-center justify-center bg-accent text-accent-foreground border border-accent/40" title="Concession">
+                                <Store className="w-4 h-4" />
+                              </div>
+                            )}
+                            <div className={`max-w-[75%] ${m.fromBuyer ? '' : 'flex flex-col items-end'}`}>
+                              <p className={`text-[10px] font-semibold mb-0.5 ${m.fromBuyer ? 'text-muted-foreground pl-1' : 'text-accent pr-1'}`}>
+                                {m.fromBuyer ? buyerName : 'Vous — concession'}
                               </p>
+                              <div className={`rounded-2xl px-3 py-2 text-sm ${m.fromBuyer ? 'bg-background border border-border rounded-bl-sm' : 'bg-accent text-accent-foreground rounded-br-sm'}`}>
+                                {m.imageUrl && <img src={m.imageUrl} alt="" className="rounded-lg mb-1 max-h-48" />}
+                                <p className="whitespace-pre-wrap break-words">{m.body}</p>
+                                <p className={`text-[10px] mt-0.5 ${m.fromBuyer ? 'text-muted-foreground' : 'text-accent-foreground/70'}`}>
+                                  {new Date(m.createdAt).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}
+                                </p>
+                              </div>
                             </div>
                           </div>
                         ))}
                         {thread.length === 0 && <p className="text-xs text-muted-foreground text-center py-4">Aucun message.</p>}
                       </div>
                     )}
-                    <div className="flex gap-2">
-                      <input
-                        value={reply}
-                        onChange={e => setReply(e.target.value)}
-                        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
-                        placeholder="Répondre au nom de la concession…"
-                        className="flex-1 px-3 py-2 rounded-xl border border-border bg-background text-sm focus:outline-none focus:ring-2 focus:ring-accent/50"
-                      />
-                      <button
-                        type="button"
-                        onClick={sendReply}
-                        disabled={sending || !reply.trim()}
-                        className="px-4 py-2 rounded-xl bg-accent text-accent-foreground text-sm font-medium disabled:opacity-50 hover:bg-accent/90 transition-colors"
-                      >
-                        {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Envoyer'}
-                      </button>
+                    <div className="rounded-xl border-2 border-accent/40 bg-background p-2.5 space-y-2">
+                      <p className="text-[11px] font-semibold text-accent flex items-center gap-1.5">
+                        <Store className="w-3.5 h-3.5" />Vous répondez au nom de la concession — à {buyerName}
+                      </p>
+                      <div className="flex gap-2 items-end">
+                        <textarea
+                          value={reply}
+                          onChange={e => setReply(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendReply(); } }}
+                          placeholder="Écrivez votre réponse… (Entrée pour envoyer, Maj+Entrée pour une nouvelle ligne)"
+                          rows={3}
+                          className="flex-1 px-3 py-2.5 rounded-xl border border-border bg-background text-sm resize-none focus:outline-none focus:ring-2 focus:ring-accent/50"
+                        />
+                        <button
+                          type="button"
+                          onClick={sendReply}
+                          disabled={sending || !reply.trim()}
+                          className="px-5 py-3 rounded-xl bg-accent text-accent-foreground text-sm font-semibold disabled:opacity-50 hover:bg-accent/90 transition-colors flex items-center gap-1.5"
+                        >
+                          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <>Envoyer</>}
+                        </button>
+                      </div>
                     </div>
                   </div>
                 )}
