@@ -1222,14 +1222,14 @@ export const AddDealerStaffParams = zod.object({
 
 export const AddDealerStaffBody = zod.object({
   "phone": zod.string().describe('Phone number of the user to add as staff'),
-  "role": zod.enum(['seller', 'manager'])
+  "role": zod.enum(['seller', 'manager', 'general', 'admin', 'forecourt'])
 })
 
 export const AddDealerStaffResponse = zod.object({
   "id": zod.number(),
   "dealerId": zod.number(),
   "userId": zod.number(),
-  "role": zod.enum(['seller', 'manager']),
+  "role": zod.enum(['seller', 'manager', 'general', 'admin', 'forecourt']),
   "user": zod.object({
   "id": zod.number(),
   "phone": zod.string(),
@@ -1941,7 +1941,7 @@ export const AdminGrantProAccessBody = zod.object({
   "mode": zod.enum(['create', 'attach']),
   "dealerName": zod.string().optional(),
   "dealerId": zod.number().optional(),
-  "role": zod.enum(['seller', 'manager']).optional()
+  "role": zod.enum(['seller', 'manager', 'general', 'admin', 'forecourt']).optional()
 })
 
 export const AdminGrantProAccessResponse = zod.object({

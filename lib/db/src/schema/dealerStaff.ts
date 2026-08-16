@@ -2,7 +2,7 @@ import { pgTable, serial, integer, pgEnum, index, text } from "drizzle-orm/pg-co
 import { usersTable } from "./users";
 import { dealersTable } from "./dealers";
 
-export const staffRoleEnum = pgEnum("staff_role", ["seller", "manager", "owner"]);
+export const staffRoleEnum = pgEnum("staff_role", ["seller", "manager", "owner", "general", "admin", "forecourt"]);
 
 export const dealerStaffTable = pgTable("dealer_staff", {
   id:          serial("id").primaryKey(),

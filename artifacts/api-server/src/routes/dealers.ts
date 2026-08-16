@@ -966,7 +966,7 @@ async function checkStaffAddPermission(req: import("express").Request, res: impo
     isManagerUser = !!managerRow;
   }
   if (!isOwnerUser && !isAdminUser && !isManagerUser) { res.status(403).json({ error: "Forbidden" }); return null; }
-  if (isManagerUser && role !== "seller") { res.status(403).json({ error: "Managers can only add sellers" }); return null; }
+  if (isManagerUser && (role === "manager" || role === "owner")) { res.status(403).json({ error: "Managers cannot add managers" }); return null; }
   return { dealer, isManagerUser };
 }
 
@@ -1061,8 +1061,9 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
   if (isNaN(dealerId) || isNaN(staffId)) { res.status(400).json({ error: "Invalid params" }); return; }
 
   const { role, permissions, photoUrl, branch } = req.body as { role?: string; permissions?: string[] | null; photoUrl?: string | null; branch?: string | null };
-  if (role !== undefined && role !== "seller" && role !== "manager") {
-    res.status(400).json({ error: "role must be 'seller' or 'manager'" }); return; // owner role is not assignable via API
+  const ASSIGNABLE_ROLES = ["seller", "manager", "general", "admin", "forecourt"];
+  if (role !== undefined && !ASSIGNABLE_ROLES.includes(role)) {
+    res.status(400).json({ error: "Invalid role" }); return; // owner role is not assignable via API
   }
 
   const user = (req as AuthenticatedRequest).user;
@@ -1073,8 +1074,8 @@ router.patch("/dealers/:dealerId/staff/:staffId", requireAuth, async (req, res):
 
   if (_role === "manager") {
     const [tRow] = await db.select({ role: dealerStaffTable.role }).from(dealerStaffTable).where(and(eq(dealerStaffTable.id, staffId), eq(dealerStaffTable.dealerId, dealerId))).limit(1);
-    if (!tRow || tRow.role !== "seller" || (role !== undefined && role !== "seller")) {
-      res.status(403).json({ error: "Managers can only manage sellers" }); return;
+    if (!tRow || tRow.role === "manager" || tRow.role === "owner" || role === "manager") {
+      res.status(403).json({ error: "Managers can only manage non-manager staff" }); return;
     }
   }
 

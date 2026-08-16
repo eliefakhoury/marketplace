@@ -9746,7 +9746,7 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
     enabled: !!dealerId,
   });
   const members: any[] = Array.isArray(staff) ? staff : [];
-  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', seller: 'Commercial', vendeur: 'Commercial', editeur: 'Éditeur' };
+  const ROLE_LABEL: Record<string, string> = { manager: 'Manager', seller: 'Commercial', vendeur: 'Commercial', editeur: 'Éditeur', general: 'Staff général', admin: 'Staff administratif', forecourt: 'Staff de parc' };
   return (
     <div className="bg-card border border-border rounded-2xl shadow-sm p-5 space-y-3">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -10914,7 +10914,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
   const [staff, setStaff] = useState<any[]>([]);
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'seller' | 'manager'>('seller');
+  const [role, setRole] = useState<'seller' | 'manager' | 'general' | 'admin' | 'forecourt'>('seller');
   const [branch, setBranch] = useState('');
   const [otpStep, setOtpStep] = useState(false);   // true = code sent, waiting for OTP entry
   const [otpCode, setOtpCode] = useState('');
@@ -11151,7 +11151,7 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                       value={m.role}
                       disabled={updatingRoleId === m.id}
                       onChange={async e => {
-                        const newRole = e.target.value as 'seller' | 'manager';
+                        const newRole = e.target.value as string;
                         setUpdatingRoleId(m.id);
                         try {
                           const r = await fetch(`/api/dealers/${dealerId}/staff/${m.id}`, {
@@ -11169,6 +11169,9 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
                     >
                       <option value="seller">Commercial</option>
                       <option value="manager">Manager</option>
+                      <option value="general">Staff général</option>
+                      <option value="admin">Staff administratif</option>
+                      <option value="forecourt">Staff de parc</option>
                     </select>
                     {branches.length > 0 && (
                       <select
@@ -11306,11 +11309,14 @@ export function StaffManager({ dealerId }: { dealerId: number }) {
           />
           <select
             value={role}
-            onChange={e => setRole(e.target.value as 'seller' | 'manager')}
+            onChange={e => setRole(e.target.value as any)}
             className="text-sm rounded-xl border border-border bg-background px-3 py-2 focus:outline-none"
           >
             <option value="seller">Commercial</option>
             <option value="manager">Manager</option>
+            <option value="general">Staff général</option>
+            <option value="admin">Staff administratif</option>
+            <option value="forecourt">Staff de parc</option>
           </select>
         </div>
         {branches.length > 0 && (
