@@ -435,7 +435,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       }
       await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales`, { method: 'POST', body: JSON.stringify(
         saleForm.listingId
-          ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null }
+          ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null,
+              buyerName: saleForm.buyerName.trim() || null, buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null }
           : {
               vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
               buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
@@ -883,7 +884,6 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <Input type="number" min={0} value={saleForm.vehicleMileage} onChange={e => setSaleForm(f => ({ ...f, vehicleMileage: e.target.value }))} placeholder="Ex : 85000" className="mt-1" />
               </div>
               </>)}
-              {!saleForm.listingId && (<>
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Acheteur</label>
                 <Input value={saleForm.buyerName} onChange={e => setSaleForm(f => ({ ...f, buyerName: e.target.value }))} placeholder="Nom de l'acheteur" className="mt-1" />
@@ -900,6 +900,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <label className="text-[11px] font-semibold text-muted-foreground">N° de la pièce</label>
                 <Input value={saleForm.buyerIdNumber} onChange={e => setSaleForm(f => ({ ...f, buyerIdNumber: e.target.value }))} placeholder="Ex : CI00123456" className="mt-1" />
               </div>
+              {!saleForm.listingId && (<>
               <div className="lg:col-span-3 space-y-2">
                 <div className="flex items-center gap-3">
                   <span className="text-[11px] font-semibold text-muted-foreground">Conditions particulières de vente ?</span>
@@ -963,7 +964,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
               </>)}
               {!!saleForm.listingId && (
                 <div className="lg:col-span-2 flex items-end pb-1">
-                  <p className="text-[11px] text-muted-foreground">Date : aujourd'hui. L'acheteur sera renseigné à la génération des documents de vente.</p>
+                  <p className="text-[11px] text-muted-foreground">Date : aujourd'hui. Les infos de l'acheteur pré-remplissent les documents de vente.</p>
                 </div>
               )}
               <div className="flex gap-2 lg:col-span-3">

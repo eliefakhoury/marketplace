@@ -3108,7 +3108,15 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
       res.status(400).json({ error: "Invalid amount" }); return;
     }
     const sold = await markListingSold(lid, (req as AuthenticatedRequest).user.id,
-      Number.isFinite(amtL) && amtL > 0 ? Math.round(amtL) : undefined, { bypassOwnerCheck: true });
+      Number.isFinite(amtL) && amtL > 0 ? Math.round(amtL) : undefined, {
+        bypassOwnerCheck: true,
+        // Buyer captured in the sale form pre-fills the sale documents
+        buyer: {
+          name: typeof buyerName === "string" && buyerName.trim() ? buyerName.trim().slice(0, 200) : undefined,
+          idType: typeof buyerIdType === "string" && buyerIdType.trim() ? buyerIdType.trim().slice(0, 50) : undefined,
+          idNumber: typeof buyerIdNumber === "string" && buyerIdNumber.trim() ? buyerIdNumber.trim().slice(0, 100) : undefined,
+        },
+      });
     res.status(200).json({ soldListing: sold?.id ?? lid });
     return;
   }
