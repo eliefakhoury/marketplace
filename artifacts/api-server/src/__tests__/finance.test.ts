@@ -288,13 +288,15 @@ describe("Sale corrections (audit-logged)", () => {
     const created = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
       .send({ vehicle: "Suzuki Swift", amount: 3_000_000, date: "2026-08-06" });
     expect(created.status).toBe(201);
-    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({});
+    // Reason is mandatory for the journal
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({})).status).toBe(400);
+    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({ reason: "Client s'est rétracté" });
     expect(cancel.status).toBe(200);
     const list = await request(app).get(`/api/dealers/${dealer.id}/accounting/sales`).set(auth);
     const row = list.body.sales.find((x: any) => x.source === "manual" && x.id === created.body.id);
     expect(row).toBeTruthy();
     expect(row.cancelledAt).toBeTruthy();
-    const again = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({});
+    const again = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({ reason: "encore" });
     expect(again.status).toBe(409);
     // Cancelled lines are immutable at the API level: no edit, no delete
     expect((await request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth).send({ amount: 999 })).status).toBe(409);
@@ -302,6 +304,7 @@ describe("Sale corrections (audit-logged)", () => {
     const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
     const entry = audit.find(a => a.entity === "manualSale" && a.action === "cancelled");
     expect(entry?.details).toContain("annulée");
+    expect(entry?.details).toContain("Client s'est rétracté");
     expect(entry?.actorUserId).toBe(owner.id);
   });
 
@@ -321,7 +324,7 @@ describe("Sale corrections (audit-logged)", () => {
     expect(created.status).toBe(201);
     let [stk] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.id));
     expect(stk.status).toBe("sold");
-    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({})).status).toBe(200);
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}/cancel`).set(auth).send({ reason: "erreur de saisie" })).status).toBe(200);
     [stk] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock.id));
     expect(stk.status).toBe("in_stock");
     // Listing sale married to a stock row: cancel puts the stock row back to 'listed'
@@ -334,7 +337,7 @@ describe("Sale corrections (audit-logged)", () => {
     const [stock2] = await db.insert(dealerStockTable).values({
       dealerId: dealer.id, plate: "EF-456-GH", make: "Renault", model: "Megane", status: "sold", listingId: listing.id,
     } as typeof dealerStockTable.$inferInsert).returning();
-    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({})).status).toBe(200);
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({ reason: "acheteur non solvable" })).status).toBe(200);
     const [stk2] = await db.select().from(dealerStockTable).where(eq(dealerStockTable.id, stock2.id));
     expect(stk2.status).toBe("listed"); // listing went back live
     await db.delete(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id));
@@ -354,7 +357,8 @@ describe("Sale corrections (audit-logged)", () => {
       year: 2022, price: 7_000_000, location: "Abidjan", vehicleType: "car", condition: "used",
       status: "sold", soldAt: new Date(), soldPrice: 6_900_000, expiresAt: future, durationDays: 30,
     } as typeof listingsTable.$inferInsert).returning();
-    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({});
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({})).status).toBe(400);
+    const cancel = await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({ reason: "Financement refusé" });
     expect(cancel.status).toBe(200);
     const [after] = await db.select().from(listingsTable).where(eq(listingsTable.id, listing.id));
     expect(after.status).toBe("live"); // expiry in the future → back online
@@ -365,10 +369,11 @@ describe("Sale corrections (audit-logged)", () => {
     expect(snap).toBeTruthy();
     expect(snap.price).toBe(6_900_000);
     // Repeat is 409 (listing no longer sold); journal has the entry
-    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({})).status).toBe(409);
+    expect((await request(app).post(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}/cancel`).set(auth).send({ reason: "encore" })).status).toBe(409);
     const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
     const entry = audit.find(a => a.entity === "listingSale" && a.action === "cancelled");
     expect(entry?.details).toContain("6900000");
+    expect(entry?.details).toContain("Financement refusé");
     expect(entry?.actorUserId).toBe(owner.id);
     // Re-sell: the new sale appears alongside the preserved cancelled line
     await db.update(listingsTable).set({ status: "sold", soldAt: new Date(), soldPrice: 7_100_000 }).where(eq(listingsTable.id, listing.id));

@@ -490,13 +490,15 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   // In-app confirmation (window.confirm is blocked in the embedded preview); cancelling
   // keeps the row visible, struck through, and writes a journal entry server-side.
   const [saleCancelConfirmId, setSaleCancelConfirmId] = useState<string | null>(null);
+  const [saleCancelReason, setSaleCancelReason] = useState('');
   const [saleCancelling, setSaleCancelling] = useState(false);
   const cancelSale = async (sl: Sale) => {
+    if (!saleCancelReason.trim()) { toast({ title: 'Indiquez le motif de l\u2019annulation', variant: 'destructive' }); return; }
     setSaleCancelling(true);
     try {
       await customFetch(sl.source === 'manual'
         ? `/api/dealers/${dealerId}/accounting/manual-sales/${sl.id}/cancel`
-        : `/api/dealers/${dealerId}/accounting/sales/listing/${sl.id}/cancel`, { method: 'POST' });
+        : `/api/dealers/${dealerId}/accounting/sales/listing/${sl.id}/cancel`, { method: 'POST', body: JSON.stringify({ reason: saleCancelReason.trim() }) });
       toast({ title: 'Vente annulée ✓', description: sl.source === 'manual'
         ? 'La ligne reste visible barrée et l\u2019annulation est inscrite au journal.'
         : 'La ligne reste barrée, l\u2019annonce est remise en vente et l\u2019annulation est inscrite au journal.' });
@@ -504,6 +506,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       qc.invalidateQueries({ queryKey: ['dealer-listings', dealerId] });
     } catch { toast({ title: 'Échec de l\u2019annulation', variant: 'destructive' }); }
     setSaleCancelConfirmId(null);
+    setSaleCancelReason('');
     setSaleCancelling(false);
   };
 
@@ -1042,14 +1045,16 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
                     {saleCancelConfirmId === `${sl.source}-${sl.id}` ? (
-                      <span className="inline-flex items-center gap-2 text-xs no-underline [text-decoration:none]">
+                      <span className="inline-flex flex-wrap items-center justify-end gap-2 text-xs no-underline [text-decoration:none]">
                         <span className="font-semibold text-destructive">{sl.source === 'listing' ? 'Annuler cette vente ? L\u2019annonce sera remise en vente.' : 'Annuler cette vente ?'}</span>
-                        <Button type="button" size="sm" variant="destructive" className="h-7 px-2.5 text-xs" disabled={saleCancelling}
+                        <Input value={saleCancelReason} onChange={e => setSaleCancelReason(e.target.value)} maxLength={300} autoFocus
+                          placeholder="Motif (pour le journal) *" className="h-7 w-52 text-xs" />
+                        <Button type="button" size="sm" variant="destructive" className="h-7 px-2.5 text-xs" disabled={saleCancelling || !saleCancelReason.trim()}
                           onClick={() => cancelSale(sl)}>
                           {saleCancelling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Oui, annuler'}
                         </Button>
                         <Button type="button" size="sm" variant="ghost" className="h-7 px-2.5 text-xs" disabled={saleCancelling}
-                          onClick={() => setSaleCancelConfirmId(null)}>Non</Button>
+                          onClick={() => { setSaleCancelConfirmId(null); setSaleCancelReason(''); }}>Non</Button>
                       </span>
                     ) : (
                       <>
@@ -1063,7 +1068,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                           </button>
                         )}
                         {!sl.cancelledAt && (
-                          <button onClick={() => setSaleCancelConfirmId(`${sl.source}-${sl.id}`)}
+                          <button onClick={() => { setSaleCancelReason(''); setSaleCancelConfirmId(`${sl.source}-${sl.id}`); }}
                             className="text-muted-foreground hover:text-destructive p-1 mr-1"
                             title={sl.source === 'manual' ? 'Annuler cette vente (la ligne restera visible barrée)' : 'Annuler cette vente (l\u2019annonce sera remise en vente, la ligne restera barrée)'}>
                             <Trash2 className="w-3.5 h-3.5" />

@@ -3284,6 +3284,8 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
   if (!dealer) return;
   const saleId = Number(req.params.saleId);
   if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const reason = typeof (req.body ?? {}).reason === "string" ? (req.body.reason as string).trim().slice(0, 300) : "";
+  if (!reason) { res.status(400).json({ error: "Le motif de l'annulation est requis" }); return; }
   const user = (req as AuthenticatedRequest).user;
   const outcome = await db.transaction(async (tx) => {
     const [sale] = await tx.select().from(dealerManualSalesTable)
@@ -3304,7 +3306,7 @@ router.post("/dealers/:dealerId/accounting/manual-sales/:saleId/cancel", require
       if (stk) stockNote = `, véhicule stock n°${sale.stockId} remis en stock`;
     }
     await logFinanceAudit(tx, dealer.id, user, "cancelled", "manualSale", saleId,
-      `Vente directe ${sale.vehicle} annulée (montant ${sale.amount} XOF, date ${sale.saleDate}) — la ligne reste visible barrée${stockNote}`);
+      `Vente directe ${sale.vehicle} annulée (montant ${sale.amount} XOF, date ${sale.saleDate}) — motif : ${reason} — la ligne reste visible barrée${stockNote}`);
     return "ok" as const;
   });
   if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
@@ -3320,6 +3322,8 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
   if (!dealer) return;
   const listingId = Number(req.params.listingId);
   if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const reason = typeof (req.body ?? {}).reason === "string" ? (req.body.reason as string).trim().slice(0, 300) : "";
+  if (!reason) { res.status(400).json({ error: "Le motif de l'annulation est requis" }); return; }
   const user = (req as AuthenticatedRequest).user;
   const outcome = await db.transaction(async (tx) => {
     const [lst] = await tx.select({ id: listingsTable.id, title: listingsTable.title, status: listingsTable.status, price: listingsTable.price, soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt, expiresAt: listingsTable.expiresAt, saleCancelledAt: listingsTable.saleCancelledAt })
@@ -3344,7 +3348,7 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
       buyerIdNumber: buyerRow?.soldBuyerIdNumber ?? null,
       amount,
       saleDate: (lst.soldAt ?? now).toISOString().slice(0, 10),
-      note: `Vente annulée — annonce n°${listingId} remise ${revertStatus === "live" ? "en vente" : "en statut expiré"}`,
+      note: `Vente annulée (motif : ${reason}) — annonce n°${listingId} remise ${revertStatus === "live" ? "en vente" : "en statut expiré"}`.slice(0, 1000),
       cancelledAt: now,
       cancelledBy: user.id,
       createdBy: user.id,
@@ -3359,7 +3363,7 @@ router.post("/dealers/:dealerId/accounting/sales/listing/:listingId/cancel", req
       .where(and(eq(dealerStockTable.listingId, listingId), eq(dealerStockTable.dealerId, dealer.id), eq(dealerStockTable.status, "sold")))
       .returning({ id: dealerStockTable.id });
     await logFinanceAudit(tx, dealer.id, user, "cancelled", "listingSale", listingId,
-      `Vente ${lst.title} annulée (montant ${amount} XOF${lst.soldAt ? `, vendue le ${lst.soldAt.toISOString().slice(0, 10)}` : ""}) — annonce remise ${revertStatus === "live" ? "en ligne" : "en statut expiré"}${stockBack ? `, véhicule stock n°${stockBack.id} remis ${revertStatus === "live" ? "en vitrine" : "en stock"}` : ""}, la ligne annulée est conservée barrée dans le registre`);
+      `Vente ${lst.title} annulée (montant ${amount} XOF${lst.soldAt ? `, vendue le ${lst.soldAt.toISOString().slice(0, 10)}` : ""}) — motif : ${reason} — annonce remise ${revertStatus === "live" ? "en ligne" : "en statut expiré"}${stockBack ? `, véhicule stock n°${stockBack.id} remis ${revertStatus === "live" ? "en vitrine" : "en stock"}` : ""}, la ligne annulée est conservée barrée dans le registre`);
     return "ok" as const;
   });
   if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
