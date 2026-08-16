@@ -10168,6 +10168,12 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
   const [confirmNoteId, setConfirmNoteId] = React.useState<number | null>(null);
   const [confirmNote, setConfirmNote] = React.useState('');
+  const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
+  const [calSel, setCalSel] = React.useState<any | null>(null);
+  const [noteDraft, setNoteDraft] = React.useState('');
+  const [savingNote, setSavingNote] = React.useState(false);
+  const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [selectedCalDay, setSelectedCalDay] = React.useState<string | null>(null);
 
   const updateStatus = async (id: number, status: 'confirmed' | 'cancelled', sellerNote?: string) => {
     setUpdating(id);
@@ -10637,10 +10643,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     }
   }, [dealerId, statementMonth, toast]);
 
-  const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
-  const [calSel, setCalSel] = React.useState<any | null>(null);
-  const [noteDraft, setNoteDraft] = React.useState('');
-  const [savingNote, setSavingNote] = React.useState(false);
 
   // Who booked: the dealership (orange) or the client (blue)
   const bookedByDealer = (b: any) => b.proposedBy != null && b.proposedBy === b.sellerId;
@@ -10665,8 +10667,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     }
     setSavingNote(false);
   };
-  const [calMonth, setCalMonth] = React.useState(() => { const d = new Date(); d.setDate(1); return d; });
-  const [selectedCalDay, setSelectedCalDay] = React.useState<string | null>(null);
 
   return (
     <div className="space-y-4">
