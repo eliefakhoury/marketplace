@@ -13389,7 +13389,7 @@ export default function DealerDashboardPage() {
       <div className="flex flex-1 w-full">
 
         {/* ── Sidebar ── */}
-        <aside className="hidden md:flex flex-col w-64 flex-shrink-0 bg-gradient-to-b from-[#040e24] via-[#061530] to-[#071633] min-h-full border-r border-white/5">
+        <aside className="hidden md:flex flex-col w-72 flex-shrink-0 bg-gradient-to-b from-[#040e24] via-[#061530] to-[#071633] min-h-full border-r border-white/5">
           {/* ── Identity: logo + name above the menu ── */}
           <div className="px-4 pt-5 pb-4 border-b border-white/[0.07]">
             <div className="flex items-center gap-3">
