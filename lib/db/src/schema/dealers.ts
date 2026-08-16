@@ -11,6 +11,8 @@ export const dealersTable = pgTable("dealers", {
   name:              text("name").notNull(),
   description:       text("description"),
   logoUrl:           text("logo_url"),
+  /** VAT rate in percent used for HT/TVA/TTC breakdowns on accounting totals and invoices. */
+  vatRate:           integer("vat_rate").notNull().default(18),
   coverUrl:          text("cover_url"),
   coverPhotos:       text("cover_photos").array().notNull().default([]),
   address:           text("address"),

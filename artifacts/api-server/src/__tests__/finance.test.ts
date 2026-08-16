@@ -136,8 +136,8 @@ describe("Dealer finance classification invariant", () => {
       .get(`/api/dealers/${dealer.id}/accounting/sales${RANGE}`)
       .set("Authorization", `Bearer ${session.token}`);
     expect(salesRes.status).toBe(200);
-    expect(salesRes.body).toHaveLength(2);
-    const negotiated = salesRes.body.find((r: { id: number }) => r.id === s1.id);
+    expect(salesRes.body.sales).toHaveLength(2);
+    const negotiated = salesRes.body.sales.find((r: { id: number }) => r.id === s1.id);
     expect(negotiated.price).toBe(4_500_000);
     expect(negotiated.askingPrice).toBe(5_000_000);
   });

@@ -3037,7 +3037,30 @@ router.get("/dealers/:dealerId/accounting/sales", requireAuth, async (req, res):
       amountTaxMode: m.amountTaxMode,
     })),
   ].sort((a, b) => String(b.soldAt ?? "").localeCompare(String(a.soldAt ?? "")));
-  res.json(merged);
+  const [vr] = await db.select({ vatRate: dealersTable.vatRate }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+  res.json({ sales: merged, vatRate: vr?.vatRate ?? 18 });
+});
+
+// GET /dealers/:dealerId/accounting/settings — accounting settings (VAT rate)
+router.get("/dealers/:dealerId/accounting/settings", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const [row] = await db.select({ vatRate: dealersTable.vatRate }).from(dealersTable).where(eq(dealersTable.id, dealer.id)).limit(1);
+  res.json({ vatRate: row?.vatRate ?? 18 });
+});
+
+// PUT /dealers/:dealerId/accounting/settings — update VAT rate (audit-logged)
+router.put("/dealers/:dealerId/accounting/settings", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const rate = Number((req.body ?? {}).vatRate);
+  if (!Number.isInteger(rate) || rate < 0 || rate > 50) { res.status(400).json({ error: "vatRate doit être un entier entre 0 et 50" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  await db.transaction(async (tx) => {
+    await tx.update(dealersTable).set({ vatRate: rate }).where(eq(dealersTable.id, dealer.id));
+    await logFinanceAudit(tx, dealer.id, user, "updated", "settings", dealer.id, `Taux de TVA modifié : ${rate}%`);
+  });
+  res.json({ vatRate: rate });
 });
 
 // POST /dealers/:dealerId/accounting/manual-sales — record a direct sale (no listing)
@@ -3256,6 +3279,7 @@ router.get("/dealers/:dealerId/documents/sale/:listingId", requireAuth, async (r
   res.json({
     invoice: linkedInvoice ?? null,
     garantie: (listing as any).warrantyText ?? "",
+    vatRate: dealerRow?.vatRate ?? 18,
     logo: dealerRow?.logoUrl ?? "",
     concession: dealerRow?.name ?? "",
     concession_adresse: [dealerRow?.address, dealerRow?.city].filter(Boolean).join(", "),

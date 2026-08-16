@@ -71,11 +71,34 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/expenses${qs}`),
     enabled: !!dealerId,
   });
-  const { data: sales = [], isLoading: salesLoading } = useQuery<Sale[]>({
+  const { data: salesRes, isLoading: salesLoading } = useQuery<{ sales: Sale[]; vatRate: number }>({
     queryKey: ['dealer-sales', dealerId, range.start, range.end],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/sales${qs}`),
     enabled: !!dealerId,
   });
+  const sales = salesRes?.sales ?? [];
+  const dealerVatRate = salesRes?.vatRate ?? 18;
+  const [vatEditing, setVatEditing] = useState(false);
+  const [vatDraft, setVatDraft] = useState('');
+  const saveVatRate = async () => {
+    const r = Number(vatDraft);
+    if (!Number.isInteger(r) || r < 0 || r > 50) { toast({ title: 'Taux de TVA invalide (0–50)', variant: 'destructive' }); return; }
+    try {
+      await customFetch(`/api/dealers/${dealerId}/accounting/settings`, { method: 'PUT', body: JSON.stringify({ vatRate: r }) });
+      setVatEditing(false);
+      qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+    } catch { toast({ title: 'Échec de la mise à jour du taux de TVA', variant: 'destructive' }); }
+  };
+  // TTC/HT/TVA split: HT-mode direct sales are grossed up; everything else is treated as TTC.
+  const vatTotals = useMemo(() => {
+    const r = dealerVatRate / 100;
+    let ttc = 0, ht = 0;
+    for (const sl of sales) {
+      if (sl.amountTaxMode === 'ht') { ht += sl.price; ttc += Math.round(sl.price * (1 + r)); }
+      else { ttc += sl.price; ht += r > 0 ? Math.round(sl.price / (1 + r)) : sl.price; }
+    }
+    return { ttc, ht, tva: ttc - ht };
+  }, [sales, dealerVatRate]);
   const { data: invoiceData, isLoading: invLoading } = useQuery<{ vatRate: number; invoices: Invoice[] }>({
     queryKey: ['dealer-invoices', dealerId, range.start, range.end],
     queryFn: () => customFetch(`/api/dealers/${dealerId}/accounting/invoices${qs}`),
@@ -155,7 +178,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     'N° de châssis (VIN) : {{vin}}',
     'Année : {{annee}} — Couleur : {{couleur}} — Kilométrage : {{kilometrage}} km',
     '',
-    kind === 'invoice' ? 'PRIX DE VENTE : {{prix}} FCFA' : 'Prix : {{prix}} FCFA',
+    kind === 'invoice' ? '{{prix_detail}}' : 'Prix : {{prix}} FCFA',
     ...(st.intro.trim() ? ['', st.intro.trim()] : []),
     '',
     kind === 'invoice' ? 'CONDITIONS DE LA VENTE' : 'CONDITIONS PARTICULIÈRES',
@@ -234,6 +257,24 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
     kilometrage: data.kilometrage ? new Intl.NumberFormat('fr-FR').format(Number(data.kilometrage)) : '________',
     prix: new Intl.NumberFormat('fr-FR').format(Number(docForm.price) || Number(data.prix) || 0),
     piece: docForm.buyerIdNumber.trim() ? `${docForm.buyerIdType.trim() || 'Pièce'} n° ${docForm.buyerIdNumber.trim()}` : '____________________',
+    prix_ht: (() => {
+      const ttc = Number(docForm.price) || Number(data.prix) || 0;
+      const rate = Number(data.vatRate) || 0;
+      return new Intl.NumberFormat('fr-FR').format(rate > 0 ? Math.round(ttc / (1 + rate / 100)) : ttc);
+    })(),
+    tva: (() => {
+      const ttc = Number(docForm.price) || Number(data.prix) || 0;
+      const rate = Number(data.vatRate) || 0;
+      return new Intl.NumberFormat('fr-FR').format(rate > 0 ? ttc - Math.round(ttc / (1 + rate / 100)) : 0);
+    })(),
+    prix_detail: (() => {
+      const fmt = (n: number) => new Intl.NumberFormat('fr-FR').format(n);
+      const ttc = Number(docForm.price) || Number(data.prix) || 0;
+      const rate = Number(data.vatRate) || 0;
+      if (rate <= 0) return `PRIX DE VENTE : ${fmt(ttc)} FCFA`;
+      const ht = Math.round(ttc / (1 + rate / 100));
+      return `PRIX DE VENTE TTC : ${fmt(ttc)} FCFA\ndont TVA (${rate} %) : ${fmt(ttc - ht)} FCFA — Prix HT : ${fmt(ht)} FCFA`;
+    })(),
     conditions: docForm.conditions.trim() || 'Aucune condition particulière.',
   });
   const fillTpl = (tpl: string, vars: Record<string, string>) => tpl.replace(/\{\{(\w+)\}\}/g, (_, k) => vars[k] ?? '________');
@@ -495,7 +536,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   ), [audit, q]);
 
   // ── Totals ──
-  const totalSales    = useMemo(() => sales.reduce((a, sl) => a + sl.price, 0), [sales]);
+  const totalSales    = vatTotals.ttc;
   const totalExpenses = useMemo(() => expenses.reduce((a, e) => a + e.amount, 0), [expenses]);
   const totalInvoices = useMemo(() => invoices.reduce((a, i) => a + i.gross, 0), [invoices]);
   const netBalance = totalSales - totalExpenses - totalInvoices;
@@ -559,6 +600,20 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Ventes (période)</p>
           <p className="text-lg font-bold mt-0.5 text-green-600">{fmtXof(totalSales)}</p>
           <p className="text-[11px] text-muted-foreground">{sales.length} véhicule{sales.length > 1 ? 's' : ''}</p>
+          {dealerVatRate > 0 && (
+            <p className="text-[10px] text-muted-foreground mt-0.5">HT {fmtXof(vatTotals.ht)} · TVA {fmtXof(vatTotals.tva)}</p>
+          )}
+          {vatEditing ? (
+            <span className="flex items-center gap-1 mt-0.5">
+              <input type="number" min={0} max={50} value={vatDraft} onChange={e => setVatDraft(e.target.value)}
+                className="w-14 border border-border rounded px-1 py-0.5 text-[11px] bg-background" />
+              <button onClick={saveVatRate} className="text-[10px] font-semibold text-primary hover:underline">OK</button>
+              <button onClick={() => setVatEditing(false)} className="text-[10px] text-muted-foreground hover:underline">Annuler</button>
+            </span>
+          ) : (
+            <button onClick={() => { setVatDraft(String(dealerVatRate)); setVatEditing(true); }}
+              className="text-[10px] text-muted-foreground hover:text-foreground hover:underline mt-0.5">TVA : {dealerVatRate} % ✎</button>
+          )}
         </div>
         <div className="bg-card border border-border rounded-xl p-3.5">
           <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Dépenses (période)</p>
@@ -712,7 +767,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                         rows={2} maxLength={2000} placeholder="Ex : garantie moteur et boîte 3 mois…"
                         className="w-full border border-border rounded-lg px-2.5 py-2 text-sm bg-background resize-y" />
                     )}
-                    <p className="text-[10px] text-muted-foreground">Ces informations pré-rempliront les documents de vente (facture, décharge).</p>
+                    <p className="text-[10px] text-muted-foreground">Ces informations sont enregistrées avec la vente.</p>
                   </>
                 )}
               </div>
@@ -908,7 +963,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
         <div className="space-y-4">
           <div className="bg-muted/60 border border-border rounded-xl p-3 text-xs text-muted-foreground">
             <p className="font-semibold text-foreground mb-1">Modèles de documents de vente</p>
-            <p>Personnalisez la facture de vente et la décharge / formulaire de consentement générés depuis l'onglet Ventes. Les informations de la concession, du client et du véhicule sont insérées automatiquement — vous ne rédigez que les textes ci-dessous. Astuce : vous pouvez utiliser des champs comme <span className="font-mono">{'{{acheteur}}'}</span>, <span className="font-mono">{'{{date}}'}</span> ou <span className="font-mono">{'{{concession}}'}</span> dans vos textes.</p>
+            <p>Personnalisez la facture de vente et la décharge / formulaire de consentement générés depuis l'onglet Ventes. Les informations de la concession, du client et du véhicule sont insérées automatiquement — vous ne rédigez que les textes ci-dessous. Astuce : vous pouvez utiliser des champs comme <span className="font-mono">{'{{acheteur}}'}</span>, <span className="font-mono">{'{{date}}'}</span> ou <span className="font-mono">{'{{concession}}'}</span> dans vos textes. Pour la facture, <span className="font-mono">{'{{prix_detail}}'}</span> insère le détail TTC / TVA / HT (selon votre taux de TVA), et <span className="font-mono">{'{{prix_ht}}'}</span> / <span className="font-mono">{'{{tva}}'}</span> sont aussi disponibles.</p>
           </div>
           {(['invoice', 'consent'] as const).map(kind => {
             const tpl = docTemplates.find(t => t.kind === kind);

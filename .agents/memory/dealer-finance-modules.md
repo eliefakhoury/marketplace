@@ -13,3 +13,4 @@ Other notes:
 - VAT breakdown for invoices: 18% CI, net = round(gross/1.18).
 - CSV export helper neutralizes formula injection (`=+-@` prefix) — keep when adding exports.
 - Gemini called via plain REST fetch (`gemini-2.0-flash`, responseMimeType application/json) with GEMINI_API_KEY; no AI SDK in api-server.
+- VAT model: dealers.vat_rate (int %, default 18) edited via /accounting/settings (compta-gated, audit-logged). GET /accounting/sales returns {sales, vatRate} (NOT an array — tests/consumers must destructure). All prices treated as TTC except manual sales flagged amountTaxMode='ht' (grossed up). Doc tokens: {{prix_detail}} (TTC/TVA/HT block), {{prix_ht}}, {{tva}} available to raw templates too.

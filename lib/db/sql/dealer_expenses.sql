@@ -148,3 +148,6 @@ ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS vehicle_mileage integer
 
 -- Whether the direct-sale amount is inclusive (TTC) or exclusive (HT) of VAT
 ALTER TABLE dealer_manual_sales ADD COLUMN IF NOT EXISTS amount_tax_mode text NOT NULL DEFAULT 'ttc';
+
+-- Dealer VAT rate (percent) used for HT/TVA/TTC breakdowns
+ALTER TABLE dealers ADD COLUMN IF NOT EXISTS vat_rate integer NOT NULL DEFAULT 18;
