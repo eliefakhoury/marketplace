@@ -8,6 +8,12 @@ export const dealerBlockedSlotsTable = pgTable("dealer_blocked_slots", {
   branchId:  text("branch_id"),
   /** YYYY-MM-DD */
   date:      text("date").notNull(),
+  /**
+   * HH:MM — when null the whole day is blocked.
+   * When set, only the range [startTime, endTime] is blocked.
+   */
+  startTime: text("start_time"),
+  endTime:   text("end_time"),
   /** Optional human-readable reason shown to the team */
   reason:    text("reason"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

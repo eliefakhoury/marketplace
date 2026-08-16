@@ -44,15 +44,32 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
     resolvedDealerId = dealerRow?.id ?? null;
   }
   if (resolvedDealerId !== null) {
-    const blockedRows = await db.select({ id: dealerBlockedSlotsTable.id })
+    const allBlocks = await db.select({
+      id: dealerBlockedSlotsTable.id,
+      startTime: dealerBlockedSlotsTable.startTime,
+      endTime:   dealerBlockedSlotsTable.endTime,
+    })
       .from(dealerBlockedSlotsTable)
       .where(and(
         eq(dealerBlockedSlotsTable.dealerId, resolvedDealerId),
         eq(dealerBlockedSlotsTable.date, dateOnly),
-      ))
-      .limit(1);
-    if (blockedRows.length > 0) {
-      res.status(409).json({ error: 'DATE_BLOCKED', message: "Ce jour n'est pas disponible pour la prise de rendez-vous. Veuillez choisir une autre date." });
+      ));
+
+    const bookingTime = new Date(scheduledAt).toTimeString().slice(0, 5); // HH:MM
+
+    const isBlockedBySlot = allBlocks.some(bl => {
+      if (bl.startTime == null) return true;                           // full-day block
+      return bookingTime >= bl.startTime && bookingTime < bl.endTime!; // overlapping time slot
+    });
+
+    if (isBlockedBySlot) {
+      const hasFullDay = allBlocks.some(bl => bl.startTime == null);
+      res.status(409).json({
+        error: 'DATE_BLOCKED',
+        message: hasFullDay
+          ? "Ce jour n'est pas disponible pour la prise de rendez-vous. Veuillez choisir une autre date."
+          : "Ce créneau horaire n'est pas disponible. Veuillez choisir un autre horaire.",
+      });
       return;
     }
   }

@@ -2462,28 +2462,40 @@ router.post("/dealers/:dealerId/blocked-slots", requireAuth, async (req, res): P
       res.status(403).json({ error: "Forbidden" }); return;
     }
   }
-  const { date, branchId, reason } = req.body as { date: string; branchId?: string; reason?: string };
+  const { date, branchId, reason, startTime, endTime } = req.body as {
+    date: string; branchId?: string; reason?: string; startTime?: string; endTime?: string;
+  };
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) { res.status(400).json({ error: "date must be YYYY-MM-DD" }); return; }
-  // Upsert — avoid duplicates for same dealer+branch+date
-  const existing = await db.select({ id: dealerBlockedSlotsTable.id }).from(dealerBlockedSlotsTable)
-    .where(and(
-      eq(dealerBlockedSlotsTable.dealerId, dealerId),
-      eq(dealerBlockedSlotsTable.date, date),
-      branchId ? eq(dealerBlockedSlotsTable.branchId, branchId) : sql`${dealerBlockedSlotsTable.branchId} IS NULL`,
-    )).limit(1);
-  if (existing.length) {
-    // update reason
-    const [updated] = await db.update(dealerBlockedSlotsTable)
-      .set({ reason: reason?.trim().slice(0, 200) ?? null })
-      .where(eq(dealerBlockedSlotsTable.id, existing[0].id))
-      .returning();
-    res.json(updated);
-    return;
+  const isSlot = startTime != null || endTime != null;
+  if (isSlot) {
+    if (!startTime || !endTime) { res.status(400).json({ error: "startTime and endTime are both required for a time slot" }); return; }
+    if (!/^\d{2}:\d{2}$/.test(startTime) || !/^\d{2}:\d{2}$/.test(endTime)) {
+      res.status(400).json({ error: "startTime and endTime must be HH:MM" }); return;
+    }
+    if (startTime >= endTime) { res.status(400).json({ error: "startTime must be before endTime" }); return; }
+  } else {
+    // Full-day block — prevent duplicate full-day blocks for same dealer+branch+date
+    const existing = await db.select({ id: dealerBlockedSlotsTable.id }).from(dealerBlockedSlotsTable)
+      .where(and(
+        eq(dealerBlockedSlotsTable.dealerId, dealerId),
+        eq(dealerBlockedSlotsTable.date, date),
+        branchId ? eq(dealerBlockedSlotsTable.branchId, branchId) : sql`${dealerBlockedSlotsTable.branchId} IS NULL`,
+        sql`${dealerBlockedSlotsTable.startTime} IS NULL`,
+      )).limit(1);
+    if (existing.length) {
+      const [updated] = await db.update(dealerBlockedSlotsTable)
+        .set({ reason: reason?.trim().slice(0, 200) ?? null })
+        .where(eq(dealerBlockedSlotsTable.id, existing[0].id))
+        .returning();
+      res.json(updated); return;
+    }
   }
   const [created] = await db.insert(dealerBlockedSlotsTable).values({
     dealerId,
     branchId: branchId ?? null,
     date,
+    startTime: startTime ?? null,
+    endTime:   endTime ?? null,
     reason: reason?.trim().slice(0, 200) ?? null,
   }).returning();
   res.status(201).json(created);

@@ -10160,6 +10160,9 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const [blockedSlots, setBlockedSlots] = React.useState<any[]>([]);
   const [blockReason, setBlockReason]   = React.useState('');
   const [blockingDay, setBlockingDay]   = React.useState<string | null>(null);
+  const [blockMode, setBlockMode]       = React.useState<'day'|'slot'>('day');
+  const [blockStart, setBlockStart]     = React.useState('09:00');
+  const [blockEnd, setBlockEnd]         = React.useState('11:00');
 
   React.useEffect(() => {
     // Fetch bookings, dealer branches, and current user's staff record in parallel
@@ -10690,36 +10693,49 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   };
 
   // Blocked date helpers
-  const isBlocked = (dateStr: string) =>
-    blockedSlots.some(sl => sl.date === dateStr && (!branchFilter || !sl.branchId || sl.branchId === branchFilter));
-  const blockedSlot = (dateStr: string) =>
-    blockedSlots.find(sl => sl.date === dateStr && (!branchFilter || !sl.branchId || sl.branchId === branchFilter)) ?? null;
+  const _matchBranch = (sl: any) => !sl.branchId || !branchFilter || sl.branchId === branchFilter;
+  const slotsForDay  = (dateStr: string) => blockedSlots.filter(sl => sl.date === dateStr && _matchBranch(sl));
+  // Full-day block (startTime == null)
+  const isBlocked     = (dateStr: string) => slotsForDay(dateStr).some(sl => sl.startTime == null);
+  const blockedSlot   = (dateStr: string) => slotsForDay(dateStr).find(sl => sl.startTime == null) ?? null;
+  // Time-slot blocks (startTime != null, no full-day block)
+  const hasTimeSlots  = (dateStr: string) => !isBlocked(dateStr) && slotsForDay(dateStr).some(sl => sl.startTime != null);
 
   const fetchBlockedSlots = async () => {
     const _m2 = `${calMonth.getFullYear()}-${String(calMonth.getMonth()+1).padStart(2,'0')}`;
     try { const d: any = await customFetch(`/api/dealers/${dealerId}/blocked-slots?month=${_m2}`); if (Array.isArray(d)) setBlockedSlots(d); } catch {}
   };
 
-  const toggleBlock = async (dateStr: string) => {
-    setBlockingDay(dateStr);
-    const existing = blockedSlot(dateStr);
+  const removeBlock = async (slotId: number) => {
+    setBlockingDay(String(slotId));
     try {
-      if (existing) {
-        await customFetch(`/api/dealers/${dealerId}/blocked-slots/${existing.id}`, { method: 'DELETE' });
-        setBlockedSlots(prev => prev.filter(sl => sl.id !== existing.id));
-        toast({ title: 'Journée débloquée' });
-      } else {
-        const created: any = await customFetch(`/api/dealers/${dealerId}/blocked-slots`, {
-          method: 'POST',
-          body: JSON.stringify({ date: dateStr, branchId: branchFilter ?? undefined, reason: blockReason.trim() || undefined }),
-        });
-        setBlockedSlots(prev => [...prev, created]);
-        setBlockReason('');
-        toast({ title: 'Journée bloquée 🔒' });
-      }
+      await customFetch(`/api/dealers/${dealerId}/blocked-slots/${slotId}`, { method: 'DELETE' });
+      setBlockedSlots(prev => prev.filter(sl => sl.id !== slotId));
+      toast({ title: 'Créneau supprimé' });
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
     setBlockingDay(null);
   };
+
+  const addBlock = async (dateStr: string) => {
+    setBlockingDay(dateStr);
+    try {
+      const body: Record<string, string | undefined> = {
+        date: dateStr,
+        branchId: branchFilter ?? undefined,
+        reason: blockReason.trim() || undefined,
+        ...(blockMode === 'slot' ? { startTime: blockStart, endTime: blockEnd } : {}),
+      };
+      const created: any = await customFetch(`/api/dealers/${dealerId}/blocked-slots`, {
+        method: 'POST', body: JSON.stringify(body),
+      });
+      setBlockedSlots(prev => [...prev, created]);
+      setBlockReason('');
+      toast({ title: blockMode === 'slot' ? 'Créneau bloqué ⏰' : 'Journée bloquée 🔒' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setBlockingDay(null);
+  };
+
+  const toggleBlock = async (dateStr: string) => { /* kept for compat — unused */ };
 
   const saveInternalNote = async () => {
     if (!calSel) return;
@@ -10826,22 +10842,25 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                 const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                 const dayBookings = byDay[dateStr] ?? [];
                 const hasBooking = dayBookings.length > 0;
-                const blocked = isBlocked(dateStr);
-                const isToday = dateStr === today;
-                const isSel = selectedCalDay === dateStr;
+                const blocked  = isBlocked(dateStr);
+                const partial  = hasTimeSlots(dateStr);
+                const isToday  = dateStr === today;
+                const isSel    = selectedCalDay === dateStr;
                 return (
                   <div key={day}
                     onClick={() => setSelectedCalDay(prev => prev === dateStr ? null : dateStr)}
                     className={[
                       'relative flex flex-col items-center justify-center h-11 w-full rounded-lg text-sm cursor-pointer transition-colors select-none',
-                      isSel    ? 'bg-primary text-primary-foreground font-bold ring-2 ring-primary ring-offset-1'
-                      : blocked ? 'bg-red-50 border border-red-200 text-red-400'
-                      : isToday ? 'bg-accent/15 font-bold text-accent'
+                      isSel      ? 'bg-primary text-primary-foreground font-bold ring-2 ring-primary ring-offset-1'
+                      : blocked   ? 'bg-red-50 border border-red-200 text-red-400'
+                      : partial   ? 'bg-amber-50 border border-amber-200 text-amber-700'
+                      : isToday   ? 'bg-accent/15 font-bold text-accent'
                       : hasBooking ? 'bg-muted/70 font-semibold'
                       : 'text-muted-foreground hover:bg-muted',
                     ].join(' ')}>
                     <span className={blocked && !isSel ? 'line-through opacity-60' : ''}>{day}</span>
                     {blocked && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">🔒</span>}
+                    {partial && !isSel && <span className="absolute top-0.5 right-0.5 text-[8px] leading-none">⏰</span>}
                     {hasBooking && !blocked && (
                       <span className="absolute bottom-1 flex gap-0.5">
                         {dayBookings.slice(0, 3).map((b: any) => (
@@ -10860,6 +10879,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" />Fixé par la concession</span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40" />Annulé</span>
               <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-100 border border-red-200 inline-block" />Journée bloquée</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-200 inline-block" />Créneaux bloqués</span>
             </div>
             {/* Day detail panel */}
             {selectedCalDay && (
@@ -10904,42 +10924,78 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                   <p className="text-xs text-muted-foreground">Aucun rendez-vous ce jour.</p>
                 )}
                 {/* Block / unblock section */}
-                <div className={`rounded-xl border p-3 space-y-2 ${isBlocked(selectedCalDay) ? 'border-red-200 bg-red-50/50' : 'border-dashed border-border'}`}>
-                  {isBlocked(selectedCalDay) ? (
-                    <>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-semibold text-red-600">🔒 Journée bloquée</span>
-                        {blockedSlot(selectedCalDay)?.reason && (
-                          <span className="text-[11px] text-red-500 italic">— {blockedSlot(selectedCalDay)!.reason}</span>
-                        )}
-                      </div>
-                      <Button size="sm" variant="outline"
-                        className="h-7 text-xs border-red-300 text-red-600 hover:bg-red-50"
-                        disabled={blockingDay === selectedCalDay}
-                        onClick={() => toggleBlock(selectedCalDay!)}>
-                        {blockingDay === selectedCalDay ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
-                        Débloquer cette journée
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-[11px] text-muted-foreground font-medium">Bloquer cette journée (aucune réservation client)</p>
-                      <input
-                        type="text"
-                        value={blockReason}
-                        onChange={e => setBlockReason(e.target.value)}
-                        placeholder="Raison optionnelle : formation, fermeture exceptionnelle…"
-                        maxLength={200}
-                        className="w-full text-xs border border-border rounded-lg px-2.5 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
-                      />
-                      <Button size="sm" variant="outline" className="h-7 text-xs"
-                        disabled={blockingDay === selectedCalDay}
-                        onClick={() => toggleBlock(selectedCalDay!)}>
-                        {blockingDay === selectedCalDay ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <span className="mr-1">🔒</span>}
-                        Bloquer la journée
-                      </Button>
-                    </>
+                <div className="rounded-xl border border-dashed border-border p-3 space-y-3">
+                  <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Blocages</p>
+
+                  {/* Existing blocks for this day */}
+                  {slotsForDay(selectedCalDay).length > 0 && (
+                    <div className="space-y-1.5">
+                      {slotsForDay(selectedCalDay)
+                        .sort((a: any, b: any) => (a.startTime ?? '00:00') < (b.startTime ?? '00:00') ? -1 : 1)
+                        .map((sl: any) => (
+                        <div key={sl.id} className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 ${sl.startTime ? 'bg-amber-50 border border-amber-200' : 'bg-red-50 border border-red-200'}`}>
+                          <span className="text-xs flex-shrink-0">{sl.startTime ? '⏰' : '🔒'}</span>
+                          <span className={`text-xs font-semibold flex-1 min-w-0 ${sl.startTime ? 'text-amber-700' : 'text-red-600'}`}>
+                            {sl.startTime ? `${sl.startTime} – ${sl.endTime}` : 'Journée entière'}
+                          </span>
+                          {sl.reason && <span className="text-[11px] italic text-muted-foreground truncate max-w-[90px]">{sl.reason}</span>}
+                          <button type="button"
+                            disabled={blockingDay === String(sl.id)}
+                            onClick={() => removeBlock(sl.id)}
+                            className="flex-shrink-0 text-muted-foreground hover:text-destructive transition-colors focus:outline-none disabled:opacity-50">
+                            {blockingDay === String(sl.id) ? <Loader2 className="w-3 h-3 animate-spin" /> : <X className="w-3 h-3" />}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   )}
+
+                  {/* Add block form */}
+                  <div className="space-y-2">
+                    {/* Mode toggle */}
+                    <div className="flex rounded-lg border border-border overflow-hidden text-[11px]">
+                      <button type="button" onClick={() => setBlockMode('day')}
+                        className={`flex-1 px-2 py-1.5 transition-colors focus:outline-none ${blockMode === 'day' ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:bg-muted'}`}>
+                        🔒 Journée entière
+                      </button>
+                      <button type="button" onClick={() => setBlockMode('slot')}
+                        className={`flex-1 px-2 py-1.5 border-l border-border transition-colors focus:outline-none ${blockMode === 'slot' ? 'bg-foreground text-background font-semibold' : 'text-muted-foreground hover:bg-muted'}`}>
+                        ⏰ Créneau horaire
+                      </button>
+                    </div>
+
+                    {blockMode === 'slot' && (
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1">
+                          <label className="text-[10px] text-muted-foreground font-medium block mb-0.5">Début</label>
+                          <input type="time" value={blockStart} onChange={e => setBlockStart(e.target.value)}
+                            className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+                        </div>
+                        <div className="flex-1">
+                          <label className="text-[10px] text-muted-foreground font-medium block mb-0.5">Fin</label>
+                          <input type="time" value={blockEnd} onChange={e => setBlockEnd(e.target.value)}
+                            className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent" />
+                        </div>
+                      </div>
+                    )}
+
+                    <input
+                      type="text"
+                      value={blockReason}
+                      onChange={e => setBlockReason(e.target.value)}
+                      placeholder={blockMode === 'day' ? 'Raison optionnelle : fermeture exceptionnelle…' : 'Raison optionnelle : formation, réunion…'}
+                      maxLength={200}
+                      className="w-full text-xs border border-border rounded-lg px-2.5 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                    />
+                    <Button size="sm" variant="outline" className="h-7 text-xs w-full"
+                      disabled={!!blockingDay || (blockMode === 'slot' && (!blockStart || !blockEnd || blockStart >= blockEnd)) || (blockMode === 'day' && isBlocked(selectedCalDay!))}
+                      onClick={() => addBlock(selectedCalDay!)}>
+                      {blockingDay === selectedCalDay ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : null}
+                      {blockMode === 'day'
+                        ? (isBlocked(selectedCalDay!) ? '🔒 Journée déjà bloquée' : '🔒 Bloquer la journée')
+                        : '⏰ Ajouter ce créneau'}
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}
