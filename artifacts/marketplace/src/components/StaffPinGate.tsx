@@ -1,0 +1,299 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useAuth } from '@/hooks/useAuth';
+import { useGetMyDealer, customFetch } from '@workspace/api-client-react';
+import { Lock, KeyRound, Loader2, Eye, EyeOff } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+
+type GateState = 'init' | 'skip' | 'setup' | 'active' | 'locked';
+
+const INACTIVITY_MS = 5 * 60 * 1000; // 5 minutes
+const ACTIVITY_EVENTS = ['mousemove', 'keydown', 'click', 'touchstart', 'scroll'] as const;
+
+// ── 4-digit PIN input ─────────────────────────────────────────────────────────
+function PinInput({ value, onChange, disabled }: { value: string[]; onChange: (v: string[]) => void; disabled?: boolean }) {
+  const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
+
+  const handleChange = (idx: number, char: string) => {
+    const digit = char.replace(/\D/g, '').slice(-1);
+    const next = [...value];
+    next[idx] = digit;
+    onChange(next);
+    if (digit && idx < 3) refs[idx + 1].current?.focus();
+  };
+
+  const handleKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !value[idx] && idx > 0) {
+      const next = [...value];
+      next[idx - 1] = '';
+      onChange(next);
+      refs[idx - 1].current?.focus();
+    }
+  };
+
+  const handlePaste = (e: React.ClipboardEvent) => {
+    const digits = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 4).split('');
+    if (!digits.length) return;
+    e.preventDefault();
+    const next = ['', '', '', ''];
+    digits.forEach((d, i) => { next[i] = d; });
+    onChange(next);
+    const focusIdx = Math.min(digits.length, 3);
+    refs[focusIdx].current?.focus();
+  };
+
+  return (
+    <div className="flex gap-3 justify-center">
+      {value.map((v, i) => (
+        <input
+          key={i}
+          ref={refs[i]}
+          type="tel"
+          inputMode="numeric"
+          maxLength={1}
+          value={v ? '●' : ''}
+          disabled={disabled}
+          onChange={e => handleChange(i, e.target.value === '●' ? '' : e.target.value)}
+          onKeyDown={e => handleKeyDown(i, e)}
+          onPaste={i === 0 ? handlePaste : undefined}
+          onFocus={e => e.target.select()}
+          className="w-14 h-14 text-center text-2xl font-bold rounded-xl border-2 border-border bg-background focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-50 transition-colors"
+        />
+      ))}
+    </div>
+  );
+}
+
+// ── PIN Setup modal ───────────────────────────────────────────────────────────
+function PinSetupScreen({ dealerId, staffId, onDone }: { dealerId: number; staffId: number; onDone: () => void }) {
+  const { toast } = useToast();
+  const [pin, setPin] = useState(['', '', '', '']);
+  const [confirm, setConfirm] = useState(['', '', '', '']);
+  const [step, setStep] = useState<'enter' | 'confirm'>('enter');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const pinComplete = pin.every(d => d !== '');
+  const confirmComplete = confirm.every(d => d !== '');
+
+  // Auto-advance to confirm step when 4 digits entered
+  useEffect(() => {
+    if (pinComplete && step === 'enter') {
+      setTimeout(() => setStep('confirm'), 200);
+    }
+  }, [pinComplete, step]);
+
+  // Auto-submit when confirm is complete
+  useEffect(() => {
+    if (confirmComplete && step === 'confirm') handleSave();
+  }, [confirmComplete, step]);
+
+  const handleSave = async () => {
+    const p1 = pin.join('');
+    const p2 = confirm.join('');
+    if (p1 !== p2) {
+      setError('Les codes ne correspondent pas. Réessayez.');
+      setConfirm(['', '', '', '']);
+      setStep('enter');
+      setPin(['', '', '', '']);
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      const r = await customFetch(`/api/dealers/${dealerId}/staff/me/pin`, {
+        method: 'PUT',
+        body: JSON.stringify({ pin: p1 }),
+      }) as Response;
+      if (!r.ok) throw new Error();
+      toast({ title: 'Code PIN enregistré', description: 'Votre code PIN est maintenant actif.' });
+      onDone();
+    } catch {
+      setError("Erreur lors de l\u2019enregistrement. Réessayez.");
+      setPin(['', '', '', '']);
+      setConfirm(['', '', '', '']);
+      setStep('enter');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/95 backdrop-blur-sm">
+      <div className="w-full max-w-sm mx-4 rounded-2xl border bg-card shadow-2xl p-8 flex flex-col items-center gap-6">
+        <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+          <KeyRound className="w-8 h-8 text-primary" />
+        </div>
+        <div className="text-center">
+          <h2 className="text-xl font-bold mb-1">Créer votre code PIN</h2>
+          <p className="text-sm text-muted-foreground">
+            {step === 'enter'
+              ? 'Choisissez un code à 4 chiffres pour sécuriser votre accès au portail.'
+              : 'Confirmez votre code PIN.'}
+          </p>
+        </div>
+
+        {/* Step indicator */}
+        <div className="flex items-center gap-2">
+          <div className={`w-2.5 h-2.5 rounded-full transition-colors ${step === 'enter' ? 'bg-primary' : 'bg-primary/30'}`} />
+          <div className={`w-2.5 h-2.5 rounded-full transition-colors ${step === 'confirm' ? 'bg-primary' : 'bg-muted'}`} />
+        </div>
+
+        {step === 'enter' ? (
+          <PinInput value={pin} onChange={setPin} disabled={saving} />
+        ) : (
+          <PinInput value={confirm} onChange={setConfirm} disabled={saving} />
+        )}
+
+        {saving && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
+        {error && <p className="text-sm text-destructive text-center">{error}</p>}
+
+        <p className="text-[11px] text-muted-foreground text-center">
+          Ce code vous sera demandé après 5 minutes d'inactivité dans le portail.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── PIN Lock screen ───────────────────────────────────────────────────────────
+function PinLockScreen({ dealerId, userName, onUnlock }: { dealerId: number; userName: string; onUnlock: () => void }) {
+  const [pin, setPin] = useState(['', '', '', '']);
+  const [verifying, setVerifying] = useState(false);
+  const [error, setError] = useState('');
+  const [attempts, setAttempts] = useState(0);
+
+  // Auto-verify when 4 digits filled
+  useEffect(() => {
+    if (pin.every(d => d !== '')) handleVerify(pin.join(''));
+  }, [pin]);
+
+  const handleVerify = async (code: string) => {
+    setVerifying(true);
+    setError('');
+    try {
+      const r = await customFetch(`/api/dealers/${dealerId}/staff/me/pin/verify`, {
+        method: 'POST',
+        body: JSON.stringify({ pin: code }),
+      }) as Response;
+      if (r.ok) {
+        onUnlock();
+      } else {
+        setAttempts(a => a + 1);
+        setError('Code incorrect. Réessayez.');
+        setPin(['', '', '', '']);
+      }
+    } catch {
+      setError('Erreur réseau. Réessayez.');
+      setPin(['', '', '', '']);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const initials = userName.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2) || '?';
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/98 backdrop-blur-sm">
+      <div className="w-full max-w-sm mx-4 rounded-2xl border bg-card shadow-2xl p-8 flex flex-col items-center gap-6">
+        {/* Avatar */}
+        <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xl font-bold">
+          {initials}
+        </div>
+
+        <div className="text-center">
+          <div className="flex items-center justify-center gap-2 mb-1">
+            <Lock className="w-4 h-4 text-muted-foreground" />
+            <h2 className="text-lg font-semibold">Portail verrouillé</h2>
+          </div>
+          <p className="text-sm text-muted-foreground">{userName}</p>
+          <p className="text-xs text-muted-foreground mt-1">Entrez votre code PIN pour continuer</p>
+        </div>
+
+        <PinInput value={pin} onChange={setPin} disabled={verifying} />
+
+        {verifying && <Loader2 className="w-5 h-5 animate-spin text-muted-foreground" />}
+        {error && (
+          <div className="text-center">
+            <p className="text-sm text-destructive">{error}</p>
+            {attempts >= 3 && (
+              <p className="text-xs text-muted-foreground mt-1">
+                Trop de tentatives ? <a href="/login" className="underline">Reconnectez-vous</a>
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main gate ─────────────────────────────────────────────────────────────────
+export default function StaffPinGate({ children }: { children: React.ReactNode }) {
+  const { user, isAuthenticated } = useAuth();
+  const { data: myDealer } = useGetMyDealer({ query: { enabled: isAuthenticated } as any });
+  const dealerId: number | null = (myDealer as any)?.id ?? null;
+
+  const [state, setState] = useState<GateState>('init');
+  const [staffId, setStaffId] = useState<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Fetch staff record for the current user
+  useEffect(() => {
+    if (!dealerId || !user?.id) { setState('skip'); return; }
+    (customFetch(`/api/dealers/${dealerId}/staff/me`) as Promise<Response>)
+      .then(r => r.ok ? r.json() : null)
+      .then((data: any) => {
+        if (!data?.id) { setState('skip'); return; }
+        setStaffId(data.id);
+        setState(data.hasPin ? 'active' : 'setup');
+      })
+      .catch(() => setState('skip'));
+  }, [dealerId, user?.id]);
+
+  // Inactivity timer — only when 'active'
+  const resetTimer = useCallback(() => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => setState('locked'), INACTIVITY_MS);
+  }, []);
+
+  useEffect(() => {
+    if (state !== 'active') {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      return;
+    }
+    resetTimer();
+    ACTIVITY_EVENTS.forEach(ev => window.addEventListener(ev, resetTimer, { passive: true }));
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      ACTIVITY_EVENTS.forEach(ev => window.removeEventListener(ev, resetTimer));
+    };
+  }, [state, resetTimer]);
+
+  if (state === 'init') {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {children}
+      {state === 'setup' && dealerId && staffId && (
+        <PinSetupScreen
+          dealerId={dealerId}
+          staffId={staffId}
+          onDone={() => setState('active')}
+        />
+      )}
+      {state === 'locked' && dealerId && (
+        <PinLockScreen
+          dealerId={dealerId}
+          userName={user?.name ?? 'Utilisateur'}
+          onUnlock={() => { setState('active'); }}
+        />
+      )}
+    </>
+  );
+}

@@ -44,6 +44,7 @@ import AuctionBrowsePage from '@/pages/AuctionBrowsePage';
 import ComparePage from '@/pages/ComparePage';
 import WantedAdsPage from '@/pages/WantedAdsPage';
 import { lazy, Suspense } from 'react';
+import StaffPinGate from '@/components/StaffPinGate';
 const CarValuePage = lazy(() => import('@/pages/CarValuePage'));
 
 const queryClient = new QueryClient({
@@ -143,10 +144,12 @@ function DealerShell() {
     <>
       <ScrollToTop />
       <Navbar />
-      <Switch>
-        <Route path="/dealer/dashboard" component={() => <ProtectedRoute><ErrorBoundary><DealerDashboardPage /></ErrorBoundary></ProtectedRoute>} />
-        <Route path="/dealer/marketplace" component={() => <ProtectedRoute><DealerMarketplacePage /></ProtectedRoute>} />
-      </Switch>
+      <StaffPinGate>
+        <Switch>
+          <Route path="/dealer/dashboard" component={() => <ProtectedRoute><ErrorBoundary><DealerDashboardPage /></ErrorBoundary></ProtectedRoute>} />
+          <Route path="/dealer/marketplace" component={() => <ProtectedRoute><DealerMarketplacePage /></ProtectedRoute>} />
+        </Switch>
+      </StaffPinGate>
       <Toaster />
     </>
   );

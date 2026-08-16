@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { scryptSync, randomBytes, timingSafeEqual } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, sql, countDistinct, gte, lt } from "drizzle-orm";
@@ -922,6 +923,81 @@ router.get("/dealers/:dealerId/staff", async (req, res): Promise<void> => {
     permissions: isOwner ? (r.permissions ? JSON.parse(r.permissions) : null) : undefined,
     user: { id: r.userId, name: r.name, avatarUrl: r.avatarUrl, ...(isOwner ? { phone: r.phone } : {}) },
   })));
+});
+
+// ── Staff PIN helpers ─────────────────────────────────────────────────────────
+function hashStaffPin(pin: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(pin, salt, 32).toString('hex');
+  return `${salt}:${hash}`;
+}
+
+function verifyStaffPin(pin: string, stored: string): boolean {
+  try {
+    const [salt, hash] = stored.split(':');
+    if (!salt || !hash) return false;
+    const candidate = scryptSync(pin, salt, 32).toString('hex');
+    return timingSafeEqual(Buffer.from(candidate, 'hex'), Buffer.from(hash, 'hex'));
+  } catch { return false; }
+}
+
+// GET /dealers/:dealerId/staff/me — current user's own staff record
+router.get("/dealers/:dealerId/staff/me", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const [row] = await db
+    .select({ id: dealerStaffTable.id, role: dealerStaffTable.role, permissions: dealerStaffTable.permissions, branch: dealerStaffTable.branch, staffPin: dealerStaffTable.staffPin })
+    .from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+    .limit(1);
+
+  if (!row) { res.status(404).json({ error: "Not a staff member of this dealer" }); return; }
+  res.json({ id: row.id, role: row.role, branch: row.branch, hasPin: !!row.staffPin });
+});
+
+// PUT /dealers/:dealerId/staff/me/pin — set or update the current staff member's PIN
+router.put("/dealers/:dealerId/staff/me/pin", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+  if (!/^\d{4}$/.test(pin)) { res.status(400).json({ error: "Le code PIN doit être composé de 4 chiffres." }); return; }
+
+  const [row] = await db
+    .select({ id: dealerStaffTable.id })
+    .from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+    .limit(1);
+  if (!row) { res.status(403).json({ error: "Forbidden" }); return; }
+
+  await db.update(dealerStaffTable).set({ staffPin: hashStaffPin(pin) }).where(eq(dealerStaffTable.id, row.id));
+  res.json({ ok: true });
+});
+
+// POST /dealers/:dealerId/staff/me/pin/verify — verify the current staff member's PIN
+router.post("/dealers/:dealerId/staff/me/pin/verify", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+
+  const pin = typeof req.body?.pin === 'string' ? req.body.pin.trim() : '';
+  if (!/^\d{4}$/.test(pin)) { res.status(400).json({ error: "Le code PIN doit être composé de 4 chiffres." }); return; }
+
+  const [row] = await db
+    .select({ staffPin: dealerStaffTable.staffPin })
+    .from(dealerStaffTable)
+    .where(and(eq(dealerStaffTable.dealerId, dealerId), eq(dealerStaffTable.userId, user.id)))
+    .limit(1);
+  if (!row?.staffPin) { res.status(404).json({ error: "No PIN set" }); return; }
+
+  if (!verifyStaffPin(pin, row.staffPin)) {
+    res.status(403).json({ error: "Code PIN incorrect" });
+    return;
+  }
+  res.json({ valid: true });
 });
 
 /**

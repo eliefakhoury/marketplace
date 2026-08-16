@@ -15,6 +15,8 @@ export const dealerStaffTable = pgTable("dealer_staff", {
   photoUrl:    text("photo_url"),
   /** Branch/location id (from the dealer's branches JSON) this staff member is assigned to. null = all/main. */
   branch:      text("branch"),
+  /** scrypt-hashed 4-digit portal PIN. null = not yet set. */
+  staffPin:    text("staff_pin"),
 }, (t) => [
   index("idx_dealer_staff_dealer_id").on(t.dealerId),
   index("idx_dealer_staff_user_id").on(t.userId),
