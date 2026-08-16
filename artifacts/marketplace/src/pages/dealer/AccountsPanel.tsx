@@ -406,10 +406,30 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [saleForm, setSaleForm] = useState(emptyManualSale());
   const [saleSaving, setSaleSaving] = useState(false);
+  // Editing an existing sale (corrections are audit-logged server-side)
+  const [saleEditingId, setSaleEditingId] = useState<number | null>(null);
+  const [listingSaleEdit, setListingSaleEdit] = useState<{ id: number; title: string; price: string; date: string } | null>(null);
   const saveManualSale = async () => {
     if (!saleForm.listingId && (!saleForm.vehicle.trim() || !Number(saleForm.amount))) { toast({ title: 'Véhicule et montant sont requis', variant: 'destructive' }); return; }
     setSaleSaving(true);
     try {
+      if (saleEditingId != null) {
+        await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales/${saleEditingId}`, { method: 'PATCH', body: JSON.stringify({
+          vehicle: saleForm.vehicle.trim(), buyerName: saleForm.buyerName.trim() || null,
+          buyerIdType: saleForm.buyerIdType || null, buyerIdNumber: saleForm.buyerIdNumber.trim() || null,
+          amountTaxMode: saleForm.amountTaxMode,
+          vehicleColor: saleForm.vehicleColor.trim() || null,
+          vehicleMileage: saleForm.vehicleMileage !== '' && Number.isFinite(Number(saleForm.vehicleMileage)) ? Number(saleForm.vehicleMileage) : null,
+          conditionsText: saleForm.hasConditions && saleForm.conditionsText.trim() ? saleForm.conditionsText.trim() : null,
+          warrantyText: saleForm.hasConditions && saleForm.hasWarranty && saleForm.warrantyText.trim() ? saleForm.warrantyText.trim() : null,
+          amount: Number(saleForm.amount), date: saleForm.date, note: saleForm.note.trim() || null,
+        }) });
+        toast({ title: 'Vente corrigée ✓', description: 'La correction a été inscrite au journal.' });
+        setShowSaleForm(false); setSaleForm(emptyManualSale()); setSaleEditingId(null);
+        qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+        setSaleSaving(false);
+        return;
+      }
       await customFetch(`/api/dealers/${dealerId}/accounting/manual-sales`, { method: 'POST', body: JSON.stringify(
         saleForm.listingId
           ? { listingId: Number(saleForm.listingId), amount: Number(saleForm.amount) || null }
@@ -430,6 +450,37 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
       qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
       qc.invalidateQueries({ queryKey: ['dealer-stock-options', dealerId] });
     } catch { toast({ title: 'Échec de l\u2019enregistrement de la vente', variant: 'destructive' }); }
+    setSaleSaving(false);
+  };
+  const startSaleEdit = (sl: Sale) => {
+    setSaleEditingId(sl.id);
+    setSaleForm({
+      ...emptyManualSale(),
+      vehicle: sl.title, buyerName: sl.buyerName ?? '', buyerIdType: sl.buyerIdType ?? '', buyerIdNumber: sl.buyerIdNumber ?? '',
+      vehicleColor: (sl as any).vehicleColor ?? '', vehicleMileage: (sl as any).vehicleMileage != null ? String((sl as any).vehicleMileage) : '',
+      amount: String(sl.price), amountTaxMode: ((sl as any).amountTaxMode ?? 'ttc') as 'ttc' | 'ht',
+      date: sl.soldAt ? String(sl.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10),
+      note: sl.note ?? '',
+      hasConditions: !!((sl as any).conditionsText || (sl as any).warrantyText),
+      conditionsText: (sl as any).conditionsText ?? '', hasWarranty: !!(sl as any).warrantyText, warrantyText: (sl as any).warrantyText ?? '',
+    });
+    setListingSaleEdit(null); // only one correction form at a time
+    setShowSaleForm(true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const saveListingSaleEdit = async () => {
+    if (!listingSaleEdit) return;
+    if (!Number(listingSaleEdit.price)) { toast({ title: 'Montant invalide', variant: 'destructive' }); return; }
+    setSaleSaving(true);
+    try {
+      await customFetch(`/api/dealers/${dealerId}/accounting/sales/listing/${listingSaleEdit.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ soldPrice: Number(listingSaleEdit.price), soldAt: listingSaleEdit.date }),
+      });
+      toast({ title: 'Vente corrigée ✓', description: 'La correction a été inscrite au journal.' });
+      setListingSaleEdit(null);
+      qc.invalidateQueries({ queryKey: ['dealer-sales', dealerId] });
+    } catch { toast({ title: 'Échec de la correction', variant: 'destructive' }); }
     setSaleSaving(false);
   };
   const deleteManualSale = async (id: number) => {
@@ -773,8 +824,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
           {showSaleForm && (
             <form className="bg-card border border-border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
               onSubmit={e => { e.preventDefault(); saveManualSale(); }}>
-              <div className="lg:col-span-3 text-sm font-semibold">Vente directe</div>
-              <div>
+              <div className="lg:col-span-3 text-sm font-semibold">{saleEditingId != null ? 'Corriger la vente directe (inscrit au journal)' : 'Vente directe'}</div>
+              {saleEditingId == null && (<div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Annonce en vente (facultatif)</label>
                 <select value={saleForm.listingId}
                   onChange={e => {
@@ -787,8 +838,8 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   {liveListings.map(l => <option key={l.id} value={String(l.id)}>{l.title}</option>)}
                 </select>
                 <p className="text-[10px] text-muted-foreground mt-0.5">L'annonce sera marquée « vendue », comme depuis la page de l'annonce.</p>
-              </div>
-              <div>
+              </div>)}
+              {saleEditingId == null && (<div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule du stock (facultatif)</label>
                 <select value={saleForm.stockId} disabled={!!saleForm.listingId}
                   onChange={e => {
@@ -803,7 +854,7 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                   {stockOptions.filter(o => o.status !== 'sold').map(o => <option key={o.id} value={String(o.id)}>{stockLabel(o)}</option>)}
                 </select>
                 <p className="text-[10px] text-muted-foreground mt-0.5">Le véhicule sera marqué « vendu » dans le stock.</p>
-              </div>
+              </div>)}
               <div>
                 <label className="text-[11px] font-semibold text-muted-foreground">Véhicule *</label>
                 <Input value={saleForm.vehicle} disabled={!!saleForm.listingId} onChange={e => setSaleForm(f => ({ ...f, vehicle: e.target.value }))} placeholder="Ex : Toyota Corolla 2018" className="mt-1" />
@@ -905,10 +956,32 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                 <Button type="submit" size="sm" disabled={saleSaving || (!saleForm.listingId && (!saleForm.vehicle.trim() || !Number(saleForm.amount)))}>
                   {saleSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Enregistrer'}
                 </Button>
-                <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSaleForm(false); setSaleForm(emptyManualSale()); }}>Annuler</Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => { setShowSaleForm(false); setSaleForm(emptyManualSale()); setSaleEditingId(null); }}>Annuler</Button>
               </div>
             </form>
           )}
+        {listingSaleEdit && (
+          <form className="bg-card border border-border rounded-xl p-4 flex flex-wrap items-end gap-3"
+            onSubmit={e => { e.preventDefault(); saveListingSaleEdit(); }}>
+            <div className="w-full text-sm font-semibold">Corriger la vente — {listingSaleEdit.title} <span className="text-[11px] font-normal text-muted-foreground">(la correction sera inscrite au journal)</span></div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Prix de vente (XOF)</label>
+              <Input type="number" min={1} value={listingSaleEdit.price}
+                onChange={e => setListingSaleEdit(le => le ? { ...le, price: e.target.value } : le)} className="mt-1 w-44" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Date de vente</label>
+              <Input type="date" value={listingSaleEdit.date}
+                onChange={e => setListingSaleEdit(le => le ? { ...le, date: e.target.value } : le)} className="mt-1 w-44" />
+            </div>
+            <div className="flex gap-2">
+              <Button type="submit" size="sm" disabled={saleSaving || !Number(listingSaleEdit.price)}>
+                {saleSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Corriger'}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setListingSaleEdit(null)}>Annuler</Button>
+            </div>
+          </form>
+        )}
         <div className="bg-card border border-border rounded-xl overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
@@ -941,6 +1014,13 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
                     <span className="font-semibold text-green-600">{fmtXof(sl.price)}</span>
                   </td>
                   <td className="px-2 py-2.5 print:hidden whitespace-nowrap text-right">
+                    <button onClick={() => sl.source === 'manual'
+                        ? startSaleEdit(sl)
+                        : (setShowSaleForm(false), setSaleEditingId(null), setSaleForm(emptyManualSale()),
+                           setListingSaleEdit({ id: sl.id, title: sl.title, price: String(sl.price), date: sl.soldAt ? String(sl.soldAt).slice(0, 10) : new Date().toISOString().slice(0, 10) }))}
+                      className="text-muted-foreground hover:text-foreground p-1 mr-1" title="Corriger cette vente (inscrit au journal)">
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
                     {sl.source === 'manual' && (
                       <button onClick={() => deleteManualSale(sl.id)}
                         className="text-muted-foreground hover:text-destructive p-1 mr-1" title="Supprimer cette vente directe">

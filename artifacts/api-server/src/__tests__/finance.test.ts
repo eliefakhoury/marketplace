@@ -235,6 +235,79 @@ describe("Dealer finance classification invariant", () => {
   });
 });
 
+describe("Sale corrections (audit-logged)", () => {
+  it("edits a manual sale and a listing sale, journaling before → after with the actor", async () => {
+    const { owner, session, dealer } = await (async () => {
+      const owner = await createUser();
+      userIds.push(owner.id);
+      const session = await createSession(owner.id);
+      const dealer = await createDealer(owner.id);
+      dealerIds.push(dealer.id);
+      return { owner, session, dealer };
+    })();
+    const auth = { Authorization: `Bearer ${session.token}` };
+    // Manual sale
+    const created = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Peugeot 208", amount: 4_000_000, date: "2026-08-01" });
+    expect(created.status).toBe(201);
+    const patched = await request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth)
+      .send({ amount: 4_500_000, buyerName: "Kone Awa", date: "2026-08-02" });
+    expect(patched.status).toBe(200);
+    expect(patched.body.amount).toBe(4_500_000);
+    expect(patched.body.buyerName).toBe("Kone Awa");
+    // Invalid patches rejected
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth).send({ amount: -5 })).status).toBe(400);
+    expect((await request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth).send({})).status).toBe(400);
+    // Listing sale
+    const [listing] = await db.insert(listingsTable).values({
+      userId: owner.id, dealerId: dealer.id, title: "Kia Rio", make: "Kia", model: "Rio",
+      year: 2021, price: 6_000_000, location: "Abidjan", vehicleType: "car", condition: "used",
+      status: "sold", soldAt: new Date("2026-08-03T10:00:00Z"), durationDays: 30,
+    } as typeof listingsTable.$inferInsert).returning();
+    const lp = await request(app).patch(`/api/dealers/${dealer.id}/accounting/sales/listing/${listing.id}`).set(auth)
+      .send({ soldPrice: 5_800_000, soldAt: "2026-08-04" });
+    expect(lp.status).toBe(200);
+    // Journal entries recorded with actor + change details
+    const audit = await db.select().from(dealerFinanceAuditTable).where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
+    const manualEntry = audit.find(a => a.entity === "manualSale" && a.action === "updated");
+    expect(manualEntry?.details).toContain("4000000 → 4500000");
+    expect(manualEntry?.actorUserId).toBe(owner.id);
+    const listingEntry = audit.find(a => a.entity === "listingSale" && a.action === "updated");
+    expect(listingEntry?.details).toContain("6000000 → 5800000");
+    await db.delete(listingsTable).where(eq(listingsTable.id, listing.id));
+  });
+
+  it("journals an unbroken before → after chain under concurrent corrections", async () => {
+    const owner = await createUser();
+    userIds.push(owner.id);
+    const session = await createSession(owner.id);
+    const dealer = await createDealer(owner.id);
+    dealerIds.push(dealer.id);
+    const auth = { Authorization: `Bearer ${session.token}` };
+    const created = await request(app).post(`/api/dealers/${dealer.id}/accounting/manual-sales`).set(auth)
+      .send({ vehicle: "Chaîne Test", amount: 1_000_000, date: "2026-08-05" });
+    expect(created.status).toBe(201);
+    const amounts = [2_000_000, 3_000_000, 4_000_000, 5_000_000];
+    await Promise.all(amounts.map(a =>
+      request(app).patch(`/api/dealers/${dealer.id}/accounting/manual-sales/${created.body.id}`).set(auth).send({ amount: a })
+    ));
+    const audit = await db.select().from(dealerFinanceAuditTable)
+      .where(eq(dealerFinanceAuditTable.dealerId, dealer.id));
+    const diffs = audit
+      .filter(a => a.entity === "manualSale" && a.action === "updated" && a.details.includes("montant"))
+      .map(a => /montant (\d+) → (\d+)/.exec(a.details))
+      .filter((m): m is RegExpExecArray => !!m)
+      .map(m => [Number(m[1]), Number(m[2])] as const);
+    expect(diffs.length).toBe(amounts.length);
+    // Chain property: sort by "before" starting at 1,000,000 — each entry's after
+    // must be the next entry's before (no lost transitions).
+    const byBefore = new Map(diffs.map(d => [d[0], d[1]]));
+    let cur = 1_000_000, steps = 0;
+    while (byBefore.has(cur) && steps <= amounts.length) { cur = byBefore.get(cur)!; steps++; }
+    expect(steps).toBe(amounts.length);
+  });
+});
+
 describe("Immutable accounting audit trail", () => {
   it("logs expense create/update/delete with actor and timestamps; entries cannot be altered", async () => {
     const owner = await createUser();

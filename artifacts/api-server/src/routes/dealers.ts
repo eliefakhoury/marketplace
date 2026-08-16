@@ -3129,6 +3129,119 @@ router.post("/dealers/:dealerId/accounting/manual-sales", requireAuth, async (re
   res.status(201).json(row);
 });
 
+// PATCH /dealers/:dealerId/accounting/manual-sales/:saleId — correct a direct sale (audit-logged)
+router.patch("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const saleId = Number(req.params.saleId);
+  if (!Number.isInteger(saleId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const b = req.body ?? {};
+  const patch: Partial<typeof dealerManualSalesTable.$inferInsert> = {};
+  if (b.vehicle !== undefined) {
+    if (typeof b.vehicle !== "string" || !b.vehicle.trim()) { res.status(400).json({ error: "vehicle is required" }); return; }
+    patch.vehicle = b.vehicle.trim().slice(0, 200);
+  }
+  if (b.amount !== undefined) {
+    const amt = Number(b.amount);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid amount" }); return; }
+    patch.amount = Math.round(amt);
+  }
+  if (b.date !== undefined) {
+    if (typeof b.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.date)) { res.status(400).json({ error: "Invalid date" }); return; }
+    patch.saleDate = b.date;
+  }
+  if (b.amountTaxMode !== undefined) {
+    if (b.amountTaxMode !== "ttc" && b.amountTaxMode !== "ht") { res.status(400).json({ error: "Invalid amountTaxMode" }); return; }
+    patch.amountTaxMode = b.amountTaxMode;
+  }
+  const optText = (key: string, col: "buyerName" | "buyerIdType" | "buyerIdNumber" | "vehicleColor" | "conditionsText" | "warrantyText" | "note", max: number) => {
+    if (b[key] === undefined) return;
+    patch[col] = typeof b[key] === "string" && b[key].trim() ? b[key].trim().slice(0, max) : null;
+  };
+  optText("buyerName", "buyerName", 200);
+  optText("buyerIdType", "buyerIdType", 50);
+  optText("buyerIdNumber", "buyerIdNumber", 100);
+  optText("vehicleColor", "vehicleColor", 50);
+  optText("conditionsText", "conditionsText", 2000);
+  optText("warrantyText", "warrantyText", 2000);
+  optText("note", "note", 1000);
+  if (b.vehicleMileage !== undefined) {
+    patch.vehicleMileage = b.vehicleMileage !== null && b.vehicleMileage !== "" && Number.isFinite(Number(b.vehicleMileage)) && Number(b.vehicleMileage) >= 0
+      ? Math.round(Number(b.vehicleMileage)) : null;
+  }
+  if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const row = await db.transaction(async (tx) => {
+    // Row lock: the before-value, the update, and the journal entry form one
+    // serialized unit, so concurrent corrections journal an unbroken chain.
+    const [before] = await tx.select().from(dealerManualSalesTable)
+      .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id)))
+      .limit(1).for("update");
+    if (!before) return null;
+    const [updated] = await tx.update(dealerManualSalesTable).set(patch)
+      .where(and(eq(dealerManualSalesTable.id, saleId), eq(dealerManualSalesTable.dealerId, dealer.id))).returning();
+    const changes: string[] = [];
+    if (patch.amount !== undefined && before.amount !== updated.amount) changes.push(`montant ${before.amount} → ${updated.amount} XOF`);
+    if (patch.saleDate !== undefined && before.saleDate !== updated.saleDate) changes.push(`date ${before.saleDate} → ${updated.saleDate}`);
+    if (patch.vehicle !== undefined && before.vehicle !== updated.vehicle) changes.push(`véhicule « ${before.vehicle} » → « ${updated.vehicle} »`);
+    if (patch.buyerName !== undefined && before.buyerName !== updated.buyerName) changes.push(`acheteur « ${before.buyerName ?? "—"} » → « ${updated.buyerName ?? "—"} »`);
+    if (patch.buyerIdNumber !== undefined && before.buyerIdNumber !== updated.buyerIdNumber) changes.push("pièce d'identité modifiée");
+    if (patch.amountTaxMode !== undefined && before.amountTaxMode !== updated.amountTaxMode) changes.push(`montant ${updated.amountTaxMode === "ht" ? "HT" : "TTC"}`);
+    for (const [k, label] of [["vehicleColor", "couleur"], ["vehicleMileage", "kilométrage"], ["conditionsText", "conditions"], ["warrantyText", "garantie"], ["note", "note"]] as const) {
+      if ((patch as any)[k] !== undefined && (before as any)[k] !== (updated as any)[k]) changes.push(`${label} modifiée`);
+    }
+    await logFinanceAudit(tx, dealer.id, user, "updated", "manualSale", updated.id,
+      `Vente directe ${updated.vehicle} corrigée${changes.length ? " — " + changes.join(", ") : ""}`);
+    return updated;
+  });
+  if (!row) { res.status(404).json({ error: "Sale not found" }); return; }
+  res.json(row);
+});
+
+// PATCH /dealers/:dealerId/accounting/sales/listing/:listingId — correct a listing sale (price/date, audit-logged)
+router.patch("/dealers/:dealerId/accounting/sales/listing/:listingId", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req, res, ["compta"]);
+  if (!dealer) return;
+  const listingId = Number(req.params.listingId);
+  if (!Number.isInteger(listingId)) { res.status(400).json({ error: "Invalid id" }); return; }
+  const b = req.body ?? {};
+  const patch: Partial<typeof listingsTable.$inferInsert> = {};
+  if (b.soldPrice !== undefined) {
+    const amt = Number(b.soldPrice);
+    if (!Number.isFinite(amt) || amt <= 0 || amt > 10_000_000_000) { res.status(400).json({ error: "Invalid soldPrice" }); return; }
+    patch.soldPrice = Math.round(amt);
+  }
+  if (b.soldAt !== undefined) {
+    if (typeof b.soldAt !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(b.soldAt)) { res.status(400).json({ error: "Invalid soldAt" }); return; }
+    patch.soldAt = new Date(`${b.soldAt}T12:00:00Z`);
+  }
+  if (!Object.keys(patch).length) { res.status(400).json({ error: "Nothing to update" }); return; }
+  const user = (req as AuthenticatedRequest).user;
+  const outcome = await db.transaction(async (tx) => {
+    // Row lock: before-read, update, and journal entry are one serialized unit.
+    const [before] = await tx.select({ id: listingsTable.id, title: listingsTable.title, status: listingsTable.status, price: listingsTable.price, soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt })
+      .from(listingsTable).where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id)))
+      .limit(1).for("update");
+    if (!before) return "notfound" as const;
+    if (before.status !== "sold") return "notsold" as const;
+    const [updated] = await tx.update(listingsTable).set(patch)
+      .where(and(eq(listingsTable.id, listingId), eq(listingsTable.dealerId, dealer.id)))
+      .returning({ soldPrice: listingsTable.soldPrice, soldAt: listingsTable.soldAt });
+    const changes: string[] = [];
+    const beforeEff = before.soldPrice ?? before.price;
+    if (patch.soldPrice !== undefined && beforeEff !== updated.soldPrice) changes.push(`prix de vente ${beforeEff} → ${updated.soldPrice} XOF`);
+    if (patch.soldAt !== undefined && (before.soldAt?.toISOString().slice(0, 10) ?? "") !== (updated.soldAt?.toISOString().slice(0, 10) ?? "")) {
+      changes.push(`date ${before.soldAt?.toISOString().slice(0, 10) ?? "—"} → ${updated.soldAt?.toISOString().slice(0, 10)}`);
+    }
+    await logFinanceAudit(tx, dealer.id, user, "updated", "listingSale", listingId,
+      `Vente ${before.title} corrigée${changes.length ? " — " + changes.join(", ") : ""}`);
+    return "ok" as const;
+  });
+  if (outcome === "notfound") { res.status(404).json({ error: "Sale not found" }); return; }
+  if (outcome === "notsold") { res.status(409).json({ error: "Cette annonce n'est pas marquée vendue" }); return; }
+  res.json({ ok: true });
+});
+
 // DELETE /dealers/:dealerId/accounting/manual-sales/:saleId
 router.delete("/dealers/:dealerId/accounting/manual-sales/:saleId", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req, res, ["compta"]);
