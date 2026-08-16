@@ -10891,6 +10891,30 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
         const prevM = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() - 1); return n; });
         const nextM = () => setCalMonth(d => { const n = new Date(d); n.setMonth(n.getMonth() + 1); return n; });
         const today = new Date().toISOString().slice(0, 10);
+        // Legend counts for the displayed month
+        const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+        const monthBookings = Object.entries(byDay).filter(([k]) => k.startsWith(monthPrefix)).flatMap(([, arr]) => arr);
+        const legendCounts = (() => {
+          let client = 0, dealerFixed = 0, cancelled = 0, blockedDays = 0, closedDays = 0, partialDays = 0;
+          for (const b of monthBookings) {
+            if (b.status === 'cancelled') cancelled++;
+            else if (bookedByDealer(b)) dealerFixed++;
+            else client++;
+          }
+          for (let d = 1; d <= daysInMonth; d++) {
+            const ds = `${monthPrefix}-${String(d).padStart(2, '0')}`;
+            const bl = isBlocked(ds);
+            const pa = hasTimeSlots(ds);
+            const sc = !bl && isScheduleClosed(ds);
+            if (bl) blockedDays++;
+            else if (sc) closedDays++;
+            else if (pa || isScheduleRestricted(ds)) partialDays++;
+          }
+          return { client, dealerFixed, cancelled, blockedDays, closedDays, partialDays };
+        })();
+        const legendCount = (n: number) => (
+          <span className="ml-0.5 min-w-[16px] px-1 py-px rounded-full bg-muted text-[10px] font-semibold text-foreground/70 text-center">{n}</span>
+        );
         return (
           <div className="bg-card border border-border rounded-2xl p-4 space-y-3">
             {/* Month header */}
@@ -10950,12 +10974,12 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             </div>
             {/* Legend */}
             <div className="flex items-center justify-center gap-3 flex-wrap pt-1 border-t border-border">
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Réservé par le client</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" />Fixé par la concession</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40" />Annulé</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-100 border border-red-200 inline-block" />🔒 Bloqué (manuel)</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-50 border border-red-100 inline-block" />🚫 Fermé (horaires)</span>
-              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-200 inline-block" />⏰ Créneaux bloqués</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" />Réservé par le client{legendCount(legendCounts.client)}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-orange-500" />Fixé par la concession{legendCount(legendCounts.dealerFixed)}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded-full bg-muted-foreground/40" />Annulé{legendCount(legendCounts.cancelled)}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-100 border border-red-200 inline-block" />🔒 Bloqué (manuel){legendCount(legendCounts.blockedDays)}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-red-50 border border-red-100 inline-block" />🚫 Fermé (horaires){legendCount(legendCounts.closedDays)}</span>
+              <span className="flex items-center gap-1.5 text-[11px] text-muted-foreground"><span className="w-2.5 h-2.5 rounded bg-amber-100 border border-amber-200 inline-block" />⏰ Créneaux bloqués{legendCount(legendCounts.partialDays)}</span>
             </div>
             {/* Day detail panel */}
             {selectedCalDay && (
