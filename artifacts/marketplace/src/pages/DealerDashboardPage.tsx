@@ -10152,18 +10152,35 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const [loading, setLoading]   = React.useState(true);
   const [updating, setUpdating] = React.useState<number | null>(null);
 
+  // Branch / location state
+  const [branches, setBranches]         = React.useState<any[]>([]);
+  const [userBranch, setUserBranch]     = React.useState<string | null | 'owner'>('owner'); // 'owner' = loading
+  const [branchFilter, setBranchFilter] = React.useState<string | null>(null); // null = all
+
   React.useEffect(() => {
-    customFetch('/api/bookings/my')
-      .then((data: any) => {
-        // Show only bookings for this dealer (dealerId match or sellerId match)
-        const filtered = data.filter((b: any) =>
-          (b.dealerId === dealerId) || (b.listingId === null && b.role === 'seller')
-        );
-        setBookings(data); // show all seller-side bookings
-        onPendingCount?.(data.filter((b: any) => b.role === 'seller' && b.status === 'pending').length);
-      })
-      .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les rendez-vous.', variant: 'destructive' }))
-      .finally(() => setLoading(false));
+    // Fetch bookings, dealer branches, and current user's staff record in parallel
+    Promise.all([
+      customFetch('/api/bookings/my'),
+      customFetch(`/api/dealers/${dealerId}`),
+      customFetch(`/api/dealers/${dealerId}/staff`),
+    ]).then(([data, dealer, staff]: any[]) => {
+      setBookings(data);
+      onPendingCount?.(data.filter((b: any) => b.role === 'seller' && b.status === 'pending').length);
+      // Parse branches from dealer
+      const branchArr: any[] = (() => {
+        try { return Array.isArray(dealer.branches) ? dealer.branches : JSON.parse(dealer.branches ?? '[]'); }
+        catch { return []; }
+      })();
+      setBranches(branchArr);
+      // Find current user's branch assignment
+      const me = Array.isArray(staff) ? staff.find((m: any) => m.userId === sellerId) : null;
+      const myBranch = me?.branch ?? null; // null = no branch restriction (owner / full access)
+      setUserBranch(myBranch);
+      // Auto-filter staff to their branch; owner sees all by default
+      if (myBranch) setBranchFilter(myBranch);
+    })
+    .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les rendez-vous.', variant: 'destructive' }))
+    .finally(() => setLoading(false));
   }, [dealerId]);
 
   const [confirmNoteId, setConfirmNoteId] = React.useState<number | null>(null);
@@ -10196,6 +10213,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const now = Date.now();
   const allSellerBookings = bookings
     .filter((b: any) => b.role === 'seller')
+    .filter((b: any) => !branchFilter || (b.sellerBranch ?? null) === branchFilter)
     .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
   const sellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() >= now || b.status === 'pending');
   const pastSellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() < now && b.status !== 'pending');
@@ -10566,6 +10584,10 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               <p className="font-semibold text-sm leading-snug">{subject}</p>
             )}
             <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
+            {b.sellerBranch && branches.length > 0 && (() => {
+              const br = branches.find((x: any) => x.id === b.sellerBranch);
+              return br ? <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5"><MapPin className="w-2.5 h-2.5" />{br.name}</span> : null;
+            })()}
           </div>
           {statusBadge(b.status)}
         </div>
@@ -10670,6 +10692,42 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
   return (
     <div className="space-y-4">
+      {/* Branch / location selector — shown only when multiple branches exist and user is owner/full-access */}
+      {branches.length > 0 && userBranch === null && (
+        <div className="space-y-1.5">
+          <p className="text-[11px] text-muted-foreground font-medium uppercase tracking-wide">Emplacement</p>
+          <div className="flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => setBranchFilter(null)}
+              className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${branchFilter === null ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
+            >
+              Tous les emplacements
+            </button>
+            {branches.map((br: any) => (
+              <button
+                key={br.id}
+                type="button"
+                onClick={() => setBranchFilter(prev => prev === br.id ? null : br.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors focus:outline-none ${branchFilter === br.id ? 'bg-foreground text-background border-foreground' : 'border-border text-muted-foreground hover:border-foreground/40 hover:text-foreground'}`}
+              >
+                📍 {br.name}{br.city ? ` · ${br.city}` : ''}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {/* Staff with a branch sees a non-interactive location chip */}
+      {branches.length > 0 && userBranch && userBranch !== 'owner' && (() => {
+        const br = branches.find((b: any) => b.id === userBranch);
+        return br ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <MapPin className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>Emplacement : <span className="font-semibold text-foreground">{br.name}{br.city ? ` · ${br.city}` : ''}</span></span>
+          </div>
+        ) : null;
+      })()}
+
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h2 className="text-lg font-bold mb-1">Rendez-vous</h2>

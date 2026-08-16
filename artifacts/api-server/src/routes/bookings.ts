@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, or, desc } from "drizzle-orm";
-import { db, bookingsTable, listingsTable, usersTable, dealersTable } from "@workspace/db";
+import { db, bookingsTable, listingsTable, usersTable, dealersTable, dealerStaffTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
 
@@ -107,13 +107,28 @@ router.get("/bookings/my", requireAuth, async (req, res): Promise<void> => {
     sellerMap = Object.fromEntries(sellers.map(s => [s.id, s]));
   }
 
+  // Attach seller branch (which branch/location the seller is assigned to at this dealer)
+  const dealerIds = [...new Set(rows.map(r => r.booking.dealerId).filter(Boolean))] as number[];
+  const staffRows = dealerIds.length
+    ? await db
+        .select({ userId: dealerStaffTable.userId, dealerId: dealerStaffTable.dealerId, branch: dealerStaffTable.branch })
+        .from(dealerStaffTable)
+        .where(or(...dealerIds.map(did => eq(dealerStaffTable.dealerId, did))))
+    : [];
+  // Map sellerId+dealerId → branch
+  const sellerBranchMap: Record<string, string | null> = {};
+  for (const r of staffRows) {
+    sellerBranchMap[`${r.userId}:${r.dealerId}`] = r.branch ?? null;
+  }
+
   const result = rows.map(r => ({
     ...r.booking,
-    listing: r.listing ?? null,
-    dealer:  r.dealer  ?? null,
-    buyer:   r.buyer,
-    seller:  sellerMap[r.booking.sellerId] ?? null,
-    role:    r.booking.buyerId === user.id ? "buyer" : "seller",
+    listing:      r.listing ?? null,
+    dealer:       r.dealer  ?? null,
+    buyer:        r.buyer,
+    seller:       sellerMap[r.booking.sellerId] ?? null,
+    sellerBranch: sellerBranchMap[`${r.booking.sellerId}:${r.booking.dealerId}`] ?? null,
+    role:         r.booking.buyerId === user.id ? "buyer" : "seller",
   }));
 
   res.json(result);
