@@ -12099,22 +12099,34 @@ export function DealerListingsManager({ dealerId, onSell, onMarketplace, storefr
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
       </div>
 
-      {/* Status filter */}
-      <div className="flex gap-2 flex-wrap items-center">
-        {(['all','live','pending','rejected','expired','sold'] as const).map(s => (
-          <button key={s} onClick={() => { setListStatus(s as any); setListPage(1); }}
-            className={`text-xs px-3 py-1.5 rounded-lg border transition-colors ${listStatus === s ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:text-foreground hover:border-foreground/30'}`}>
-            {STATUS_LABEL[s] ?? 'Toutes'}
-            {s !== 'all' && data && ` (${listings.length})`}
+      {/* Status filter — segmented control */}
+      <div className="flex gap-3 flex-wrap items-center">
+        <div className="inline-flex items-center gap-0.5 bg-muted rounded-xl p-1 border border-border/60 flex-wrap">
+          {(['all','live','pending','rejected','expired','sold'] as const).map(s => (
+            <button key={s} onClick={() => { setListStatus(s as any); setListPage(1); }}
+              className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-all focus:outline-none ${
+                listStatus === s
+                  ? 'bg-background text-foreground shadow-sm border border-border/60'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}>
+              {STATUS_LABEL[s] ?? 'Toutes'}
+              {s !== 'all' && data && ` (${listings.length})`}
+            </button>
+          ))}
+        </div>
+        <div className="inline-flex items-center bg-muted rounded-xl p-1 border border-border/60">
+          <button onClick={() => setAuctionsView(v => !v)}
+            className={`text-xs px-3 py-1.5 rounded-lg font-medium transition-all focus:outline-none ${
+              auctionsView
+                ? 'bg-amber-500 text-white shadow-sm'
+                : 'text-amber-700 hover:text-amber-800'
+            }`}>
+            🔨 Enchères{relevantAuctions.length > 0 ? ` (${relevantAuctions.length})` : ''}
           </button>
-        ))}
-        <button onClick={() => setAuctionsView(v => !v)}
-          className={`text-xs px-3 py-1.5 rounded-lg border font-medium transition-colors ${auctionsView ? 'bg-amber-500 text-white border-amber-500' : 'border-amber-400 text-amber-700 hover:bg-amber-50'}`}>
-          🔨 Enchères{relevantAuctions.length > 0 ? ` (${relevantAuctions.length})` : ''}
-        </button>
+        </div>
         {(listStatus !== 'all' || listSearch || listVehType) && (
           <button onClick={() => { setListStatus('all'); setListSearch(''); setListVehType(''); setListPage(1); }}
-            className="ml-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground border border-border rounded-lg px-2.5 py-1.5 hover:bg-muted transition-colors focus:outline-none">
+            className="ml-auto flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground bg-muted border border-border/60 rounded-xl px-3 py-2 hover:bg-muted/70 transition-colors focus:outline-none">
             <X className="w-3 h-3" /> Effacer
           </button>
         )}
