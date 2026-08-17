@@ -16324,10 +16324,6 @@ export default function DealerDashboardPage() {
                     </div>
                   );
                 })()}
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Globe className="w-3.5 h-3.5 flex-shrink-0" />
-                  <span>Couleur sur domaine personnalisé → <button type="button" onClick={() => setSection('domaine')} className="underline text-accent hover:opacity-80 focus:outline-none">section Domaine</button></span>
-                </div>
                 </div>
               </div>
 
