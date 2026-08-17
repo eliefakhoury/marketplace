@@ -38,8 +38,16 @@ interface StockItem {
   rentalImages?: string | null;
 }
 
-/** Photo slots for the rental fleet editor — Standard 10-shot template */
-const RENTAL_PHOTO_SLOTS = STANDARD_KINDS
+/** Photo slots for the rental fleet editor — Standard exterior + interior-front + interior-rear */
+const RENTAL_PHOTO_SLOT_KINDS = [
+  // Exterior walk-around (same as Standard)
+  'quarter-front-right', 'profile-right', 'quarter-rear-right', 'rear',
+  'quarter-rear-left', 'profile-left', 'front', 'engine',
+  // Interior — front seats then rear bench (replaces dashboard + habitacle)
+  'interior-front', 'interior-rear',
+] as const;
+
+const RENTAL_PHOTO_SLOTS = RENTAL_PHOTO_SLOT_KINDS
   .map(k => PHOTO_SLOTS.find(s => s.kind === k))
   .filter((s): s is (typeof PHOTO_SLOTS)[0] => !!s);
 
