@@ -892,6 +892,7 @@ function CoverCarousel({ photos, heroText, cta, coverDisplayMode, coverDarken, c
               src={url}
               alt={[dealerName, dealerCity, `photo ${i + 1}`].filter(Boolean).join(' — ')}
               className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${i === idx ? 'opacity-100' : 'opacity-0'}`}
+              style={heroSize === 'small' ? { objectPosition: 'center 40%' } : undefined}
             />
           ))
       }
