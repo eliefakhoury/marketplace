@@ -1913,6 +1913,8 @@ export default function DealerPage() {
     const rawOpts = previewDisplayOptions ?? (d as any).displayOptions;
     try { return rawOpts ? { ...def, ...JSON.parse(rawOpts) } : def; } catch { return def; }
   })();
+  // Rental tab nav-link label — must be before _sysTabs which references it
+  const louerTitle = (disp as any).louerTitle ?? 'Véhicules à louer';
   // ── Storefront languages: options come from "Langues parlées" (info settings); French always available/default ──
 
   // ── Live chat availability (Affichage → Chat en direct) ──────────────────
@@ -2051,7 +2053,6 @@ export default function DealerPage() {
   const louerColCount = Number(louerColumns) || 3;
   const louerLimit = louerRows === '1' ? louerColCount : louerRows === '2' ? louerColCount * 2 : null;
   // Rental tab H2 / title settings (fall back to global h2InlineStyle when not overridden)
-  const louerTitle = (disp as any).louerTitle ?? 'Véhicules à louer';
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: t('Véhicules vérifiés'),    text: t('Tous nos véhicules sont inspectés avant mise en vente.') },
     { icon: 'CreditCard',  title: t('Financement disponible'), text: t('Des solutions adaptées à chaque budget.') },

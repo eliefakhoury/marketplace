@@ -4,12 +4,17 @@ description: Why a const TDZ crash in DealerPage looks like a data-loading failu
 ---
 
 ## The rule
-Any `const` that spreads or references `h2InlineStyle` (declared at line ~2238 in DealerPage.tsx) **must be placed after that declaration**. Never insert derived style objects above it.
+In DealerPage.tsx there is an early-return skeleton at line ~1867 (`if (dealerLoading) return <Skeleton />`). Every `const` is evaluated only when execution reaches it — so a TDZ violation between lines 1868 and the component's return only fires *after* data loads. The net effect looks like the page "stuck loading", not a ReferenceError.
 
-**Why:** DealerPage has an early-return loading skeleton at line ~1867:
-```tsx
-if (dealerLoading) { return <Skeleton />; }
-```
-This early return executes *before* any `const` declarations that come after it in the function body. So a TDZ violation in a `const` at line 2061 (before `h2InlineStyle` at 2238) only triggers *after* data loads and `dealerLoading` becomes false — at that point the component crashes and React remounts it, which re-fires the data fetch and puts it back in loading state. The net effect looks exactly like the page being "stuck loading", not like a ReferenceError.
+There are **two known hazard zones** in DealerPage:
 
-**How to apply:** After adding any new style object that derives from `h2InlineStyle`, grep for its line number and confirm it is numerically after `h2InlineStyle`'s line. If not, move it. The scalar `louerTitle*` vars (which only read from `disp`) are safe anywhere after `disp` is declared (~line 1911).
+### 1. `_sysTabs` (line ~1965) — uses displayOptions-derived values
+Any `const` read from `disp` (displayOptions) that is referenced inside `_sysTabs` **must be declared between `disp` (~line 1911) and `_sysTabs` (~line 1965)**. Do not put it further down.
+- Example victim: `louerTitle` was declared at line 2054, used in `_sysTabs` at 1967 → TDZ crash.
+- Safe zone: immediately after `const disp = (...)()` (line ~1916).
+
+### 2. `h2InlineStyle` (line ~2238) — style objects that spread it
+Any `const` that spreads or references `h2InlineStyle` must be declared **after line 2238**. Do not place derived style objects before it.
+- Example victim: `louerH2Style` was declared at line 2061, spread `h2InlineStyle` at 2238 → TDZ crash.
+
+**How to apply:** After adding any new `const` that reads from `disp` or spreads `h2InlineStyle`, grep for its line number and confirm it sits in the correct zone. Both violations look identical to the user: storefront stuck on the loading skeleton with no visible JS error.
