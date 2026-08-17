@@ -11,6 +11,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 import ContactModal from '@/components/ContactModal';
 import VerificationRequiredGate from '@/components/VerificationRequiredGate';
 import BookingModal from '@/components/BookingModal';
+import RentalBookingModal from '@/components/RentalBookingModal';
 import { MapPin, Calendar, Gauge, MessageCircle, Phone, ShieldCheck, Settings, Loader2, Lock, Fuel, Zap, Building2, ExternalLink, CalendarCheck, Flag, X, ChevronDown, ChevronLeft, ChevronRight, Share2, Copy, Check, Eye, Heart, Tag, AlertTriangle, CheckCircle2, ClipboardCheck, XCircle, AlertCircle, Gavel, Clock, Clock3, Link, Printer, QrCode, Code2, CalendarDays, TrendingDown, RefreshCw } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -641,11 +642,6 @@ export default function ListingDetailPage() {
   const [revealing, setRevealing] = useState(false);
   // Rental booking request form
   const [rentalBookOpen, setRentalBookOpen] = useState(false);
-  const [rentalDate, setRentalDate] = useState('');
-  const [rentalDays, setRentalDays] = useState(1);
-  const [rentalNote, setRentalNote] = useState('');
-  const [rentalBooking, setRentalBooking] = useState(false);
-  const [rentalBooked, setRentalBooked] = useState(false);
   const dealerId = (listing as any)?.dealerId as number | undefined;
   const { data: dealer } = useGetDealer(dealerId!, { query: { enabled: !!dealerId } } as any);
   const isDealer = !!dealerId;
@@ -1264,87 +1260,17 @@ export default function ListingDetailPage() {
                         </div>
                       );
                     })()}
-                    {/* ── Rental booking CTA ── */}
-                    {isAuthenticated && !isOwner && ((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (() => {
-                      const minDays = Math.max(1, Number((listing as any).rentalMinDays ?? 1) || 1);
-                      const todayStr = new Date().toISOString().slice(0, 10);
-                      const submitRentalRequest = async () => {
-                        if (!rentalDate) { toast({ title: 'Date requise', description: 'Veuillez choisir une date de début.', variant: 'destructive' }); return; }
-                        setRentalBooking(true);
-                        try {
-                          await customFetch('/api/bookings', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({
-                              listingId: listing.id,
-                              scheduledAt: new Date(rentalDate + 'T10:00:00').toISOString(),
-                              note: rentalNote.trim()
-                                ? `${rentalDays} jour${rentalDays > 1 ? 's' : ''} · ${rentalNote.trim()}`
-                                : `${rentalDays} jour${rentalDays > 1 ? 's' : ''}`,
-                            }),
-                          });
-                          setRentalBooked(true);
-                          toast({ title: 'Demande envoyée ✓', description: 'Le propriétaire examinera votre demande et vous répondra.' });
-                        } catch {
-                          toast({ title: 'Erreur', description: "Impossible d'envoyer la demande.", variant: 'destructive' });
-                        } finally { setRentalBooking(false); }
-                      };
-                      if (rentalBooked) return (
-                        <div className="mt-4 p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center gap-3">
-                          <span className="text-xl">✅</span>
-                          <div>
-                            <p className="text-sm font-semibold text-emerald-800">Demande envoyée</p>
-                            <p className="text-xs text-emerald-700 mt-0.5">Le propriétaire vous répondra dans les plus brefs délais.</p>
-                          </div>
-                        </div>
-                      );
-                      return (
-                        <div className="mt-4">
-                          {!rentalBookOpen ? (
-                            <button
-                              onClick={() => { setRentalBookOpen(true); setRentalDays(minDays); setRentalDate(todayStr); }}
-                              className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                            >
-                              🔑 Demander une location
-                            </button>
-                          ) : (
-                            <div className="border border-indigo-200 rounded-xl bg-indigo-50/60 p-4 space-y-3">
-                              <div className="flex items-center justify-between">
-                                <p className="text-sm font-semibold text-indigo-800">📅 Demande de location</p>
-                                <button onClick={() => setRentalBookOpen(false)} className="text-muted-foreground hover:text-foreground text-xs">Annuler</button>
-                              </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                  <label className="text-xs font-medium text-muted-foreground block mb-1">Date de début</label>
-                                  <input type="date" min={todayStr} value={rentalDate} onChange={e => setRentalDate(e.target.value)}
-                                    className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300" />
-                                </div>
-                                <div>
-                                  <label className="text-xs font-medium text-muted-foreground block mb-1">Durée (jours)</label>
-                                  <input type="number" min={minDays} value={rentalDays} onChange={e => setRentalDays(Math.max(minDays, Number(e.target.value)))}
-                                    className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300" />
-                                </div>
-                              </div>
-                              {(listing as any).dailyRate && (
-                                <p className="text-xs text-indigo-700 font-medium">
-                                  Estimation : {new Intl.NumberFormat('fr-FR').format(Number((listing as any).dailyRate) * rentalDays)} FCFA pour {rentalDays} jour{rentalDays > 1 ? 's' : ''}
-                                </p>
-                              )}
-                              <textarea value={rentalNote} onChange={e => setRentalNote(e.target.value)} rows={2}
-                                placeholder="Message optionnel (trajet, besoins spéciaux…)"
-                                className="w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none" />
-                              <button onClick={submitRentalRequest} disabled={rentalBooking}
-                                className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
-                              >
-                                {rentalBooking
-                                  ? <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin inline-block" /> Envoi…</>
-                                  : 'Envoyer la demande'}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+                    {/* ── Rental booking CTA — opens the full RentalBookingModal ── */}
+                    {isAuthenticated && !isOwner && ((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (
+                      <div className="mt-4">
+                        <button
+                          onClick={() => setRentalBookOpen(true)}
+                          className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors flex items-center justify-center gap-2"
+                        >
+                          🔑 Demander une location
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )
                 : (
@@ -2068,6 +1994,23 @@ export default function ListingDetailPage() {
           listingId={listing.id}
           title={listing.title}
           onClose={() => setShowBooking(false)}
+        />
+      )}
+
+      {rentalBookOpen && (
+        <RentalBookingModal
+          listing={listing}
+          dealerId={dealerId as number}
+          logoUrl={(dealer as any)?.logoUrl}
+          branches={(() => {
+            try {
+              const raw = (dealer as any)?.branches;
+              const arr = raw ? JSON.parse(raw) : [];
+              return Array.isArray(arr) ? arr.map((b: any) => ({ id: b.id, name: b.name, city: b.city, address: b.address })) : [];
+            } catch { return []; }
+          })()}
+          user={user}
+          onClose={() => setRentalBookOpen(false)}
         />
       )}
 
