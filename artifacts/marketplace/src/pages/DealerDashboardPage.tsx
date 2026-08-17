@@ -5075,6 +5075,29 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
   const [vehiculeShowTag, setVehiculeShowTag] = useState<string>(currentDispOpts.vehiculeShowTag ?? 'new-arrival');
   const [vehiculeTypeFilter, setVehiculeTypeFilter] = useState<string>((currentDispOpts as any).vehiculeTypeFilter ?? 'all');
   const [savingVehLayout, setSavingVehLayout] = useState(false);
+
+  // ── Véhicules à louer layout editor ──
+  const [louerColumns, setLouerColumns] = useState<ListingsColumns>(
+    ((currentDispOpts as any).louerColumns ?? '3') as ListingsColumns
+  );
+  const [louerRows, setLouerRows] = useState<ListingsRows>(
+    ((currentDispOpts as any).louerRows ?? 'all') as ListingsRows
+  );
+  const [savingLouerLayout, setSavingLouerLayout] = useState(false);
+  const saveLouerLayout = async (cols: ListingsColumns, rows: ListingsRows) => {
+    setSavingLouerLayout(true);
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), louerColumns: cols, louerRows: rows });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
+      postDisplayOptions(dealerId, newOpts);
+      toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+    setSavingLouerLayout(false);
+  };
+
   const saveVehiculesLayout = async (cols: ListingsColumns, rows: ListingsRows) => {
     setSavingVehLayout(true);
     try {
@@ -6487,12 +6510,52 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
               {p.tab === 'location' && editingSystem === 'location' && (
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page — Véhicules à louer</p>
-                  <p className="text-xs text-muted-foreground leading-relaxed">
-                    Cet onglet affiche uniquement vos annonces de type <strong>Location</strong>.
-                    La mise en page (colonnes, lignes) est partagée avec <strong>Nos véhicules</strong> — modifiez-la depuis cet onglet.
-                    Les réglages H2, couleurs de section et blocs complémentaires ci-dessous s'appliquent spécifiquement à cet onglet.
-                  </p>
+
+                  {/* Columns */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Colonnes</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {COLUMN_OPTIONS.map(opt => (
+                        <button key={opt.value}
+                          onClick={() => { setLouerColumns(opt.value); saveLouerLayout(opt.value, louerRows); }}
+                          disabled={savingLouerLayout}
+                          className={`flex flex-col items-center gap-1.5 p-3 w-20 rounded-xl border-2 transition-all focus:outline-none disabled:opacity-50 ${
+                            louerColumns === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                          }`}
+                        >
+                          <div className="w-full">{opt.preview}</div>
+                          <span className="text-[10px] font-medium leading-none">{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Rows */}
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-2">Lignes visibles</p>
+                    <div className="flex gap-2">
+                      {ROW_OPTIONS.map(opt => (
+                        <button key={opt.value}
+                          onClick={() => { setLouerRows(opt.value); saveLouerLayout(louerColumns, opt.value); }}
+                          disabled={savingLouerLayout}
+                          className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none disabled:opacity-50 ${
+                            louerRows === opt.value
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-foreground'
+                          }`}
+                        >{opt.label}</button>
+                      ))}
+                    </div>
+                  </div>
+
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="location" displayOptions={dealer?.displayOptions} />
+                  {savingLouerLayout && (
+                    <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                      <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -17761,7 +17824,7 @@ export default function DealerDashboardPage() {
                     <PageSeoEditor dealerId={dealerId!} tab="guide" displayOptions={d?.displayOptions} pageLabel="Guide" dealerName={d?.name} dealerCity={d?.city} />
                     {/* ── Module pages (add one block per optional module below) ── */}
                     {d?.hasLocation && (
-                      <PageSeoEditor dealerId={dealerId!} tab="location" displayOptions={d?.displayOptions} pageLabel="Location" dealerName={d?.name} dealerCity={d?.city} />
+                      <PageSeoEditor dealerId={dealerId!} tab="location" displayOptions={d?.displayOptions} pageLabel="Véhicules à louer" dealerName={d?.name} dealerCity={d?.city} />
                     )}
                   </div>
                 </section>

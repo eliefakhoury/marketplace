@@ -2038,6 +2038,18 @@ export default function DealerPage() {
   })();
   const vehiculesColCount = Number(vehiculesColumns) || 3;
   const vehiculesLimit = vehiculesRows === '1' ? vehiculesColCount : vehiculesRows === '2' ? vehiculesColCount * 2 : vehiculesRows === '3' ? vehiculesColCount * 3 : null;
+  // Rental catalog has its own independent column/row settings
+  const louerColumns: string = ((disp as any).louerColumns ?? '3') === '1' ? '2' : ((disp as any).louerColumns ?? '3');
+  const louerRows:    string = (disp as any).louerRows ?? 'all';
+  const louerGridClass = (() => {
+    switch (louerColumns) {
+      case '2': return 'grid grid-cols-1 sm:grid-cols-2 gap-4';
+      case '3': return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4';
+      default:  return 'grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4';
+    }
+  })();
+  const louerColCount = Number(louerColumns) || 3;
+  const louerLimit = louerRows === '1' ? louerColCount : louerRows === '2' ? louerColCount * 2 : null;
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: t('Véhicules vérifiés'),    text: t('Tous nos véhicules sont inspectés avant mise en vente.') },
     { icon: 'CreditCard',  title: t('Financement disponible'), text: t('Des solutions adaptées à chaque budget.') },
@@ -3657,8 +3669,8 @@ export default function DealerPage() {
                 <p className="text-sm text-muted-foreground/70 mt-1">{t('Revenez bientôt ou contactez-nous directement.')}</p>
               </div>
             ) : (
-              <div className={vehiculesGridClass}>
-                {_rentalListings.map((l: any) => (
+              <div className={louerGridClass}>
+                {(louerLimit ? _rentalListings.slice(0, louerLimit) : _rentalListings).map((l: any) => (
                   <div key={l.id} style={_cardRadStyle} className="bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
                     {/* Photo */}
                     <div className="relative aspect-[4/3] bg-muted overflow-hidden">
