@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { useLocation } from 'wouter';
 import { useCreateListing, useGetSiteSetting, useInitiateMobileMoneyPayment, useGetMyDealer, customFetch } from '@workspace/api-client-react';
 import {
@@ -95,6 +95,30 @@ const PHOTO_SLOTS: { label: string; kind: SlotKind; hint: string }[] = [
   { label: 'Habitacle',          kind: 'interior',            hint: "Installez-vous sur la banquette arrière et photographiez le tableau de bord et l'habitacle avant pour montrer l'ensemble de l'intérieur." },
   { label: 'Intérieur avant',    kind: 'interior-front',      hint: "Ouvrez la portière avant. Depuis l'extérieur ou le seuil de porte, photographiez les sièges avant pour montrer leur état et leur finition." },
   { label: 'Intérieur arrière',  kind: 'interior-rear',       hint: "Ouvrez la porte arrière. Montrez la banquette entière — état du tissu ou cuir, espace aux jambes et propreté de la moquette." },
+];
+
+// ── Photo/Video Book templates ────────────────────────────────────────────────
+// Each template defines which slots to guide the seller through.
+// 'all' = use the full PHOTO_SLOTS list; [] = no slot restriction (libre).
+const ESSENTIEL_KINDS: SlotKind[] = ['quarter-front-right', 'rear', 'profile-left', 'engine', 'dashboard', 'interior'];
+const STANDARD_KINDS: SlotKind[]  = ['quarter-front-right', 'profile-right', 'quarter-rear-right', 'rear', 'quarter-rear-left', 'profile-left', 'front', 'engine', 'dashboard', 'interior'];
+
+export interface BookTemplate {
+  id: string;
+  name: string;
+  emoji: string;
+  desc: string;
+  /** Slot kinds to use, or 'all' for full PHOTO_SLOTS, or [] for free-form. */
+  kinds: SlotKind[] | 'all' | [];
+  /** Whether a video slot is shown. */
+  includeVideo: boolean;
+}
+
+const BOOK_TEMPLATES: BookTemplate[] = [
+  { id: 'libre',    name: 'Libre',        emoji: '📷', desc: 'Ajoutez vos photos librement, sans contrainte.',           kinds: [],           includeVideo: false },
+  { id: 'essentiel',name: 'Essentiel',    emoji: '⭐', desc: '6 clichés clés pour une annonce efficace.',                kinds: ESSENTIEL_KINDS, includeVideo: false },
+  { id: 'standard', name: 'Standard',     emoji: '✨', desc: '10 photos guidées, extérieur + intérieur.',               kinds: STANDARD_KINDS,  includeVideo: false },
+  { id: 'premium',  name: 'Premium 360°', emoji: '🏆', desc: 'Book professionnel complet avec vidéo 360° incluse.',     kinds: 'all',        includeVideo: true  },
 ];
 
 
@@ -1038,6 +1062,18 @@ export default function SellPage() {
   const [wizardSlot, setWizardSlot] = useState(0);
   const [hideNumberPlate, setHideNumberPlate] = useState(false);
   const [photoMode, setPhotoMode] = useState<'wizard' | 'grid'>('wizard');
+
+  // ── Book publication template ──────────────────────────────────────────────
+  const { data: bookEnabledData } = useGetSiteSetting('photo_book_enabled', { query: { retry: false } as any });
+  const bookTemplatesEnabled = (bookEnabledData as any)?.value !== 'false';
+  const [selectedBookTemplate, setSelectedBookTemplate] = useState<BookTemplate | null>(null);
+  // Resolved slot list from the chosen template (falls back to full PHOTO_SLOTS)
+  const activePhotoSlots: typeof PHOTO_SLOTS = useMemo(() => {
+    if (!bookTemplatesEnabled || !selectedBookTemplate) return PHOTO_SLOTS;
+    const { kinds } = selectedBookTemplate;
+    if (kinds === 'all' || (Array.isArray(kinds) && kinds.length === 0)) return PHOTO_SLOTS;
+    return (kinds as SlotKind[]).map(k => PHOTO_SLOTS.find(s => s.kind === k)).filter((s): s is typeof PHOTO_SLOTS[0] => !!s);
+  }, [selectedBookTemplate, bookTemplatesEnabled]);
 
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
@@ -2087,6 +2123,41 @@ export default function SellPage() {
         {/* ══ STEP 2 — PHOTOS & OPTIONS ════════════════════════════════ */}
         {step === 2 && (
           <>
+            {/* ── Book template picker (shown once per session, when feature is on) ── */}
+            {bookTemplatesEnabled && selectedBookTemplate === null && (
+              <SectionCard title="📚 Book de publication" subtitle="Choisissez le type de book qui correspond à votre annonce.">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {BOOK_TEMPLATES.map(tmpl => {
+                    const slotCount = tmpl.kinds === 'all' ? PHOTO_SLOTS.length : (tmpl.kinds as SlotKind[]).length;
+                    return (
+                      <button
+                        key={tmpl.id}
+                        type="button"
+                        onClick={() => { setSelectedBookTemplate(tmpl); setWizardSlot(0); setPhotoMode('wizard'); }}
+                        className="flex flex-col items-center gap-2.5 p-4 rounded-2xl border-2 border-border hover:border-accent hover:bg-accent/5 transition-all group text-center"
+                      >
+                        <span className="text-3xl">{tmpl.emoji}</span>
+                        <div>
+                          <p className="text-sm font-bold group-hover:text-accent transition-colors">{tmpl.name}</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">
+                            {tmpl.kinds.length === 0 ? 'Libre' : `${slotCount} photos`}{tmpl.includeVideo ? ' + vidéo' : ''}
+                          </p>
+                        </div>
+                        <p className="text-[10px] text-muted-foreground leading-snug">{tmpl.desc}</p>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedBookTemplate(BOOK_TEMPLATES[0])}
+                  className="mt-4 text-xs text-muted-foreground hover:text-foreground underline transition-colors"
+                >
+                  Continuer sans template
+                </button>
+              </SectionCard>
+            )}
+
             <SectionCard title="Photos & Vidéo" subtitle="Suivez le guide pour présenter votre véhicule sous son meilleur jour.">
               {/* ── Draft dismiss link ── */}
               {draftWasRestored && images.length > 0 && (
@@ -2102,10 +2173,10 @@ export default function SellPage() {
               )}
               {/* ── WIZARD MODE ── */}
               {photoMode === 'wizard' ? (() => {
-                const isVideoStep = wizardSlot === PHOTO_SLOTS.length;
-                const slot = !isVideoStep ? PHOTO_SLOTS[wizardSlot] : null;
+                const isVideoStep = wizardSlot === activePhotoSlots.length;
+                const slot = !isVideoStep ? activePhotoSlots[wizardSlot] : null;
                 const guideImg = slot ? SLOT_IMAGE[slot.kind] : null;
-                const totalSteps = PHOTO_SLOTS.length + 1;
+                const totalSteps = activePhotoSlots.length + 1;
                 const filledCount = images.length + (video ? 1 : 0);
                 return (
                   <div className="space-y-5">
@@ -2115,15 +2186,15 @@ export default function SellPage() {
                         <span className="text-xs text-gray-400">Étape {wizardSlot + 1} / {totalSteps}</span>
                       </div>
                       <div className="flex gap-0.5">
-                        {PHOTO_SLOTS.map((_, i) => (
+                        {activePhotoSlots.map((_, i) => (
                           <button key={i} type="button" onClick={() => setWizardSlot(i)}
                             className={`h-1.5 flex-1 rounded-full transition-colors ${
                               images[i] ? 'bg-accent' : i === wizardSlot ? 'bg-accent/40' : 'bg-gray-200 hover:bg-gray-300'
                             }`} />
                         ))}
-                        <button type="button" onClick={() => setWizardSlot(PHOTO_SLOTS.length)}
+                        <button type="button" onClick={() => setWizardSlot(activePhotoSlots.length)}
                           className={`h-1.5 flex-1 rounded-full transition-colors ${
-                            video ? 'bg-accent' : wizardSlot === PHOTO_SLOTS.length ? 'bg-accent/40' : 'bg-gray-200 hover:bg-gray-300'
+                            video ? 'bg-accent' : wizardSlot === activePhotoSlots.length ? 'bg-accent/40' : 'bg-gray-200 hover:bg-gray-300'
                           }`} />
                       </div>
                     </div>
@@ -2175,7 +2246,7 @@ export default function SellPage() {
                             <div className="absolute top-0 left-0 right-0 px-3 pt-3 pb-10 pointer-events-none">
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-gray-500 uppercase tracking-wide">
                                 <Camera className="w-3 h-3 text-gray-500" />
-                                {`Photo ${wizardSlot + 1} sur ${PHOTO_SLOTS.length}`}
+                                {`Photo ${wizardSlot + 1} sur ${activePhotoSlots.length}`}
                               </span>
                               <h3 className="text-base font-bold text-gray-900 mt-0.5 leading-tight">{slot.label}</h3>
                               <p className="text-xs text-gray-500 mt-0.5 leading-snug">{slot.hint}</p>
@@ -2286,7 +2357,7 @@ export default function SellPage() {
                           <button
                             type="button"
                             onClick={() => {
-                              if (wizardSlot >= PHOTO_SLOTS.length) {
+                              if (wizardSlot >= activePhotoSlots.length) {
                                 setPhotoMode('grid');
                               } else {
                                 setWizardSlot(s => s + 1);
@@ -2294,7 +2365,7 @@ export default function SellPage() {
                             }}
                             className="flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-lg bg-gray-100 hover:bg-gray-200 text-sm font-medium text-gray-700 transition-colors"
                           >
-                            {wizardSlot >= PHOTO_SLOTS.length
+                            {wizardSlot >= activePhotoSlots.length
                               ? 'Voir toutes les photos'
                               : <>{images.length > wizardSlot ? 'Suivant' : 'Passer'} <ChevronRight className="w-4 h-4" /></>}
                           </button>
@@ -2330,7 +2401,7 @@ export default function SellPage() {
                 >
                   <SortableContext items={images.map(img => img.id)} strategy={rectSortingStrategy}>
                     <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
-                      {PHOTO_SLOTS.map((slot, i) => {
+                      {activePhotoSlots.map((slot, i) => {
                         const img = images[i];
                         if (img) {
                           return (
@@ -2390,8 +2461,8 @@ export default function SellPage() {
                         );
                       })}
                       {/* Extra photos beyond the guide slots */}
-                      {images.slice(PHOTO_SLOTS.length).map((img, ei) => {
-                        const realIdx = PHOTO_SLOTS.length + ei;
+                      {images.slice(activePhotoSlots.length).map((img, ei) => {
+                        const realIdx = activePhotoSlots.length + ei;
                         return (
                           <SortablePhotoCard
                             key={img.id}

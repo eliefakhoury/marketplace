@@ -2064,6 +2064,17 @@ function ServicesPanel() {
     });
   }
 
+  // ── Photo book templates toggle ───────────────────────────────────────────────
+  const { data: photoBookData, refetch: refetchPhotoBook } = useGetSiteSetting('photo_book_enabled', { query: { retry: false } as any });
+  const photoBookOn = (photoBookData as any)?.value !== 'false';
+  function togglePhotoBook() {
+    const next = !photoBookOn;
+    saveSetting.mutate({ params: { key: 'photo_book_enabled' }, data: { value: String(next) } } as any, {
+      onSuccess: () => { refetchPhotoBook(); toast({ title: next ? '✓ Templates de book activés' : '✓ Templates de book désactivés' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
   // ── VIN lookup enabled toggle ─────────────────────────────────────────────────
   const { data: vinLookupData, refetch: refetchVinLookup } = useGetSiteSetting('vin_lookup_enabled', { query: { retry: false } as any });
   const vinLookupOn = (vinLookupData as any)?.value !== 'false';
@@ -2290,6 +2301,23 @@ function ServicesPanel() {
           <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${vinLookupOn ? 'translate-x-6' : 'translate-x-1'}`} />
         </button>
         <p className="text-sm font-medium">{vinLookupOn ? <span className="text-emerald-600">Activé</span> : <span className="text-gray-400">Désactivé</span>}</p>
+      </div>
+
+      {/* Photo book templates toggle */}
+      <div className="flex items-center gap-4 pt-6 border-t">
+        <div className="flex-1">
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            📚 Templates de book de publication
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Quand activé, les vendeurs choisissent un template (Libre, Essentiel, Standard, Premium 360°) avant de photographier leur véhicule. Chaque template guide les clichés à prendre.
+          </p>
+        </div>
+        <button type="button" onClick={togglePhotoBook} disabled={saveSetting.isPending}
+          className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 ${photoBookOn ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+          <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${photoBookOn ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+        <p className="text-sm font-medium">{photoBookOn ? <span className="text-emerald-600">Activé</span> : <span className="text-gray-400">Désactivé</span>}</p>
       </div>
 
       {/* Concierge min price */}

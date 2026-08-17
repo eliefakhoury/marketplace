@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation, useSearch } from 'wouter';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -12062,6 +12062,15 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
 }
 
 
+// ── Book publication templates (dealer version — no SlotKind dependency) ─────
+const DEALER_BOOK_TEMPLATES = [
+  { id: 'libre',     name: 'Libre',        emoji: '📷', desc: 'Ajoutez vos photos librement, sans contrainte.', slots: null as string[] | null },
+  { id: 'essentiel', name: 'Essentiel',    emoji: '⭐', desc: '6 clichés clés pour une annonce efficace.',      slots: ['3/4 avant droit', 'Vue arrière', 'Profil gauche', 'Moteur', 'Tableau de bord', 'Habitacle'] },
+  { id: 'standard',  name: 'Standard',     emoji: '✨', desc: '10 photos guidées, ext. + int.',                 slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', '3/4 arrière gauche', 'Profil gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle'] },
+  { id: 'premium',   name: 'Premium 360°', emoji: '🏆', desc: 'Book pro complet — 14 photos + vidéo.',          slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', 'Coffre', '3/4 arrière gauche', 'Profil gauche', '3/4 avant gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle', 'Intérieur avant', 'Intérieur arrière'] },
+] as const;
+type DealerBookTemplate = typeof DEALER_BOOK_TEMPLATES[number];
+
 // ── Internal deposit dialog — create a dealership listing without leaving the pro space ──
 function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerId: number; listing?: any; onClose: () => void; onCreated: () => void }) {
   const { toast } = useToast();
@@ -12130,6 +12139,42 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
   );
   const [submitting, setSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const slotInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+
+  // ── Book template ──────────────────────────────────────────────────────────
+  const [selectedBookTemplate, setSelectedBookTemplate] = useState<DealerBookTemplate | null>(
+    // In edit mode we skip the picker and default to Libre (existing photos)
+    isEdit ? DEALER_BOOK_TEMPLATES[0] : null,
+  );
+  const templateSlots: string[] | null = useMemo(() =>
+    selectedBookTemplate?.slots ? [...selectedBookTemplate.slots] : null, [selectedBookTemplate]);
+
+  const handleSlotFile = async (slotIndex: number, files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const file = files[0];
+    const token = localStorage.getItem('automoto_token') ?? '';
+    // Insert/replace at the given slot index
+    const entry = { file, previewUrl: URL.createObjectURL(file), objectPath: null as string | null, status: 'uploading' as const };
+    setPhotos(p => {
+      const next = [...p];
+      next[slotIndex] = entry;
+      return next;
+    });
+    try {
+      const r = await fetch('/api/storage/uploads/request-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ name: file.name, size: file.size, contentType: file.type || 'application/octet-stream' }),
+      });
+      if (!r.ok) throw new Error();
+      const { uploadURL, objectPath } = await r.json();
+      await fetch(uploadURL, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } });
+      setPhotos(p => p.map((x, i) => i === slotIndex ? { ...x, objectPath, status: 'done' } : x));
+    } catch {
+      setPhotos(p => p.map((x, i) => i === slotIndex ? { ...x, status: 'error' } : x));
+      toast({ title: "Échec de l'upload", variant: 'destructive' });
+    }
+  };
 
   const handleFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -12455,25 +12500,137 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
             </div>
           </div>
 
+          {/* ── Book template picker ─────────────────────────────────────────── */}
+          {!isEdit && selectedBookTemplate === null && (
+            <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">📚 Template de book photos</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {DEALER_BOOK_TEMPLATES.map(tmpl => (
+                  <button
+                    key={tmpl.id}
+                    type="button"
+                    onClick={() => setSelectedBookTemplate(tmpl)}
+                    className="flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 border-border hover:border-accent hover:bg-accent/5 transition-all group text-center"
+                  >
+                    <span className="text-2xl">{tmpl.emoji}</span>
+                    <p className="text-xs font-bold group-hover:text-accent transition-colors">{tmpl.name}</p>
+                    <p className="text-[10px] text-muted-foreground leading-snug">{tmpl.slots ? `${tmpl.slots.length} photos` : 'Libre'}</p>
+                  </button>
+                ))}
+              </div>
+              <button type="button" onClick={() => setSelectedBookTemplate(DEALER_BOOK_TEMPLATES[0])}
+                className="text-xs text-muted-foreground hover:text-foreground underline transition-colors">
+                Continuer sans template
+              </button>
+            </div>
+          )}
+
           {/* Photos */}
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Photos</label>
-            <div className="mt-1 flex flex-wrap gap-2">
-              {photos.map((p, i) => (
-                <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border">
-                  <img src={p.previewUrl} className={`w-full h-full object-cover ${p.status === 'error' ? 'opacity-30' : ''}`} />
-                  {p.status === 'uploading' && <div className="absolute inset-0 flex items-center justify-center bg-black/30"><Loader2 className="w-4 h-4 text-white animate-spin" /></div>}
-                  <button onClick={() => setPhotos(ph => ph.filter((_, j) => j !== i))}
-                    className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
-                </div>
-              ))}
-              <button onClick={() => fileInputRef.current?.click()}
-                className="w-20 h-20 rounded-lg border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors">
-                <Plus className="w-5 h-5" />
-              </button>
-              <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden"
-                onChange={e => { handleFiles(e.target.files); e.currentTarget.value = ''; }} />
+            <div className="flex items-center justify-between mb-1">
+              <label className="text-xs font-medium text-muted-foreground">Photos</label>
+              {selectedBookTemplate && selectedBookTemplate.id !== 'libre' && (
+                <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                  {selectedBookTemplate.emoji} {selectedBookTemplate.name}
+                  <button type="button" onClick={() => setSelectedBookTemplate(null)}
+                    className="ml-1 underline hover:text-foreground transition-colors">Changer</button>
+                </span>
+              )}
             </div>
+
+            {/* Template slot grid */}
+            {templateSlots ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                  {templateSlots.map((slotLabel, i) => {
+                    const p = photos[i];
+                    return (
+                      <div key={i} className="relative">
+                        <input
+                          ref={el => { slotInputRefs.current[i] = el; }}
+                          type="file" accept="image/*" className="hidden"
+                          onChange={e => { handleSlotFile(i, e.target.files); e.currentTarget.value = ''; }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => slotInputRefs.current[i]?.click()}
+                          className={`w-full aspect-square rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-0.5 transition-colors overflow-hidden relative group ${
+                            p ? (p.status === 'error' ? 'border-red-300 bg-red-50' : 'border-accent/40 bg-accent/5') : 'border-border hover:border-accent hover:bg-muted'
+                          }`}
+                        >
+                          {p ? (
+                            <>
+                              <img src={p.previewUrl} className="absolute inset-0 w-full h-full object-cover rounded-lg" />
+                              {p.status === 'uploading' && (
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/40 rounded-lg">
+                                  <Loader2 className="w-4 h-4 text-white animate-spin" />
+                                </div>
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <Camera className="w-4 h-4 text-muted-foreground group-hover:text-accent transition-colors" />
+                            </>
+                          )}
+                        </button>
+                        <p className="text-[9px] text-center text-muted-foreground mt-0.5 leading-tight truncate px-0.5">{slotLabel}</p>
+                        {p && (
+                          <button
+                            type="button"
+                            onClick={() => setPhotos(ph => { const next = [...ph]; next[i] = undefined as any; return next.filter(Boolean); })}
+                            className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5 z-10"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Extra photos beyond template slots */}
+                {(photos.length > templateSlots.length || true) && (
+                  <div>
+                    <p className="text-[10px] text-muted-foreground mb-1.5">Photos supplémentaires</p>
+                    <div className="flex flex-wrap gap-2">
+                      {photos.slice(templateSlots.length).map((p, ei) => {
+                        const realIdx = templateSlots.length + ei;
+                        return (
+                          <div key={realIdx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-border">
+                            <img src={p.previewUrl} className={`w-full h-full object-cover ${p.status === 'error' ? 'opacity-30' : ''}`} />
+                            {p.status === 'uploading' && <div className="absolute inset-0 flex items-center justify-center bg-black/30"><Loader2 className="w-3 h-3 text-white animate-spin" /></div>}
+                            <button onClick={() => setPhotos(ph => ph.filter((_, j) => j !== realIdx))}
+                              className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5"><X className="w-2.5 h-2.5" /></button>
+                          </div>
+                        );
+                      })}
+                      <button onClick={() => fileInputRef.current?.click()}
+                        className="w-16 h-16 rounded-lg border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors">
+                        <Plus className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* Libre / no template — plain grid */
+              <div className="flex flex-wrap gap-2">
+                {photos.map((p, i) => (
+                  <div key={i} className="relative w-20 h-20 rounded-lg overflow-hidden border border-border">
+                    <img src={p.previewUrl} className={`w-full h-full object-cover ${p.status === 'error' ? 'opacity-30' : ''}`} />
+                    {p.status === 'uploading' && <div className="absolute inset-0 flex items-center justify-center bg-black/30"><Loader2 className="w-4 h-4 text-white animate-spin" /></div>}
+                    <button onClick={() => setPhotos(ph => ph.filter((_, j) => j !== i))}
+                      className="absolute top-0.5 right-0.5 bg-black/60 text-white rounded-full p-0.5"><X className="w-3 h-3" /></button>
+                  </div>
+                ))}
+                <button onClick={() => fileInputRef.current?.click()}
+                  className="w-20 h-20 rounded-lg border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:bg-muted transition-colors">
+                  <Plus className="w-5 h-5" />
+                </button>
+              </div>
+            )}
+            <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden"
+              onChange={e => { handleFiles(e.target.files); e.currentTarget.value = ''; }} />
           </div>
         </div>
         <div className="flex items-center justify-end gap-2 p-5 border-t border-border flex-shrink-0">
