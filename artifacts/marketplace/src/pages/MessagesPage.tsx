@@ -76,9 +76,12 @@ export default function MessagesPage() {
   const messagesRef  = useRef<HTMLDivElement>(null);
   const inputRef     = useRef<HTMLTextAreaElement>(null);
 
-  // Only personal conversations (listing has no dealerId) appear in this inbox.
-  // Dealer conversations live in the dealer portal's Conversations tab.
-  const personalConvs = (conversations as any[]).filter((c: any) => !c.listing?.dealerId);
+  // Dealer conversations are hidden here only for the SELLER side (the dealer
+  // portal has its own Conversations tab). Buyers must always see all of their
+  // conversations, including those about dealer listings.
+  const personalConvs = (conversations as any[]).filter(
+    (c: any) => !(c.listing?.dealerId && c.sellerId === user?.id),
+  );
 
   const activeConv = personalConvs.find((c: any) => c.id === activeId);
 
