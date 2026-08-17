@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Book de publication — Aperçu</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f4f5f7; color: #111; display: flex; flex-direction: column; align-items: center; padding: 32px 16px; gap: 32px; }
+  .page-title { font-size: 13px; color: #6b7280; letter-spacing: .05em; text-transform: uppercase; font-weight: 600; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 20px; width: 100%; max-width: 560px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .card-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
+  .card-sub { font-size: 12px; color: #6b7280; margin-bottom: 16px; }
+  .templates { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .tmpl { border: 2px solid #e5e7eb; border-radius: 14px; padding: 14px 8px; text-align: center; cursor: pointer; transition: all .15s; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .tmpl:hover, .tmpl.active { border-color: #f5a623; background: #fffbf0; }
+  .tmpl .emoji { font-size: 28px; }
+  .tmpl .name { font-size: 12px; font-weight: 700; color: #111; }
+  .tmpl .count { font-size: 10px; color: #6b7280; }
+  .tmpl .desc { font-size: 10px; color: #9ca3af; line-height: 1.4; }
+  .skip { font-size: 11px; color: #9ca3af; text-decoration: underline; cursor: pointer; margin-top: 12px; display: inline-block; }
+
+  /* slot grid section */
+  .section-label { font-size: 11px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; }
+  .section-label .badge { font-size: 10px; color: #9ca3af; font-weight: 400; text-transform: none; letter-spacing: 0; }
+  .badge a { text-decoration: underline; cursor: pointer; }
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .slot { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .slot-box { width: 100%; aspect-ratio: 1; border: 2px dashed #d1d5db; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #f9fafb; cursor: pointer; transition: all .15s; position: relative; overflow: hidden; }
+  .slot-box:hover { border-color: #f5a623; background: #fffbf0; }
+  .slot-box.filled { border: 2px solid rgba(245,166,35,.4); background: rgba(245,166,35,.05); }
+  .slot-box img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; }
+  .slot-box .cam { color: #9ca3af; font-size: 16px; }
+  .slot-box .x-btn { position: absolute; top: 2px; right: 2px; background: rgba(0,0,0,.6); color: #fff; border: none; border-radius: 50%; width: 16px; height: 16px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 9px; }
+  .slot-name { font-size: 9px; color: #6b7280; text-align: center; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; width: 100%; }
+
+  .extras-label { font-size: 10px; color: #9ca3af; margin: 12px 0 6px; }
+  .extras { display: flex; flex-wrap: wrap; gap: 8px; }
+  .extra-thumb { width: 56px; height: 56px; border-radius: 8px; border: 2px dashed #d1d5db; display: flex; align-items: center; justify-content: center; color: #9ca3af; cursor: pointer; font-size: 20px; transition: all .15s; background: #f9fafb; }
+  .extra-thumb:hover { border-color: #f5a623; background: #fffbf0; }
+
+  .step-badge { background: #f3f4f6; border-radius: 8px; padding: 4px 10px; font-size: 11px; color: #6b7280; display: inline-flex; align-items: center; gap: 6px; }
+  .progress { display: flex; gap: 3px; margin: 10px 0 4px; }
+  .pip { height: 6px; flex: 1; border-radius: 99px; background: #e5e7eb; }
+  .pip.done { background: #f5a623; }
+  .pip.active { background: rgba(245,166,35,.4); }
+
+  .divider { width: 100%; max-width: 560px; text-align: center; font-size: 11px; color: #9ca3af; position: relative; }
+  .divider::before { content: ''; position: absolute; left: 0; top: 50%; width: 100%; height: 1px; background: #e5e7eb; z-index: 0; }
+  .divider span { position: relative; z-index: 1; background: #f4f5f7; padding: 0 12px; }
+
+  /* photo hints */
+  .slot-box[title]:hover::after { content: attr(title); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.8); color: #fff; font-size: 9px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 10; }
+</style>
+</head>
+<body>
+
+<p class="page-title">📚 Book de publication — Aperçu des états</p>
+
+<!-- STATE 1: Template picker -->
+<div class="card">
+  <p class="card-title">État 1 — Sélection du template</p>
+  <p class="card-sub">Affiché à l'étape Photos, avant tout upload.</p>
+
+  <div style="background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:16px;margin-bottom:16px;">
+    <p style="font-size:11px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px;">📚 Template de book photos</p>
+    <div class="templates">
+      <div class="tmpl">
+        <span class="emoji">📷</span>
+        <span class="name">Libre</span>
+        <span class="count">Libre</span>
+        <span class="desc">Sans contrainte</span>
+      </div>
+      <div class="tmpl active">
+        <span class="emoji">⭐</span>
+        <span class="name">Essentiel</span>
+        <span class="count">6 photos</span>
+        <span class="desc">6 clichés clés</span>
+      </div>
+      <div class="tmpl">
+        <span class="emoji">✨</span>
+        <span class="name">Standard</span>
+        <span class="count">10 photos</span>
+        <span class="desc">Ext. + int.</span>
+      </div>
+      <div class="tmpl">
+        <span class="emoji">🏆</span>
+        <span class="name">Premium 360°</span>
+        <span class="count">14 + vidéo</span>
+        <span class="desc">Book pro</span>
+      </div>
+    </div>
+    <span class="skip">Continuer sans template</span>
+  </div>
+</div>
+
+<div class="divider"><span>↓ Après sélection de "Essentiel"</span></div>
+
+<!-- STATE 2: Slot grid (Essentiel — 6 slots) -->
+<div class="card">
+  <p class="card-title">État 2 — Slots guidés (template Essentiel)</p>
+  <p class="card-sub">Chaque zone correspond à une prise de vue précise. La 3ème photo a déjà été uploadée.</p>
+
+  <div class="section-label">
+    Photos
+    <span class="badge">⭐ Essentiel · <a>Changer</a></span>
+  </div>
+
+  <div class="slots">
+    <!-- Slot 1: empty -->
+    <div class="slot">
+      <div class="slot-box" title="À 45° avant droit — capot + phare + roue">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">3/4 avant droit</span>
+    </div>
+    <!-- Slot 2: empty -->
+    <div class="slot">
+      <div class="slot-box" title="Face arrière, centré à 3 m">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Vue arrière</span>
+    </div>
+    <!-- Slot 3: filled -->
+    <div class="slot">
+      <div class="slot-box filled">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%2310b981'/%3E%3Ctext x='50' y='60' font-size='32' text-anchor='middle' fill='white'%3E🚗%3C/text%3E%3C/svg%3E" />
+        <button class="x-btn">✕</button>
+      </div>
+      <span class="slot-name">Profil gauche</span>
+    </div>
+    <!-- Slot 4: empty -->
+    <div class="slot">
+      <div class="slot-box" title="Capot ouvert — compartiment moteur complet">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Moteur</span>
+    </div>
+    <!-- Slot 5: empty -->
+    <div class="slot">
+      <div class="slot-box" title="Depuis le siège conducteur — tableau de bord complet">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Tableau de bord</span>
+    </div>
+    <!-- Slot 6: empty -->
+    <div class="slot">
+      <div class="slot-box" title="Depuis la banquette arrière — vue habitacle avant">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Habitacle</span>
+    </div>
+  </div>
+
+  <p class="extras-label">Photos supplémentaires</p>
+  <div class="extras">
+    <div class="extra-thumb">＋</div>
+  </div>
+</div>
+
+<div class="divider"><span>↓ Sur la fiche de vente publique (wizard step-by-step)</span></div>
+
+<!-- STATE 3: Sell wizard (SellPage — Standard template) -->
+<div class="card">
+  <p class="card-title">État 3 — Wizard guidé (SellPage, template Standard)</p>
+  <p class="card-sub">Le vendeur avance photo par photo avec un guide visuel et un conseil de cadrage.</p>
+
+  <div style="margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;">
+    <span class="step-badge">📷 Étape 3 / 11 · ✨ Standard</span>
+    <span style="font-size:10px;color:#9ca3af;">3/10 photos</span>
+  </div>
+  <div class="progress">
+    <div class="pip done"></div>
+    <div class="pip done"></div>
+    <div class="pip active"></div>
+    <div class="pip"></div><div class="pip"></div><div class="pip"></div>
+    <div class="pip"></div><div class="pip"></div><div class="pip"></div>
+    <div class="pip"></div><div class="pip"></div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;">
+    <!-- Left: guide image placeholder -->
+    <div style="aspect-ratio:1;background:linear-gradient(135deg,#e5e7eb,#d1d5db);border-radius:14px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:12px;position:relative;overflow:hidden;">
+      <div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:64px;opacity:.3;">🚙</div>
+      <span style="position:relative;font-size:9px;font-weight:700;color:#6b7280;text-transform:uppercase;letter-spacing:.04em;">📷 Photo 3 sur 10</span>
+      <strong style="position:relative;font-size:15px;color:#111;line-height:1.2;margin-top:2px;">3/4 arrière droit</strong>
+      <p style="position:relative;font-size:10px;color:#4b5563;margin-top:3px;line-height:1.35;">À environ 3 m, à 45° arrière droit. Feu arrière, coffre et roue arrière droite doivent être nets.</p>
+    </div>
+    <!-- Right: upload buttons -->
+    <div style="aspect-ratio:1;display:flex;flex-direction:column;gap:8px;">
+      <div style="flex:1;border:2px dashed #d1d5db;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#f9fafb;cursor:pointer;">
+        <div style="width:40px;height:40px;background:#e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;">📷</div>
+        <span style="font-size:11px;font-weight:500;color:#6b7280;">Prendre une photo</span>
+      </div>
+      <div style="flex:1;border:2px dashed #d1d5db;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:#f9fafb;cursor:pointer;">
+        <div style="width:40px;height:40px;background:#e5e7eb;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;">🖼️</div>
+        <span style="font-size:11px;font-weight:500;color:#6b7280;">Choisir depuis la galerie</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="divider"><span>↓ Vue grille (tous les slots à la fois)</span></div>
+
+<!-- STATE 4: Grid overview -->
+<div class="card">
+  <p class="card-title">État 4 — Vue grille complète (Premium 360° — 14 slots)</p>
+  <p class="card-sub">Vue d'ensemble de toutes les cases. Cases vertes = uploadées, grises = vides.</p>
+
+  <div class="slots" style="grid-template-columns:repeat(5,1fr);gap:6px;">
+    
+    <div class="slot">
+      <div class="slot-box filled" style="">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%2310b981'/%3E%3Ctext x='50' y='60' font-size='28' text-anchor='middle' fill='white'%3E✓%3C/text%3E%3C/svg%3E" /><button class="x-btn">✕</button>
+      </div>
+      <span class="slot-name">3/4 av. D</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box filled" style="">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%23059669'/%3E%3Ctext x='50' y='60' font-size='28' text-anchor='middle' fill='white'%3E✓%3C/text%3E%3C/svg%3E" /><button class="x-btn">✕</button>
+      </div>
+      <span class="slot-name">Profil D</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box filled" style="">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%23047857'/%3E%3Ctext x='50' y='60' font-size='28' text-anchor='middle' fill='white'%3E✓%3C/text%3E%3C/svg%3E" /><button class="x-btn">✕</button>
+      </div>
+      <span class="slot-name">3/4 arr. D</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box filled" style="">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%23065f46'/%3E%3Ctext x='50' y='60' font-size='28' text-anchor='middle' fill='white'%3E✓%3C/text%3E%3C/svg%3E" /><button class="x-btn">✕</button>
+      </div>
+      <span class="slot-name">Vue arr.</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box filled" style="">
+        <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100'%3E%3Crect width='100' height='100' fill='%23064e3b'/%3E%3Ctext x='50' y='60' font-size='28' text-anchor='middle' fill='white'%3E✓%3C/text%3E%3C/svg%3E" /><button class="x-btn">✕</button>
+      </div>
+      <span class="slot-name">Coffre</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">3/4 arr. G</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Profil G</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">3/4 av. G</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Vue de face</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Moteur</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Tableau B.</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Habitacle</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Int. avant</span>
+    </div>
+    <div class="slot">
+      <div class="slot-box" style="">
+        <span class="cam">📷</span>
+      </div>
+      <span class="slot-name">Int. arrière</span>
+    </div>
+    <!-- Video slot -->
+    <div class="slot">
+      <div class="slot-box" style="border-color:#9ca3af;">
+        <span style="font-size:18px;">🎥</span>
+      </div>
+      <span class="slot-name">Vidéo 360°</span>
+    </div>
+  </div>
+  <p style="font-size:11px;color:#9ca3af;margin-top:10px;display:flex;align-items:center;gap:4px;">⠿ Glissez pour réorganiser</p>
+</div>
+
+</body>
+</html>

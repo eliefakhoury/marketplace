@@ -1,0 +1,9 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "nmd_4RNTRi7g1rI1PGwWv"
+uri = "file://attached_assets/book_template_preview.html"
+type = "text"
+title = "Book de publication — Aperçu des 4 états"
+description = "Montre le sélecteur de template, la grille de slots guidés, le wizard étape par étape, et la vue grille complète (Premium 360°)."
