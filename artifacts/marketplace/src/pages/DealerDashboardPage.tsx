@@ -11547,7 +11547,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
   const [staff, setStaff] = useState<any[]>([]);
   const [loadingStaff, setLoadingStaff] = useState(true);
   const [phone, setPhone] = useState('');
-  const [role, setRole] = useState<'seller' | 'manager' | 'general' | 'admin' | 'forecourt' | 'demarcheur'>('seller');
+  const [role, setRole] = useState<'seller' | 'manager' | 'general' | 'admin' | 'forecourt' | 'demarcheur' | 'driver'>('seller');
   const [branch, setBranch] = useState('');
   const [otpStep, setOtpStep] = useState(false);   // true = code sent, waiting for OTP entry
   const [otpCode, setOtpCode] = useState('');
@@ -12001,6 +12001,9 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
             <option value="admin">Staff administratif</option>
             <option value="forecourt">Staff de parc</option>
             <option value="demarcheur">Démarcheur</option>
+            {dealerForBranches?.hasLocation && (
+              <option value="driver">🚗 Chauffeur</option>
+            )}
           </select>
         </div>
         {branches.length > 0 && (

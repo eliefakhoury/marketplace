@@ -1964,7 +1964,7 @@ components:
           type: number
         role:
           type: string
-          enum: [seller, manager, general, admin, forecourt]
+          enum: [seller, manager, general, admin, forecourt, demarcheur, driver]
 
     ProAccessResult:
       type: object
@@ -2588,7 +2588,7 @@ components:
           description: Phone number of the user to add as staff
         role:
           type: string
-          enum: [seller, manager, general, admin, forecourt]
+          enum: [seller, manager, general, admin, forecourt, demarcheur, driver]
 
     DealerStaffMember:
       type: object
@@ -2602,7 +2602,7 @@ components:
           type: number
         role:
           type: string
-          enum: [seller, manager, general, admin, forecourt]
+          enum: [seller, manager, general, admin, forecourt, demarcheur, driver]
         user:
           $ref: "#/components/schemas/User"
 
