@@ -673,7 +673,6 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                       <th className="px-4 py-2.5 font-semibold">Plaque</th>
                       <th className="px-4 py-2.5 font-semibold">Véhicule</th>
                       <th className="px-4 py-2.5 font-semibold text-right">Km</th>
-                      <th className="px-4 py-2.5 font-semibold text-right">Prix vente</th>
                       <th className="px-4 py-2.5 font-semibold">Statut</th>
                       <th className="px-2 py-2.5" />
                     </tr>
@@ -689,7 +688,6 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                         <td className="px-4 py-2.5 text-right whitespace-nowrap text-muted-foreground">
                           {i.mileage != null ? new Intl.NumberFormat('fr-FR').format(i.mileage) : '—'}
                         </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">{i.price != null ? fmtXof(i.price) : '—'}</td>
                         <td className="px-4 py-2.5">
                           <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>
                         </td>
