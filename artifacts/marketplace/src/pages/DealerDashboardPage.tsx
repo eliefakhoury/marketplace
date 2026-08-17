@@ -17404,6 +17404,7 @@ export default function DealerDashboardPage() {
                     </div>
                   </div>
                   <div className="px-6 py-4 space-y-1">
+                    {/* ── Core pages (always present) ── */}
                     <PageSeoEditor dealerId={dealerId!} tab="annonces" displayOptions={d?.displayOptions} pageLabel="Home" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="vehicules" displayOptions={d?.displayOptions} pageLabel="Nos véhicules" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="apropos" displayOptions={d?.displayOptions} pageLabel="À propos" dealerName={d?.name} dealerCity={d?.city} />
@@ -17411,6 +17412,10 @@ export default function DealerDashboardPage() {
                     <PageSeoEditor dealerId={dealerId!} tab="avis" displayOptions={d?.displayOptions} pageLabel="Avis" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="blog" displayOptions={d?.displayOptions} pageLabel="Blog" dealerName={d?.name} dealerCity={d?.city} />
                     <PageSeoEditor dealerId={dealerId!} tab="guide" displayOptions={d?.displayOptions} pageLabel="Guide" dealerName={d?.name} dealerCity={d?.city} />
+                    {/* ── Module pages (add one block per optional module below) ── */}
+                    {d?.hasLocation && (
+                      <PageSeoEditor dealerId={dealerId!} tab="location" displayOptions={d?.displayOptions} pageLabel="Location" dealerName={d?.name} dealerCity={d?.city} />
+                    )}
                   </div>
                 </section>
               </>
