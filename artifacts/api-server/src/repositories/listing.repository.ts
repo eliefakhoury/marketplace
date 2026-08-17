@@ -62,6 +62,8 @@ export interface ListingFilters {
   doors?:        number;
   /** Type de carrosserie (berline, suv, hatchback, break, cabriolet, coupe, monospace, pick-up, utilitaire) */
   bodyType?:     string;
+  /** Rental amenity keys that must all appear in rental_amenities JSON (e.g. ["gps","insurance"]) */
+  amenities?: string[];
   /** Type d'annonce: 'sale' | 'rental' | 'both' */
   listingType?:  string;
 }
@@ -217,6 +219,10 @@ export async function browseListings(
     filters.doors        ? eq(listingsTable.doors,        filters.doors)                   : undefined,
     filters.bodyType     ? eq(listingsTable.bodyType,     filters.bodyType)                : undefined,
     filters.listingType  ? eq(listingsTable.listingType, filters.listingType)                : undefined,
+    // Rental amenity containment — each selected amenity must appear in the JSON array string
+    ...(filters.amenities && filters.amenities.length > 0
+      ? filters.amenities.map(am => sql`${listingsTable.rentalAmenities} LIKE ${'%"' + am + '"%'}`)
+      : []),
     filters.search
       ? sql`(${listingsTable.title} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.make} ILIKE ${'%' + filters.search + '%'} OR ${listingsTable.model} ILIKE ${'%' + filters.search + '%'})`
       : undefined,

@@ -595,6 +595,13 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                               <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>
                             </td>
                             <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                              {/* Photo count badge */}
+                              {(() => {
+                                const photoCount = (() => { try { const a = i.rentalImages ? JSON.parse(i.rentalImages) : []; return Array.isArray(a) ? a.length : 0; } catch { return 0; } })();
+                                return photoCount === 0
+                                  ? <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground/50 mr-1" title="Aucune photo"><ImageIcon className="w-3 h-3" /></span>
+                                  : <span className={`inline-flex items-center gap-0.5 text-[10px] font-semibold mr-1.5 ${photoCount >= 5 ? 'text-emerald-600' : 'text-amber-500'}`} title={`${photoCount} photo${photoCount > 1 ? 's' : ''}`}><ImageIcon className="w-3 h-3" />{photoCount}</span>;
+                              })()}
                               <button type="button"
                                 onClick={() => isEditing ? setEditingRentalDetailsId(null) : startEditRentalDetails(i)}
                                 className={`p-1 rounded mr-1 ${isEditing ? 'text-blue-600 bg-blue-100' : 'text-muted-foreground hover:text-blue-600 hover:bg-blue-50'}`}

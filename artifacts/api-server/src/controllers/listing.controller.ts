@@ -151,6 +151,13 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
   const doors       = q.doors       ? parseIntQuery(q.doors as string, 2, 5) || undefined : undefined;
   const bodyType    = q.bodyType    ? (q.bodyType    as string) : undefined;
   const listingType = q.listingType ? (q.listingType as string) : undefined;
+  // Amenity filter: comma-separated string "gps,insurance" or repeated ?amenities[]=gps&amenities[]=insurance
+  const amenitiesRaw = q.amenities
+    ? (Array.isArray(q.amenities) ? (q.amenities as string[]).join(',') : (q.amenities as string))
+    : '';
+  const amenities = amenitiesRaw
+    ? amenitiesRaw.split(',').map(s => s.trim()).filter(s => /^[a-z_]+$/.test(s))
+    : undefined;
 
   const excludeUserIds = await resolveBlockedUserIds(req);
 
@@ -176,6 +183,7 @@ export async function handleBrowseListings(req: Request, res: Response): Promise
       doors,
       bodyType,
       listingType,
+      amenities,
       search:      q.q           as string | undefined,
     },
     sort,

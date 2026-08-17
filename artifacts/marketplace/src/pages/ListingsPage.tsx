@@ -223,6 +223,7 @@ export default function ListingsPage() {
     doors:       searchParams.get('doors')       || '',
     bodyType:    searchParams.get('bodyType')    || '',
     listingType: searchParams.get('listingType') || '',
+    amenities:   searchParams.get('amenities')   || '',
   });
   const [searchInput, setSearchInput] = useState(searchParams.get('q') || '');
   const [page, setPage] = useState(1);
@@ -255,6 +256,7 @@ export default function ListingsPage() {
       doors:       sp.get('doors')       || '',
       bodyType:    sp.get('bodyType')    || '',
       listingType: sp.get('listingType') || '',
+      amenities:   sp.get('amenities')   || '',
     });
     setSearchInput(sp.get('q') || '');
     setPage(1);
@@ -278,7 +280,7 @@ export default function ListingsPage() {
   };
 
   const resetAll = () => {
-    setFilters({ vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', city:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'', bodyType:'', listingType:'' });
+    setFilters(prev => ({ ...prev, vehicleType:'', make:'', model:'', condition:'', fuelType:'', minPrice:'', maxPrice:'', minYear:'', maxYear:'', location:'', city:'', sort:'', q:'', sellerId:'', maxMileage:'', transmission:'', color:'', firstOwner:'', hasWarranty:'', doors:'', bodyType:'', listingType:'', amenities:'' }));
     setSearchInput('');
     setPage(1);
   };
@@ -305,6 +307,7 @@ export default function ListingsPage() {
     doors:       filters.doors ? Number(filters.doors) : undefined,
     bodyType:    filters.bodyType || undefined,
     listingType: filters.listingType || undefined,
+    amenities:   filters.amenities  || undefined,
     page,
     limit:       24,
   } as any);
@@ -654,6 +657,37 @@ export default function ListingsPage() {
                 })}
               </div>
             </div>
+
+            {/* Options de location — visible when rental filter is active (or no type filter) */}
+            {(filters.listingType === 'rental' || !filters.listingType) && (
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold uppercase text-muted-foreground tracking-wide">Options de location</label>
+                <div className="flex flex-col gap-1.5">
+                  {([
+                    { key: 'driver',       label: '👤 Avec chauffeur' },
+                    { key: 'gps',          label: '📍 GPS / Navigation' },
+                    { key: 'insurance',    label: '🛡 Assurance incluse' },
+                    { key: 'unlimited_km', label: '♾ Km illimité' },
+                    { key: 'ac',           label: '❄ Climatisation' },
+                    { key: 'fuel',         label: '⛽ Carburant inclus' },
+                  ] as const).map(({ key, label }) => {
+                    const active = (filters.amenities || '').split(',').filter(Boolean).includes(key);
+                    return (
+                      <label key={key} className="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" checked={active}
+                          onChange={e => {
+                            const cur = (filters.amenities || '').split(',').filter(Boolean);
+                            const next = e.target.checked ? [...cur, key] : cur.filter((k: string) => k !== key);
+                            setFilters(f => ({ ...f, amenities: next.join(',') }));
+                          }}
+                          className="rounded border-border text-primary" />
+                        <span className="text-sm">{label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Première main / Sous garantie */}
             <div className="space-y-2">
