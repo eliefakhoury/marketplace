@@ -6,6 +6,7 @@ import { useGetDealer, useGetDealerListings, useGetDealerStats, customFetch, Api
 import ListingCard from '@/components/ListingCard';
 import DealerMap, { DealerMapGeocoded } from '@/components/DealerMap';
 import BookingModal from '@/components/BookingModal';
+import RentalBookingModal from '@/components/RentalBookingModal';
 import { DealerBlogTab }  from './dealer/DealerBlogTab';
 import { DealerGuideTab } from './dealer/DealerGuideTab';
 import { DealerAboutTab } from './dealer/DealerAboutTab';
@@ -1691,6 +1692,7 @@ export default function DealerPage() {
   // ── Listings carousel autoscroll (must be before early returns) ──
   const [showBooking, setShowBooking] = useState(false);
   const [showCallbackForm, setShowCallbackForm] = useState(false);
+  const [rentalBookingListing, setRentalBookingListing] = useState<any>(null);
   const [callbackForm, setCallbackForm] = useState({ name: '', phone: '', email: '', vehicleInterest: '', preferredTime: '', message: '' });
   const [callbackSubmitting, setCallbackSubmitting] = useState(false);
   const [callbackDone, setCallbackDone] = useState(false);
@@ -3690,26 +3692,42 @@ export default function DealerPage() {
                         {l.transmission && <span className="capitalize">{l.transmission}</span>}
                         {l.mileage != null && <span>{l.mileage.toLocaleString('fr-FR')} km</span>}
                       </div>
-                      <div className="flex items-end justify-between gap-2 pt-1">
-                        <div>
-                          {l.dailyRate != null ? (
-                            <>
-                              <p className="text-lg font-bold" style={{ color: brandCta ?? '#2563eb' }}>
-                                {l.dailyRate.toLocaleString('fr-FR')} <span className="text-sm font-semibold">FCFA</span>
-                              </p>
-                              <p className="text-xs text-muted-foreground">{t('par jour')}</p>
-                            </>
-                          ) : l.price != null ? (
-                            <p className="text-base font-bold">{l.price.toLocaleString('fr-FR')} FCFA</p>
-                          ) : null}
+                      <div className="pt-1 space-y-2">
+                        <div className="flex items-end justify-between gap-2">
+                          <div>
+                            {l.dailyRate != null ? (
+                              <>
+                                <p className="text-lg font-bold" style={{ color: brandCta ?? '#2563eb' }}>
+                                  {l.dailyRate.toLocaleString('fr-FR')} <span className="text-sm font-semibold">FCFA</span>
+                                </p>
+                                <p className="text-xs text-muted-foreground">{t('par jour')}</p>
+                              </>
+                            ) : l.price != null ? (
+                              <p className="text-base font-bold">{l.price.toLocaleString('fr-FR')} FCFA</p>
+                            ) : null}
+                          </div>
+                          <a
+                            href={safeHref(`/listings/${l.id}`)}
+                            className="text-xs font-medium flex items-center gap-0.5 hover:underline shrink-0"
+                            style={{ color: brandCta ?? '#2563eb' }}
+                          >
+                            {t('Voir')} <ChevronRight className="w-3.5 h-3.5" />
+                          </a>
                         </div>
-                        <a
-                          href={safeHref(`/listings/${l.id}`)}
-                          className="text-xs font-medium flex items-center gap-0.5 hover:underline"
-                          style={{ color: brandCta ?? '#2563eb' }}
+                        {/* Booking CTA */}
+                        <button
+                          type="button"
+                          onClick={() => setRentalBookingListing(l)}
+                          className="w-full py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors hover:opacity-90"
+                          style={{
+                            backgroundColor: brandCta ?? '#2563eb',
+                            color: brandCtaTextColor ?? '#ffffff',
+                            ...(brandCtaRadius ? { borderRadius: brandCtaRadius } : {}),
+                          }}
                         >
-                          {t('Voir')} <ChevronRight className="w-3.5 h-3.5" />
-                        </a>
+                          <KeyRound className="w-3.5 h-3.5" />
+                          {t('Réserver en ligne')}
+                        </button>
                       </div>
                       {/* Rental conditions badges */}
                       {(() => {
@@ -5560,6 +5578,23 @@ export default function DealerPage() {
           </footer>
         );
       })()}
+
+      {rentalBookingListing && (
+        <RentalBookingModal
+          listing={rentalBookingListing}
+          dealerId={dealerId}
+          logoUrl={d?.logoUrl}
+          branches={branches.map(b => ({ id: b.id, name: b.name, city: b.city, address: b.address }))}
+          brandCta={brandCta}
+          brandCtaRadius={brandCtaRadius}
+          brandCtaTextColor={brandCtaTextColor}
+          brandCtaKind={brandCtaKind}
+          brandCtaHover={brandCtaHover}
+          cardRad={_cardRad}
+          user={user}
+          onClose={() => setRentalBookingListing(null)}
+        />
+      )}
 
       {showBooking && d && (
         <BookingModal
