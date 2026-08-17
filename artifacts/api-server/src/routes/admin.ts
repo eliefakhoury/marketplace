@@ -524,6 +524,19 @@ router.patch("/admin/dealers/:dealerId/certification", requireAdmin, async (req,
   res.json({ id: (updated as any).id, certificationLevel: (updated as any).certificationLevel });
 });
 
+// PATCH /admin/dealers/:id/modules — enable/disable feature modules (hasLocation, etc.)
+router.patch("/admin/dealers/:dealerId/modules", requireAdmin, async (req, res): Promise<void> => {
+  const dealerId = parseInt(String(req.params.dealerId), 10);
+  if (isNaN(dealerId)) { res.status(400).json({ error: "Invalid dealerId" }); return; }
+  const { hasLocation } = req.body ?? {};
+  const patch: Record<string, boolean> = {};
+  if (typeof hasLocation === 'boolean') patch.hasLocation = hasLocation;
+  if (Object.keys(patch).length === 0) { res.status(400).json({ error: "No valid module fields provided" }); return; }
+  const [updated] = await db.update(dealersTable).set(patch as any).where(eq(dealersTable.id, dealerId)).returning();
+  if (!updated) { res.status(404).json({ error: "Dealer not found" }); return; }
+  res.json({ id: updated.id, hasLocation: (updated as any).hasLocation });
+});
+
 // POST /admin/users/:userId/pro-access — grant Pro access (create dealership or attach to existing)
 router.post("/admin/users/:userId/pro-access", requireAdmin, async (req, res): Promise<void> => {
   const userId = parseInt(String(req.params.userId), 10);

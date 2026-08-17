@@ -15321,7 +15321,7 @@ export default function DealerDashboardPage() {
               <DocTemplatesEditor dealerId={dealerId} />
             </div>
           )}
-          {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} onNavigateToCompta={(stockId) => { setComptaFocusStockId(stockId); setSection('compta'); }} />}
+          {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} hasLocation={d?.hasLocation ?? false} onNavigateToCompta={(stockId) => { setComptaFocusStockId(stockId); setSection('compta'); }} />}
 
           {/* ── FINANCES & RAPPORTS ── */}
           {section === 'rapports' && hasDealer && dealerId && <ReportingPanel dealerId={dealerId} />}

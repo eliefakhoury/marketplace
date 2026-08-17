@@ -1,3 +1,6 @@
+-- Module feature flags on dealers
+ALTER TABLE dealers ADD COLUMN IF NOT EXISTS has_location boolean NOT NULL DEFAULT false;
+
 -- Repeatable DDL for the dealer "Accounts" panel ledger.
 -- (drizzle-kit push is blocked by an unrelated interactive prompt; this file is
 -- the committed source of truth for provisioning the table on a fresh database.)

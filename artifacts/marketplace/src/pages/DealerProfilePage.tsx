@@ -15,7 +15,7 @@ import ListingCard from '@/components/ListingCard';
 import SeoHead from '@/components/SeoHead';
 import {
   MapPin, Phone, Mail, Car, Star, MessageCircle,
-  ShieldCheck, AlertTriangle, Calendar, ChevronRight,
+  ShieldCheck, AlertTriangle, Calendar, ChevronRight, KeyRound,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -33,10 +33,11 @@ function StarRating({ value, max = 5 }: { value: number; max?: number }) {
   );
 }
 
-const TABS = ['annonces', 'apropos', 'avis', 'contact'] as const;
-type Tab = typeof TABS[number];
+const ALL_TABS = ['annonces', 'location', 'apropos', 'avis', 'contact'] as const;
+type Tab = typeof ALL_TABS[number];
 const TAB_LABELS: Record<Tab, string> = {
   annonces: 'Annonces',
+  location: 'Véhicules à louer',
   apropos: 'À propos',
   avis: 'Avis',
   contact: 'Contact',
@@ -118,6 +119,14 @@ export default function DealerProfilePage() {
 
   const isOwnDealer = !!user && user.id === d.userId;
 
+  // Rental listings — shown on the Location tab
+  const rentalListings = listings.filter(
+    (l: any) => l.listingType === 'rental' || l.listingType === 'both',
+  );
+
+  // Tabs visible to visitors — Location only when hasLocation module is on
+  const visibleTabs = ALL_TABS.filter(t => t !== 'location' || !!d.hasLocation);
+
   const handleContact = async () => {
     if (!user) { window.location.href = '/login'; return; }
     setContactLoading(true);
@@ -147,6 +156,11 @@ export default function DealerProfilePage() {
         {isPremium && (
           <div className="absolute top-4 left-4 bg-white/15 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full border border-white/20">
             Premium
+          </div>
+        )}
+        {d.hasLocation && (
+          <div className="absolute top-4 right-4 bg-blue-500/80 backdrop-blur-sm text-white text-xs font-semibold px-2.5 py-1 rounded-full border border-blue-400/40 flex items-center gap-1">
+            <KeyRound className="w-3 h-3" /> Location disponible
           </div>
         )}
 
@@ -183,6 +197,12 @@ export default function DealerProfilePage() {
                 <strong className="text-foreground">{liveCount}</strong> véhicule{liveCount > 1 ? 's' : ''}
               </span>
             )}
+            {d.hasLocation && rentalListings.length > 0 && (
+              <span className="flex items-center gap-1.5 flex-shrink-0 text-blue-600">
+                <KeyRound className="w-4 h-4" />
+                <strong>{rentalListings.length}</strong> véhicule{rentalListings.length > 1 ? 's' : ''} à louer
+              </span>
+            )}
             {avgRating !== null && reviewCount > 0 && (
               <span className="flex items-center gap-1.5 flex-shrink-0">
                 <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
@@ -211,8 +231,8 @@ export default function DealerProfilePage() {
       <div className="sticky top-0 z-20 bg-background border-b border-border shadow-sm">
         <div className="container mx-auto px-4 sm:px-6">
           <div className="flex gap-1 overflow-x-auto">
-            {TABS.map(t => {
-              const count = t === 'annonces' ? liveCount : t === 'avis' ? reviewCount : undefined;
+            {visibleTabs.map(t => {
+              const count = t === 'annonces' ? liveCount : t === 'avis' ? reviewCount : t === 'location' ? rentalListings.length : undefined;
               return (
                 <button
                   key={t}
@@ -220,14 +240,17 @@ export default function DealerProfilePage() {
                   onClick={() => setTab(t)}
                   className={`flex items-center gap-1.5 px-4 py-3.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap focus:outline-none ${
                     tab === t
-                      ? 'border-primary text-primary'
+                      ? t === 'location' ? 'border-blue-500 text-blue-600' : 'border-primary text-primary'
                       : 'border-transparent text-muted-foreground hover:text-foreground'
                   }`}
                 >
+                  {t === 'location' && <KeyRound className="w-3.5 h-3.5" />}
                   {TAB_LABELS[t]}
                   {count !== undefined && count > 0 && (
                     <span className={`text-xs px-1.5 py-px rounded-full font-semibold ${
-                      tab === t ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground'
+                      tab === t
+                        ? t === 'location' ? 'bg-blue-100 text-blue-600' : 'bg-primary/10 text-primary'
+                        : 'bg-muted text-muted-foreground'
                     }`}>{count}</span>
                   )}
                 </button>
@@ -263,6 +286,131 @@ export default function DealerProfilePage() {
           </div>
         )}
 
+        {/* Location (rental) tab */}
+        {tab === 'location' && d.hasLocation && (
+          <div className="space-y-6">
+            {/* Header */}
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold flex items-center gap-2">
+                  <KeyRound className="w-5 h-5 text-blue-500" />
+                  Véhicules disponibles à la location
+                </h2>
+                <p className="text-sm text-muted-foreground mt-0.5">
+                  Tarifs à la journée — contactez le concessionnaire pour disponibilités et réservation.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleContact}
+                disabled={contactLoading}
+                className="flex-shrink-0 flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-xl transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Nous contacter
+              </button>
+            </div>
+
+            {rentalListings.length === 0 ? (
+              <div className="text-center py-20 bg-blue-50 rounded-2xl border border-blue-100">
+                <KeyRound className="w-10 h-10 text-blue-300 mx-auto mb-3" />
+                <p className="font-medium text-blue-700">Aucun véhicule de location affiché pour l'instant.</p>
+                <p className="text-sm text-blue-500 mt-1">Revenez bientôt ou contactez-nous directement.</p>
+              </div>
+            ) : (
+              <>
+                {/* Rental grid */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {rentalListings.map((l: any) => (
+                    <div key={l.id} className="bg-card border border-border rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+                      {/* Photo */}
+                      <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+                        {l.images?.[0] ? (
+                          <img src={l.images[0]} alt={l.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center">
+                            <Car className="w-10 h-10 text-muted-foreground/40" />
+                          </div>
+                        )}
+                        <div className="absolute top-2 left-2 bg-blue-600 text-white text-xs font-bold px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <KeyRound className="w-3 h-3" /> Location
+                        </div>
+                      </div>
+
+                      {/* Info */}
+                      <div className="p-4 space-y-3">
+                        <div>
+                          <p className="font-semibold text-sm leading-tight line-clamp-2">{l.title}</p>
+                          {(l.make || l.year) && (
+                            <p className="text-xs text-muted-foreground mt-0.5">
+                              {[l.make, l.model, l.year].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Specs row */}
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                          {l.fuelType && <span className="capitalize">{l.fuelType}</span>}
+                          {l.transmission && <span className="capitalize">{l.transmission}</span>}
+                          {l.mileage != null && (
+                            <span>{l.mileage.toLocaleString('fr-FR')} km</span>
+                          )}
+                        </div>
+
+                        {/* Daily rate */}
+                        <div className="flex items-end justify-between gap-2">
+                          <div>
+                            {l.dailyRate != null ? (
+                              <>
+                                <p className="text-xl font-bold text-blue-600">
+                                  {l.dailyRate.toLocaleString('fr-FR')} <span className="text-sm font-semibold">FCFA</span>
+                                </p>
+                                <p className="text-xs text-muted-foreground">par jour</p>
+                              </>
+                            ) : l.price != null ? (
+                              <>
+                                <p className="text-lg font-bold">
+                                  {l.price.toLocaleString('fr-FR')} <span className="text-sm">FCFA</span>
+                                </p>
+                                <p className="text-xs text-muted-foreground">nous contacter</p>
+                              </>
+                            ) : null}
+                          </div>
+                          <Link href={`/listings/${l.id}`}>
+                            <button
+                              type="button"
+                              className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-800 transition-colors"
+                            >
+                              Voir <ChevronRight className="w-3.5 h-3.5" />
+                            </button>
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* CTA banner */}
+                <div className="mt-6 bg-gradient-to-r from-blue-600 to-blue-500 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+                  <div className="text-white">
+                    <p className="font-bold text-base">Besoin d'un véhicule de location ?</p>
+                    <p className="text-blue-100 text-sm mt-0.5">Contactez {d.name} pour vérifier les disponibilités et réserver.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleContact}
+                    disabled={contactLoading}
+                    className="flex-shrink-0 flex items-center gap-2 px-5 py-2.5 bg-white text-blue-600 font-semibold text-sm rounded-xl hover:bg-blue-50 transition-colors"
+                  >
+                    <MessageCircle className="w-4 h-4" />
+                    Contacter le concessionnaire
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* À propos tab */}
         {tab === 'apropos' && (
           <div className="max-w-2xl space-y-6">
@@ -271,35 +419,25 @@ export default function DealerProfilePage() {
                 {d.description}
               </div>
             ) : (
-              <p className="text-muted-foreground italic">Ce concessionnaire n'a pas encore ajouté de description.</p>
+              <p className="text-muted-foreground italic">Aucune description disponible.</p>
             )}
-
-            {/* Contact info cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {d.phone && (
-                <a href={`tel:${d.phone}`}
-                  className="flex items-center gap-3 p-4 rounded-xl border border-border hover:border-primary/40 hover:bg-primary/5 transition-colors">
-                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                    <Phone className="w-4 h-4 text-primary" />
-                  </div>
-                  <span className="font-medium text-sm">{d.phone}</span>
+                <a href={`tel:${d.phone}`} className="flex items-center gap-3 p-4 bg-card border border-border rounded-xl hover:bg-muted transition-colors">
+                  <Phone className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                  <div><p className="text-xs text-muted-foreground">Téléphone</p><p className="font-medium">{d.phone}</p></div>
                 </a>
               )}
               {d.email && (
-                <a href={`mailto:${d.email}`}
-                  className="flex items-center gap-3 p-4 rounded-xl border border-border hover:border-primary/40 hover:bg-primary/5 transition-colors">
-                  <div className="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
-                    <Mail className="w-4 h-4 text-primary" />
-                  </div>
-                  <span className="font-medium text-sm truncate">{d.email}</span>
+                <a href={`mailto:${d.email}`} className="flex items-center gap-3 p-4 bg-card border border-border rounded-xl hover:bg-muted transition-colors">
+                  <Mail className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                  <div><p className="text-xs text-muted-foreground">Email</p><p className="font-medium truncate">{d.email}</p></div>
                 </a>
               )}
-              {d.address && (
-                <div className="flex items-center gap-3 p-4 rounded-xl border border-border sm:col-span-2">
-                  <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center flex-shrink-0">
-                    <MapPin className="w-4 h-4 text-muted-foreground" />
-                  </div>
-                  <span className="text-sm text-muted-foreground">{d.address}</span>
+              {(d.address || d.city) && (
+                <div className="flex items-center gap-3 p-4 bg-card border border-border rounded-xl sm:col-span-2">
+                  <MapPin className="w-5 h-5 text-muted-foreground flex-shrink-0" />
+                  <div><p className="text-xs text-muted-foreground">Adresse</p><p className="font-medium">{[d.address, d.city].filter(Boolean).join(', ')}</p></div>
                 </div>
               )}
             </div>
@@ -308,111 +446,93 @@ export default function DealerProfilePage() {
 
         {/* Avis tab */}
         {tab === 'avis' && (
-          <div className="max-w-2xl space-y-5">
-            {/* Rating summary */}
+          <div className="max-w-2xl space-y-4">
             {avgRating !== null && reviewCount > 0 && (
-              <div className="flex items-center gap-4 p-5 rounded-2xl bg-card border border-border">
-                <div className="text-center">
-                  <div className="text-4xl font-bold text-foreground">{avgRating.toFixed(1)}</div>
+              <div className="flex items-center gap-3 p-4 bg-card border border-border rounded-xl">
+                <p className="text-4xl font-bold">{avgRating.toFixed(1)}</p>
+                <div>
                   <StarRating value={avgRating} />
-                  <div className="text-xs text-muted-foreground mt-1">{reviewCount} avis</div>
+                  <p className="text-sm text-muted-foreground mt-0.5">{reviewCount} avis</p>
                 </div>
               </div>
             )}
-
             {reviews.length === 0 ? (
               <div className="text-center py-16 bg-muted/30 rounded-2xl border border-border">
                 <Star className="w-8 h-8 text-muted-foreground mx-auto mb-2" />
                 <p className="text-muted-foreground">Aucun avis pour le moment.</p>
               </div>
             ) : (
-              <div className="space-y-3">
-                {reviews.map((r: any) => (
-                  <div key={r.id} className="p-4 rounded-xl bg-card border border-border">
-                    <div className="flex items-center justify-between mb-2">
-                      <StarRating value={r.rating} />
-                      <span className="text-xs text-muted-foreground">
-                        {new Date(r.createdAt).toLocaleDateString('fr-FR')}
-                      </span>
-                    </div>
-                    {r.comment && (
-                      <p className="text-sm text-foreground leading-relaxed">{r.comment}</p>
-                    )}
-                    {r.authorName && (
-                      <p className="text-xs text-muted-foreground mt-2 font-medium">— {r.authorName}</p>
-                    )}
+              reviews.map((r: any) => (
+                <div key={r.id} className="bg-card border border-border rounded-xl p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-medium text-sm">{r.authorName ?? 'Anonyme'}</p>
+                    <StarRating value={r.rating} />
                   </div>
-                ))}
-              </div>
+                  {r.comment && <p className="text-sm text-muted-foreground leading-relaxed">{r.comment}</p>}
+                  <p className="text-xs text-muted-foreground">
+                    {new Date(r.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+                  </p>
+                </div>
+              ))
             )}
           </div>
         )}
 
         {/* Contact tab */}
         {tab === 'contact' && (
-          <div className="space-y-4">
+          <div className="max-w-xl space-y-4">
             {d.phone && (
-              <a href={`tel:${d.phone}`}
-                className="flex items-center gap-4 p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-sm transition-all">
-                <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <a href={`tel:${d.phone}`} className="flex items-center gap-4 p-4 bg-card border border-border rounded-xl hover:bg-muted transition-colors group">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
                   <Phone className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Téléphone</p>
-                  <p className="font-semibold">{d.phone}</p>
+                  <p className="text-xs text-muted-foreground">Téléphone</p>
+                  <p className="font-semibold group-hover:text-primary transition-colors">{d.phone}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
               </a>
             )}
             {d.email && (
-              <a href={`mailto:${d.email}`}
-                className="flex items-center gap-4 p-5 rounded-2xl bg-card border border-border hover:border-primary/40 hover:shadow-sm transition-all">
-                <div className="w-11 h-11 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+              <a href={`mailto:${d.email}`} className="flex items-center gap-4 p-4 bg-card border border-border rounded-xl hover:bg-muted transition-colors group">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
                   <Mail className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Email</p>
-                  <p className="font-semibold truncate">{d.email}</p>
+                  <p className="text-xs text-muted-foreground">Email</p>
+                  <p className="font-semibold group-hover:text-primary transition-colors">{d.email}</p>
                 </div>
-                <ChevronRight className="w-4 h-4 text-muted-foreground ml-auto" />
               </a>
             )}
-            {d.address && (
-              <div className="flex items-center gap-4 p-5 rounded-2xl bg-card border border-border">
-                <div className="w-11 h-11 rounded-xl bg-muted flex items-center justify-center flex-shrink-0">
-                  <MapPin className="w-5 h-5 text-muted-foreground" />
+            {(d.address || d.city) && (
+              <div className="flex items-center gap-4 p-4 bg-card border border-border rounded-xl">
+                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0">
+                  <MapPin className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground mb-0.5">Adresse</p>
-                  <p className="font-medium text-sm">{d.address}</p>
+                  <p className="text-xs text-muted-foreground">Adresse</p>
+                  <p className="font-semibold">{[d.address, d.city].filter(Boolean).join(', ')}</p>
                 </div>
               </div>
             )}
-            {(d.address || d.city) && (() => {
-              const q = encodeURIComponent([d.address, d.city].filter(Boolean).join(', '));
-              return (
-                <div className="rounded-2xl overflow-hidden border border-border h-48">
-                  <iframe
-                    title="Localisation"
-                    src={`https://maps.google.com/maps?q=${q}&output=embed`}
-                    className="w-full h-full border-0"
-                    loading="lazy"
-                    allowFullScreen
-                  />
-                </div>
-              );
-            })()}
-
-            {/* Message button */}
+            {(d.address || d.city) && (
+              <iframe
+                title="Localisation"
+                className="w-full h-52 rounded-xl border border-border"
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                src={`https://maps.google.com/maps?q=${encodeURIComponent([d.address, d.city].filter(Boolean).join(', '))}&output=embed`}
+              />
+            )}
             {!isOwnDealer && (
-              <Button
-                className="w-full gap-2 mt-2"
+              <button
+                type="button"
                 onClick={handleContact}
                 disabled={contactLoading}
+                className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-primary text-primary-foreground font-semibold rounded-xl hover:bg-primary/90 transition-colors"
               >
                 <MessageCircle className="w-4 h-4" />
                 Envoyer un message
-              </Button>
+              </button>
             )}
           </div>
         )}

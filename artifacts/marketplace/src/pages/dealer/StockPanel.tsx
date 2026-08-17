@@ -35,7 +35,7 @@ const STATUS_STYLES: Record<StockItem['status'], string> = {
 
 const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false, branchId: '', purchasePrice: '' });
 
-export default function StockPanel({ dealerId, onNavigateToCompta }: { dealerId: number; onNavigateToCompta?: (stockId: number) => void }) {
+export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }: { dealerId: number; hasLocation?: boolean; onNavigateToCompta?: (stockId: number) => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [purpose, setPurpose] = useState<'sale' | 'rental'>('sale');
@@ -293,14 +293,17 @@ export default function StockPanel({ dealerId, onNavigateToCompta }: { dealerId:
         <p className="text-sm text-muted-foreground">Registre vivant de votre parc : importez par Excel, puis créez vos annonces directement depuis le stock.</p>
       </div>
 
-      {/* Purpose tabs */}
+      {/* Purpose tabs — Location tab only when module is enabled */}
       <div className="flex flex-wrap gap-1.5 bg-muted rounded-xl p-1 w-fit">
-        {([['sale', 'À vendre', Car], ['rental', 'Location', KeyRound]] as const).map(([id, label, Icon]) => (
-          <button key={id} type="button" onClick={() => { setPurpose(id); resetForm(); setImportErrors([]); }}
-            className={`px-4 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${purpose === id ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
-            <Icon className="w-3.5 h-3.5" /> {label}
-          </button>
-        ))}
+        {([['sale', 'À vendre', Car], ['rental', 'Location', KeyRound]] as const).map(([id, label, Icon]) => {
+          if (id === 'rental' && !hasLocation) return null;
+          return (
+            <button key={id} type="button" onClick={() => { setPurpose(id); resetForm(); setImportErrors([]); }}
+              className={`px-4 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${purpose === id ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
+              <Icon className="w-3.5 h-3.5" /> {label}
+            </button>
+          );
+        })}
       </div>
 
       {/* Summary cards */}

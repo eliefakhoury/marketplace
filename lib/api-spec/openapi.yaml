@@ -2416,6 +2416,9 @@ components:
           enum: [basic, premium]
         isFeatured:
           type: boolean
+        hasLocation:
+          type: boolean
+          description: "Location (rental) module enabled by admin"
         notifyNewListings:
           type: boolean
         notifyRadiusKm:

@@ -30,7 +30,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { useToast } from '@/hooks/use-toast';
 import {
   Shield, Flag, Ban, CheckCircle, XCircle, User, AlertTriangle, ShieldAlert, ShieldCheck,
-  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send, BarChart2, Users, Car, RefreshCw, Trash2, ExternalLink, Bell, Search, ChevronDown, ChevronUp, Globe,
+  Zap, Star, TrendingUp, Clock, CheckCircle2, ImagePlus, Loader2, Paintbrush, Building2, Wrench, MapPin, Handshake, Power, DollarSign, FileText, Send, BarChart2, Users, Car, RefreshCw, Trash2, ExternalLink, Bell, Search, ChevronDown, ChevronUp, Globe, KeyRound,
 } from 'lucide-react';
 
 type ReportStatus = 'pending' | 'reviewed' | 'dismissed';
@@ -746,6 +746,25 @@ function DealerApplicationsPanel() {
                         className={`p-1.5 rounded-lg border transition-colors ${d.isFeatured ? 'bg-amber-50 border-amber-300 text-amber-500 hover:bg-amber-100' : 'border-border text-muted-foreground hover:text-amber-500 hover:border-amber-300'}`}
                       >
                         <Star className="w-4 h-4" />
+                      </button>
+                      <button
+                        title={d.hasLocation ? 'Désactiver le module Location' : 'Activer le module Location'}
+                        onClick={async () => {
+                          try {
+                            await customFetch(`/api/admin/dealers/${d.id}/modules`, {
+                              method: 'PATCH',
+                              body: JSON.stringify({ hasLocation: !d.hasLocation }),
+                              headers: { 'Content-Type': 'application/json' },
+                            });
+                            toast({ title: d.hasLocation ? 'Module Location désactivé' : 'Module Location activé 🚗' });
+                            refetch();
+                          } catch {
+                            toast({ title: 'Erreur', variant: 'destructive' });
+                          }
+                        }}
+                        className={`p-1.5 rounded-lg border transition-colors flex items-center gap-1 ${d.hasLocation ? 'bg-blue-50 border-blue-300 text-blue-600 hover:bg-blue-100' : 'border-border text-muted-foreground hover:text-blue-600 hover:border-blue-300'}`}
+                      >
+                        <KeyRound className="w-4 h-4" />
                       </button>
                     </>
                   )}

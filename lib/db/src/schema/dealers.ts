@@ -45,6 +45,8 @@ export const dealersTable = pgTable("dealers", {
   websiteUrl:        text("website_url"),                 // Dealer website URL
   storefrontViews:   integer("storefront_views").notNull().default(0), // Total storefront page views
   certificationLevel: text("certification_level").default("none"),
+  /** Feature modules enabled by admin at onboarding time. */
+  hasLocation:       boolean("has_location").notNull().default(false),
   createdAt:         timestamp("created_at").notNull().defaultNow(),
 }, (t) => [
   index("idx_dealers_user_id").on(t.userId),
