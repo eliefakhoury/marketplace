@@ -416,10 +416,20 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
     } catch (e) { /* fire-and-forget, don't block response */ }
   })();
 
-  // Notify the OTHER participant (in-app + push, respecting their preferences)
+  // Notify the OTHER participant (in-app + push, respecting their preferences).
+  // If the recipient is the SELLER side of a dealer-listing conversation, they
+  // answer from the dealer portal (Leads et messages) — not the personal inbox,
+  // which hides dealer conversations for the seller.
   const notifTitle = "💬 Nouveau message";
   const notifBody  = body.length > 80 ? body.slice(0, 77) + "…" : body;
-  const notifUrl   = `/messages/${convId}`;
+  let notifUrl = `/messages/${convId}`;
+  if (otherUserId === conv.sellerId) {
+    const [convListing] = await db.select({ dealerId: listingsTable.dealerId })
+      .from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
+    if (convListing?.dealerId != null) {
+      notifUrl = `/dealer/dashboard?section=leads`;
+    }
+  }
   createNotification({ userId: otherUserId, type: "message", title: notifTitle, body: notifBody, url: notifUrl });
 
   // Fire push notifications — fire-and-forget; check recipient's "messages" preference
