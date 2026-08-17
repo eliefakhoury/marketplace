@@ -11046,21 +11046,45 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
   };
 
+  /** Parse a rental booking note produced by RentalBookingModal into structured fields. Returns null for regular bookings. */
+  const parseRentalNote = (note?: string | null) => {
+    if (!note?.startsWith('📋 Demande de location')) return null;
+    const lines = note.split('\n');
+    const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+    const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
+    const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
+    const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
+    const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
+    const isDelivery = modeLine.startsWith('🚚');
+    const hasDeliveryFee = lines.some(l => l.startsWith('⚠️'));
+    return { modeLine, startLine, endLine, priceLine, msgLine, isDelivery, hasDeliveryFee };
+  };
+
   const BookingCard = ({ b }: { b: any }) => {
     const dt = new Date(b.scheduledAt);
     const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
     const buyerPhone = b.buyer?.phone;
+    const rentalInfo = parseRentalNote(b.note);
+    const isRental = !!rentalInfo;
+
     return (
       <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            {b.listingId ? (
-              <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm leading-snug hover:underline text-foreground">{subject}</a>
-            ) : (
-              <p className="font-semibold text-sm leading-snug">{subject}</p>
-            )}
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              {isRental && (
+                <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold shrink-0">
+                  🔑 Location
+                </span>
+              )}
+              {b.listingId ? (
+                <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-sm leading-snug hover:underline text-foreground">{subject}</a>
+              ) : (
+                <p className="font-semibold text-sm leading-snug">{subject}</p>
+              )}
+            </div>
             <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
             {b.sellerBranch && branches.length > 0 && (() => {
               const br = branches.find((x: any) => x.id === b.sellerBranch);
@@ -11069,10 +11093,50 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
           </div>
           {statusBadge(b.status)}
         </div>
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
-          <span className="capitalize">{dateStr} à {timeStr}</span>
-        </div>
+
+        {/* Rental booking details — structured display */}
+        {isRental && rentalInfo ? (
+          <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2.5 space-y-1.5">
+            {rentalInfo.modeLine && (
+              <p className="text-xs font-medium text-indigo-800">{rentalInfo.modeLine}</p>
+            )}
+            <div className="space-y-0.5">
+              {rentalInfo.startLine && <p className="text-xs text-indigo-700">{rentalInfo.startLine}</p>}
+              {rentalInfo.endLine   && <p className="text-xs text-indigo-700">{rentalInfo.endLine}</p>}
+            </div>
+            {rentalInfo.priceLine && (
+              <p className="text-xs font-semibold text-indigo-900">{rentalInfo.priceLine}</p>
+            )}
+            {rentalInfo.isDelivery && rentalInfo.hasDeliveryFee && (
+              <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                ⚠️ Frais de livraison à confirmer — indiquez-les dans la note de confirmation ci-dessous.
+              </p>
+            )}
+            {rentalInfo.msgLine && (
+              <p className="text-xs text-muted-foreground italic border-t border-indigo-100 pt-1.5 mt-1.5">"{rentalInfo.msgLine}"</p>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Regular booking — scheduled date/time */}
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
+              <span className="capitalize">{dateStr} à {timeStr}</span>
+            </div>
+            {b.note && (
+              <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
+            )}
+          </>
+        )}
+
+        {/* Submission date for rental (replaces the scheduledAt row which is less meaningful) */}
+        {isRental && (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <CalendarCheck className="w-3.5 h-3.5 flex-shrink-0" />
+            <span>Demande reçue le {new Date(b.createdAt ?? b.scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
+        )}
+
         {buyerPhone && (
           <div className="flex items-center gap-2">
             <a href={`tel:${buyerPhone}`}
@@ -11080,9 +11144,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               <Phone className="w-3 h-3" /> {buyerPhone}
             </a>
           </div>
-        )}
-        {b.note && (
-          <p className="text-xs text-muted-foreground bg-muted/50 rounded-lg px-3 py-2 italic">"{b.note}"</p>
         )}
         {b.sellerNote && (
           <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
@@ -11097,7 +11158,9 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                   value={confirmNote}
                   onChange={e => setConfirmNote(e.target.value)}
                   onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
-                  placeholder="Note de confirmation (optionnel, visible par l'acheteur)…"
+                  placeholder={isRental && rentalInfo?.isDelivery
+                    ? "Note de confirmation — précisez les frais de livraison si applicable (ex: Livraison : 5 000 FCFA)…"
+                    : "Note de confirmation (optionnel, visible par l'acheteur)…"}
                   rows={2}
                   className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
                 />
@@ -11105,7 +11168,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                   <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
                     onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
                     {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-                    Confirmer
+                    {isRental ? 'Accepter la réservation' : 'Confirmer'}
                   </Button>
                   <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
                 </div>
@@ -11114,14 +11177,14 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               <div className="flex gap-2">
                 <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
                   onClick={() => setConfirmNoteId(b.id)}>
-                  <CheckCircle className="w-3 h-3 mr-1" /> Confirmer
+                  <CheckCircle className="w-3 h-3 mr-1" /> {isRental ? 'Accepter' : 'Confirmer'}
                 </Button>
                 <Button size="sm" variant="outline"
                   className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
                   disabled={updating === b.id}
                   onClick={() => updateStatus(b.id, 'cancelled')}>
                   {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
-                  Annuler
+                  {isRental ? 'Refuser' : 'Annuler'}
                 </Button>
               </div>
             )}
@@ -11134,7 +11197,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
               disabled={updating === b.id}
               onClick={() => updateStatus(b.id, 'cancelled')}>
               {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-              Marquer terminé
+              {isRental ? 'Marquer rendu' : 'Marquer terminé'}
             </Button>
           </div>
         )}

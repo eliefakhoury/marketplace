@@ -3,6 +3,7 @@ import { eq, or, desc, and } from "drizzle-orm";
 import { db, bookingsTable, listingsTable, usersTable, dealersTable, dealerStaffTable, dealerBlockedSlotsTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
+import { sendSms } from "../lib/twilio.js";
 
 const router: IRouter = Router();
 
@@ -276,16 +277,58 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   // Notify buyer when seller confirms; notify seller when buyer cancels; notify buyer when seller cancels
   try {
     if (status === undefined) throw new Error("note-only update — no notification");
-    const { createNotification } = await import("../lib/notifications.js");
     if (status === "confirmed" && booking.buyerId !== user.id) {
       await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous confirmé", body: "Votre rendez-vous a été confirmé par le vendeur." });
     } else if (status === "cancelled" && booking.sellerId !== user.id) {
       await createNotification({ userId: booking.sellerId, type: "booking_request", title: "Rendez-vous annulé", body: "Un rendez-vous a été annulé par l'acheteur." });
     } else if (status === "cancelled" && booking.sellerId === user.id) {
-      // Seller cancels — notify the buyer
       await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous annulé", body: "Le vendeur a annulé votre rendez-vous. Vous pouvez en planifier un nouveau." });
     }
-  } catch { /* non-critical — log silently */ }
+  } catch { /* non-critical */ }
+
+  // SMS notifications — fire-and-forget, never block the response
+  void (async () => {
+    try {
+      if (status === undefined) return;
+      const isSellerAction = booking.sellerId === user.id;
+      if (!isSellerAction) return; // only send SMS for seller-initiated changes
+
+      const buyer = await db.query.usersTable.findFirst({
+        where: eq(usersTable.id, booking.buyerId),
+        columns: { phone: true, name: true },
+      });
+      if (!buyer?.phone) return;
+
+      // Detect rental booking from structured note prefix
+      const isRental = booking.note?.startsWith('📋 Demande de location') ?? false;
+
+      // Extract useful lines from rental note for the SMS
+      let rentalDetails = '';
+      if (isRental && booking.note) {
+        const noteLines = booking.note.split('\n');
+        const modeLine  = noteLines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+        const startLine = noteLines.find(l => l.startsWith('📅 Début')) ?? '';
+        const endLine   = noteLines.find(l => l.startsWith('📅 Fin'))   ?? '';
+        const priceLine = noteLines.find(l => l.startsWith('💰'))        ?? '';
+        const parts = [modeLine, startLine, endLine, priceLine].filter(Boolean);
+        if (parts.length) rentalDetails = '\n' + parts.join('\n');
+      }
+
+      if (status === 'confirmed') {
+        const subject = isRental ? 'Votre demande de location' : 'Votre rendez-vous';
+        await sendSms(
+          buyer.phone,
+          `AutoMoto — ${subject} a été confirmé par le vendeur.${rentalDetails}\n\nPour toute question, contactez directement le vendeur.`
+        );
+      } else if (status === 'cancelled') {
+        const subject = isRental ? 'Votre demande de location' : 'Votre rendez-vous';
+        await sendSms(
+          buyer.phone,
+          `AutoMoto — ${subject} n'a pas pu être confirmé par le vendeur. Vous pouvez le contacter directement ou soumettre une nouvelle demande.`
+        );
+      }
+    } catch { /* non-critical — SMS failure must never affect the API response */ }
+  })();
 
   res.json(updated);
 });
