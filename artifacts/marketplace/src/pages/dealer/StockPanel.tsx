@@ -472,6 +472,22 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                   )}
                   {i.vin && <span className="block text-[11px] text-muted-foreground font-mono">VIN {i.vin}</span>}
                   {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
+                  {(() => {
+                    try {
+                      const keys: string[] = Array.isArray((i as any).features) ? (i as any).features : JSON.parse((i as any).features || '[]');
+                      if (!keys.length) return null;
+                      const allOpts = VEHICLE_OPTIONS.flatMap(g => g.options);
+                      const labels = keys.map(k => allOpts.find(o => o.key === k)?.label ?? k);
+                      const shown = labels.slice(0, 4);
+                      const extra = labels.length - shown.length;
+                      return (
+                        <span className="flex flex-wrap gap-1 mt-1">
+                          {shown.map(l => <span key={l} className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px] font-medium whitespace-nowrap">{l}</span>)}
+                          {extra > 0 && <span className="bg-muted text-muted-foreground rounded px-1.5 py-0.5 text-[10px] font-medium">+{extra}</span>}
+                        </span>
+                      );
+                    } catch { return null; }
+                  })()}
                 </td>
                 <td className="px-4 py-2.5">{i.color ?? '—'}</td>
                 <td className="px-4 py-2.5">{i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '—'}</td>

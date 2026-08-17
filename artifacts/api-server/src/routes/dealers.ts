@@ -4434,6 +4434,7 @@ const STOCK_HEADER_MAP: Record<string, string> = {
   "téléphone client": "clientPhone", "telephone client": "clientPhone", "tél client": "clientPhone", "tel client": "clientPhone", "client phone": "clientPhone",
   "commission %": "commissionPercent", "commission%": "commissionPercent", "commission (%)": "commissionPercent", "marge %": "commissionPercent", "marge (%)": "commissionPercent", "commission percent": "commissionPercent",
   "frais de parc": "forecourtFeeWeekly", "frais de parc/sem": "forecourtFeeWeekly", "frais de parc hebdo": "forecourtFeeWeekly", "frais parc": "forecourtFeeWeekly", "forecourt fee": "forecourtFeeWeekly",
+  "options": "features", "équipements": "features", "equipements": "features", "options & équipements": "features", "options & equipements": "features", "features": "features",
 };
 
 function normOwnership(v: unknown): "dealer" | "client" | null {
@@ -4445,7 +4446,43 @@ function normOwnership(v: unknown): "dealer" | "client" | null {
   return null;
 }
 
-type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null; forecourtFeeWeekly: number | null };
+type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null; forecourtFeeWeekly: number | null; features: string[] | null };
+
+/** Flat label→key and key→key lookup built from VEHICLE_OPTIONS equivalent */
+const STOCK_OPTION_LOOKUP: Record<string, string> = {
+  "climatisation": "aircon", "air conditioning": "aircon", "aircon": "aircon", "clim": "aircon",
+  "sièges chauffants": "heated_seats", "heated seats": "heated_seats", "heated_seats": "heated_seats",
+  "sièges en cuir": "leather_seats", "cuir": "leather_seats", "leather seats": "leather_seats", "leather_seats": "leather_seats",
+  "toit ouvrant": "sunroof", "sunroof": "sunroof",
+  "vitres électriques": "electric_windows", "electric windows": "electric_windows", "electric_windows": "electric_windows",
+  "rétroviseurs électriques": "electric_mirrors", "electric mirrors": "electric_mirrors", "electric_mirrors": "electric_mirrors",
+  "accès sans clé": "keyless_entry", "keyless entry": "keyless_entry", "keyless_entry": "keyless_entry",
+  "démarrage sans clé": "start_stop", "start stop": "start_stop", "start_stop": "start_stop",
+  "clé de rechange": "spare_key", "spare key": "spare_key", "spare_key": "spare_key",
+  "bluetooth": "bluetooth",
+  "port usb": "usb", "usb": "usb",
+  "gps": "gps", "gps / navigation": "gps", "navigation": "gps",
+  "écran tactile": "screen", "touchscreen": "screen", "screen": "screen",
+  "caméra de recul": "camera_rear", "rear camera": "camera_rear", "camera_rear": "camera_rear",
+  "caméra 360°": "camera_360", "360 camera": "camera_360", "camera_360": "camera_360",
+  "radar de recul": "parking_sensors", "parking sensors": "parking_sensors", "parking_sensors": "parking_sensors",
+  "abs": "abs",
+  "airbags": "airbags",
+  "esp": "esp",
+  "aide au maintien de voie": "lane_assist", "lane assist": "lane_assist", "lane_assist": "lane_assist",
+  "régulateur de vitesse": "cruise_control", "cruise control": "cruise_control", "cruise_control": "cruise_control",
+  "régulateur adaptatif": "adaptive_cruise", "adaptive cruise": "adaptive_cruise", "adaptive_cruise": "adaptive_cruise",
+  "boîte automatique": "automatic", "automatique": "automatic", "automatic": "automatic",
+  "4x4 / 4wd": "4wd", "4x4": "4wd", "4wd": "4wd",
+  "transmission intégrale": "awd", "awd": "awd",
+  "turbo": "turbo",
+  "hybride": "hybrid", "hybrid": "hybrid",
+  "jantes alliage": "alloy_wheels", "alloy wheels": "alloy_wheels", "alloy_wheels": "alloy_wheels", "jantes": "alloy_wheels",
+  "attelage remorque": "tow_bar", "tow bar": "tow_bar", "tow_bar": "tow_bar",
+  "barres de toit": "roof_rack", "roof rack": "roof_rack", "roof_rack": "roof_rack",
+  "phares led / xénon": "led_lights", "led lights": "led_lights", "led_lights": "led_lights", "led": "led_lights", "xénon": "led_lights",
+  "feux anti-brouillard": "fog_lights", "fog lights": "fog_lights", "fog_lights": "fog_lights",
+};
 
 function parseStockRow(raw: Record<string, unknown>): StockRowInput {
   const mapped: Record<string, unknown> = {};
@@ -4479,6 +4516,13 @@ function parseStockRow(raw: Record<string, unknown>): StockRowInput {
     forecourtFeeWeekly: (() => {
       const v = normInt(mapped.forecourtFeeWeekly, 0, 100_000_000);
       return v ?? null;
+    })(),
+    features: (() => {
+      const raw = mapped.features;
+      if (raw == null || raw === "") return null;
+      const parts = String(raw).split(/[,;|]+/).map((s: string) => s.trim()).filter(Boolean);
+      const keys = parts.map((p: string) => STOCK_OPTION_LOOKUP[p.toLowerCase()] ?? null).filter(Boolean) as string[];
+      return keys.length ? [...new Set(keys)] : null;
     })(),
   };
 }
@@ -4590,11 +4634,11 @@ router.get("/dealers/:dealerId/stock/template", requireAuth, async (req, res): P
   if (!dealer) return;
   const purpose = stockPurposeParam(req) ?? "sale";
   const headers = purpose === "rental"
-    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note"]
-    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note"];
+    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note", "Options"]
+    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note", "Options"];
   const example = purpose === "rental"
-    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", "", "", ""]
-    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", "", "", ""];
+    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", "", "", "", "Climatisation, GPS / Navigation, ABS"]
+    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", "", "", "", "Climatisation, Bluetooth, ABS, Airbags"];
   const ws = XLSX.utils.aoa_to_sheet([headers, example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, purpose === "rental" ? "Stock location" : "Stock vente");
@@ -4954,6 +4998,7 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
         vin: parsed.vin, make: parsed.make, model: parsed.model, year: parsed.year,
         color: parsed.color, condition: parsed.condition, mileage: parsed.mileage,
         price: parsed.price, dailyRate: parsed.dailyRate, note: parsed.note,
+        features: parsed.features != null ? JSON.stringify(parsed.features) : null,
         // Only touch ownership when the column is present in the file
         ...(parsed.ownershipRaw != null || parsed.clientName != null
           ? { ownership: parsed.ownership ?? "dealer",
