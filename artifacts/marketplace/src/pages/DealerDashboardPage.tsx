@@ -15139,7 +15139,7 @@ export default function DealerDashboardPage() {
                     ))}
                     {/* My Autolab — portal appearance settings */}
                     <button
-                      onClick={() => setSection('myautolab')}
+                      onClick={() => { setSection('myautolab'); setVitrinePubOpen(false); }}
                       className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                         section === 'myautolab' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                       }`}
@@ -15151,7 +15151,7 @@ export default function DealerDashboardPage() {
                     {/* Génération de documents — modèles globaux facture / décharge + TVA (compta-gated) */}
                     {canDocgen && (
                     <button
-                      onClick={() => setSection('docgen')}
+                      onClick={() => { setSection('docgen'); setVitrinePubOpen(false); }}
                       className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                         section === 'docgen' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                       }`}
@@ -15163,7 +15163,7 @@ export default function DealerDashboardPage() {
                     )}
                     {/* Vitrine marketplace */}
                     <button
-                      onClick={() => setSection('marketplace')}
+                      onClick={() => { setSection('marketplace'); setVitrinePubOpen(false); }}
                       className={`flex items-center gap-2.5 pl-8 pr-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
                         section === 'marketplace' ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
                       }`}
