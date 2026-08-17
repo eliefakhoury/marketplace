@@ -9858,9 +9858,9 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab', 'docgen'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stock', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads'];
 // Finance / admin sections shown under the "Administration" category
-const DEALER_ADMIN_SECTIONS: Section[] = ['compta', 'rapports'];
+const DEALER_ADMIN_SECTIONS: Section[] = ['stock', 'avis', 'marketplace', 'compta', 'rapports'];
 // Contenu — blog & guide posts
 const CONTENT_SECTIONS: Section[] = ['blog', 'guide'];
 // Team / subscription categories
