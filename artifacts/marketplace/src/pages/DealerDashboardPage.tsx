@@ -5072,6 +5072,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
   );
   const [vehiculeShowBy,  setVehiculeShowBy]  = useState<string>(currentDispOpts.vehiculeShowBy  ?? 'none');
   const [vehiculeShowTag, setVehiculeShowTag] = useState<string>(currentDispOpts.vehiculeShowTag ?? 'new-arrival');
+  const [vehiculeTypeFilter, setVehiculeTypeFilter] = useState<string>((currentDispOpts as any).vehiculeTypeFilter ?? 'all');
   const [savingVehLayout, setSavingVehLayout] = useState(false);
   const saveVehiculesLayout = async (cols: ListingsColumns, rows: ListingsRows) => {
     setSavingVehLayout(true);
@@ -5095,6 +5096,15 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
       qc.setQueryData(['/api/dealers/my'], _upd);
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
       toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+  const saveVehiculeTypeFilter = async (filter: string) => {
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), vehiculeTypeFilter: filter });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
@@ -6412,6 +6422,29 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                       </div>
                     )}
                   </div>
+
+                  {/* Type filter — only visible when the rental module is active */}
+                  {(dealer as any)?.hasLocation && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2">Types de véhicules à afficher</p>
+                      <div className="flex gap-2 flex-wrap">
+                        {([
+                          { value: 'all',    label: 'Tous' },
+                          { value: 'sale',   label: 'À vendre' },
+                          { value: 'rental', label: 'Location' },
+                        ] as const).map(opt => (
+                          <button key={opt.value}
+                            onClick={() => { setVehiculeTypeFilter(opt.value); saveVehiculeTypeFilter(opt.value); }}
+                            className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                              vehiculeTypeFilter === opt.value
+                                ? 'border-accent bg-accent/10 text-accent'
+                                : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                            }`}
+                          >{opt.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <PageBottomSectionsEditor dealerId={dealerId} pageKey="vehicules" displayOptions={dealer?.displayOptions} />
                   {savingVehLayout && (

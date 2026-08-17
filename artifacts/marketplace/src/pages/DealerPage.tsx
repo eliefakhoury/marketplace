@@ -2026,6 +2026,7 @@ export default function DealerPage() {
   const vehiculesRows:     string = disp.vehiculesRows     ?? '3';
   const vehiculeShowBy:    string = disp.vehiculeShowBy    ?? 'none';
   const vehiculeShowTag:   string = disp.vehiculeShowTag   ?? '';
+  const vehiculeTypeFilter: string = (disp as any).vehiculeTypeFilter ?? 'all';
   const vehiculesGridClass = (() => {
     switch (vehiculesColumns) {
       case '1': return 'grid grid-cols-1 gap-4 max-w-md mx-auto w-full';
@@ -3611,7 +3612,7 @@ export default function DealerPage() {
         {tab === 'vehicules' && (
           <DealerVehiclesTab
             d={d} dealerId={dealerId} listings={listings} listingsLoading={listingsLoading} listingsError={listingsError}
-            vehiculeShowBy={vehiculeShowBy} vehiculeShowTag={vehiculeShowTag}
+            vehiculeShowBy={vehiculeShowBy} vehiculeShowTag={vehiculeShowTag} vehiculeTypeFilter={vehiculeTypeFilter}
             vehSearch={vehSearch} vehMake={vehMake} vehType={vehType} vehEngine={vehEngine}
             vehGearbox={vehGearbox} vehCondition={vehCondition} vehYear={vehYear}
             vehMinPrice={vehMinPrice} vehMaxPrice={vehMaxPrice} vehMaxKm={vehMaxKm}

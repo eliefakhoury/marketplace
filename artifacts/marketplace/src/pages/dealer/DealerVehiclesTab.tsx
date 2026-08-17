@@ -11,6 +11,7 @@ interface DealerVehiclesTabProps {
   listingsError: any;
   vehiculeShowBy: string;
   vehiculeShowTag: string;
+  vehiculeTypeFilter?: string;
   vehSearch: string;
   vehMake: string;
   vehType: string;
@@ -58,7 +59,7 @@ interface DealerVehiclesTabProps {
 
 export default function DealerVehiclesTab({
   d, dealerId, listings, listingsLoading, listingsError,
-  vehiculeShowBy, vehiculeShowTag,
+  vehiculeShowBy, vehiculeShowTag, vehiculeTypeFilter = 'all',
   vehSearch, vehMake, vehType, vehEngine, vehGearbox, vehCondition,
   vehYear, vehMinPrice, vehMaxPrice, vehMaxKm, vehFirstOwner, vehWarranty, vehSort, vehView, vehPage,
   vehiculesLimit, vehiculesGridClass,
@@ -69,6 +70,12 @@ export default function DealerVehiclesTab({
   t = (s) => s,
 }: DealerVehiclesTabProps) {
   let allItems = (listings?.items ?? []) as any[];
+  // Type filter: applied first so counts, makes, etc. reflect only the chosen kind
+  if (vehiculeTypeFilter === 'sale') {
+    allItems = allItems.filter((l: any) => l.listingType === 'sale' || l.listingType === 'both' || !l.listingType);
+  } else if (vehiculeTypeFilter === 'rental') {
+    allItems = allItems.filter((l: any) => l.listingType === 'rental' || l.listingType === 'both');
+  }
   if (vehiculeShowBy === 'tag' && vehiculeShowTag) {
     allItems = allItems.filter((l: any) => l.storefrontTag === vehiculeShowTag);
   } else if (vehiculeShowBy === 'random') {
