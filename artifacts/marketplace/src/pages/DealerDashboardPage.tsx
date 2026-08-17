@@ -10776,7 +10776,7 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous: _onGoToRendez
               </span>
             )}
           </h3>
-          {activeBooks.map((b: any) => <BookingCard key={b.id} b={b} />)}
+          {activeBooks.map((b: any) => <React.Fragment key={b.id}>{BookingCard({ b })}</React.Fragment>)}
         </div>
       ) : (
         <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground text-sm">
@@ -12125,7 +12125,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             {filteredGroups.map(g => (
               <div key={g.dateKey} className="space-y-2">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 capitalize">{g.label}</p>
-                {g.items.map((b: any) => <BookingCard key={b.id} b={b} />)}
+                {g.items.map((b: any) => <React.Fragment key={b.id}>{BookingCard({ b })}</React.Fragment>)}
               </div>
             ))}
           </>
@@ -12137,7 +12137,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             Afficher les {pastSellerBookings.length} rendez-vous passés
           </summary>
           <div className="space-y-3 mt-3 opacity-70">
-            {pastSellerBookings.map((b: any) => <BookingCard key={b.id} b={b} />)}
+            {pastSellerBookings.map((b: any) => <React.Fragment key={b.id}>{BookingCard({ b })}</React.Fragment>)}
           </div>
         </details>
       )}
