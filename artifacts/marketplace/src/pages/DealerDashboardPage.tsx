@@ -12064,10 +12064,8 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
 
 // ── Book publication templates (dealer version — no SlotKind dependency) ─────
 const DEALER_BOOK_TEMPLATES = [
-  { id: 'libre',     name: 'Libre',        emoji: '📷', desc: 'Ajoutez vos photos librement, sans contrainte.', slots: null as string[] | null },
-  { id: 'essentiel', name: 'Essentiel',    emoji: '⭐', desc: '6 clichés clés pour une annonce efficace.',      slots: ['3/4 avant droit', 'Vue arrière', 'Profil gauche', 'Moteur', 'Tableau de bord', 'Habitacle'] },
-  { id: 'standard',  name: 'Standard',     emoji: '✨', desc: '10 photos guidées, ext. + int.',                 slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', '3/4 arrière gauche', 'Profil gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle'] },
-  { id: 'premium',   name: 'Premium 360°', emoji: '🏆', desc: 'Book pro complet — 14 photos + vidéo.',          slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', 'Coffre', '3/4 arrière gauche', 'Profil gauche', '3/4 avant gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle', 'Intérieur avant', 'Intérieur arrière'] },
+  { id: 'standard',  name: 'Standard',     emoji: '✨', desc: '10 photos guidées, ext. + int.',                 slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', '3/4 arrière gauche', 'Profil gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle'] as string[] },
+  { id: 'premium',   name: 'Premium 360°', emoji: '🏆', desc: 'Book pro complet — 14 photos + vidéo.',          slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', 'Coffre', '3/4 arrière gauche', 'Profil gauche', '3/4 avant gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle', 'Intérieur avant', 'Intérieur arrière'] as string[] },
 ] as const;
 type DealerBookTemplate = typeof DEALER_BOOK_TEMPLATES[number];
 
@@ -12143,7 +12141,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
 
   // ── Book template ──────────────────────────────────────────────────────────
   const [selectedBookTemplate, setSelectedBookTemplate] = useState<DealerBookTemplate | null>(() => {
-    if (isEdit) return DEALER_BOOK_TEMPLATES[0]; // edit mode: skip picker, use Libre
+    if (isEdit) return DEALER_BOOK_TEMPLATES[0]; // edit mode: skip picker, use Standard
     try {
       const saved = localStorage.getItem('automoto_book_template');
       if (saved) return DEALER_BOOK_TEMPLATES.find(t => t.id === saved) ?? null;
@@ -12525,10 +12523,6 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                   </button>
                 ))}
               </div>
-              <button type="button" onClick={() => setSelectedBookTemplate(DEALER_BOOK_TEMPLATES[0])}
-                className="text-xs text-muted-foreground hover:text-foreground underline transition-colors">
-                Continuer sans template
-              </button>
             </div>
           )}
 
@@ -12536,7 +12530,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
           <div>
             <div className="flex items-center justify-between mb-1">
               <label className="text-xs font-medium text-muted-foreground">Photos</label>
-              {selectedBookTemplate && selectedBookTemplate.id !== 'libre' && (
+              {selectedBookTemplate && (
                 <span className="flex items-center gap-1 text-[10px] text-muted-foreground">
                   {selectedBookTemplate.emoji} {selectedBookTemplate.name}
                   <button type="button" onClick={() => setSelectedBookTemplate(null)}
