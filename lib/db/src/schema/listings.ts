@@ -81,6 +81,14 @@ export const listingsTable = pgTable("listings", {
   listingType: text('listing_type').notNull().default('sale'),
   /** Prix de location par jour en FCFA (applicable si listingType est 'rental' ou 'both'). */
   dailyRate: integer('daily_rate'),
+  /** Rental: "true" when vehicle is offered with a driver */
+  withDriver: text("with_driver"),
+  /** Rental: JSON-encoded string[] of rental amenity keys (e.g. ["gps","baby_seat"]) */
+  rentalAmenities: text("rental_amenities"),
+  /** Rental: security deposit in XOF */
+  rentalDeposit: integer("rental_deposit"),
+  /** Rental: minimum rental duration in days */
+  rentalMinDays: integer("rental_min_days"),
   /** SEO-friendly URL slug (e.g. "toyota-corolla-2020-42"). */
   slug: text("slug"),
   /** True when the seller is open to negotiating the price. */

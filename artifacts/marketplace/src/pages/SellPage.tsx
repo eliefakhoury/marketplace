@@ -681,6 +681,10 @@ export default function SellPage() {
     vin: '',
     listingType: 'sale' as 'sale' | 'rental' | 'both',
     dailyRate: '',
+    withDriver: false as boolean,
+    rentalAmenities: [] as string[],
+    rentalDeposit: '',
+    rentalMinDays: '',
   });
   const technicianCities: string[] = ((technicianCitiesData as any)?.value ?? 'Abidjan')
     .split(',').map((c: string) => c.trim()).filter(Boolean);
@@ -1040,6 +1044,11 @@ export default function SellPage() {
           price: !isRental && item.price != null ? String(item.price) : f.price,
           // Pre-fill daily rate whenever one is set on the stock item
           dailyRate: item.dailyRate != null ? String(item.dailyRate) : f.dailyRate,
+          // Pre-fill rental conditions from the stock item
+          withDriver: item.withDriver === 'true',
+          rentalAmenities: (() => { try { return item.rentalAmenities ? JSON.parse(item.rentalAmenities) : []; } catch { return []; } })(),
+          rentalDeposit: item.rentalDeposit != null ? String(item.rentalDeposit) : '',
+          rentalMinDays: item.rentalMinDays != null ? String(item.rentalMinDays) : '',
         }));
         if (item.make) setExtraMakes(prev => prev.includes(item.make) ? prev : [...prev, item.make]);
         if (item.make && item.model) setExtraModels(prev => ({ ...prev, [item.make]: [...new Set([...(prev[item.make] ?? []), item.model])] }));
@@ -1172,7 +1181,7 @@ export default function SellPage() {
   }, [uploadMedia, toast]);
 
   const reset = () => {
-    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '', durationDays: 0, warrantyText: '', hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '' });
+    setFormData({ make: '', model: '', year: new Date().getFullYear().toString(), price: '', minPrice: '', originalPrice: '', mileage: '', location: '', vehicleType: 'car', condition: 'used', fuelType: 'essence', engineSize: '', engineVariant: '', color: '', transmission: '', doors: '', bodyType: '', description: '', durationDays: 0, warrantyText: '', hasWarranty: false, firstOwner: false, isNegotiable: false, isUrgent: false, videoUrl: '', vin: '', listingType: 'sale', dailyRate: '', withDriver: false, rentalAmenities: [], rentalDeposit: '', rentalMinDays: '' });
     setFeatures([]);
     setPaymentMethods([]);
     setStorefrontTag('');
@@ -1364,6 +1373,13 @@ export default function SellPage() {
             ...(formData.vin ? { vin: formData.vin } : {}),
             listingType: formData.listingType,
             ...(formData.dailyRate ? { dailyRate: parseInt(formData.dailyRate) } : {}),
+            // Rental conditions
+            ...((formData.listingType === 'rental' || formData.listingType === 'both') ? {
+              withDriver: formData.withDriver,
+              rentalAmenities: formData.rentalAmenities,
+              ...(formData.rentalDeposit ? { rentalDeposit: parseInt(formData.rentalDeposit) } : {}),
+              ...(formData.rentalMinDays ? { rentalMinDays: parseInt(formData.rentalMinDays) } : {}),
+            } : {}),
           } as any
         }, { onSuccess: resolve, onError: reject });
       });
@@ -2685,6 +2701,69 @@ export default function SellPage() {
               </label>
             </SectionCard>
 
+
+            {/* Rental conditions — only shown for rental / both */}
+            {(formData.listingType === 'rental' || formData.listingType === 'both') && (
+              <SectionCard title="Conditions de location" subtitle="Ces informations sont affichées aux acheteurs sur votre annonce et votre vitrine">
+                {/* Driver toggle */}
+                <div className="mb-4">
+                  <p className="text-sm font-medium mb-2">Formule</p>
+                  <div className="flex gap-2">
+                    {([['false', '🚗', 'Auto-conduite'], ['true', '👤', 'Avec chauffeur']] as const).map(([val, ico, lbl]) => (
+                      <button key={val} type="button"
+                        onClick={() => setFormData(f => ({ ...f, withDriver: val === 'true' }))}
+                        className={`flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 text-sm font-medium transition-all ${(formData.withDriver ? 'true' : 'false') === val ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 text-muted-foreground hover:border-gray-400'}`}>
+                        <span>{ico}</span> {lbl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                {/* Deposit + min days */}
+                <div className="grid grid-cols-2 gap-4 mb-4">
+                  <Field label="Caution / dépôt (FCFA)">
+                    <Input type="number" min="0" value={formData.rentalDeposit}
+                      onChange={e => setFormData(f => ({ ...f, rentalDeposit: e.target.value }))}
+                      placeholder="Ex : 150 000" />
+                  </Field>
+                  <Field label="Durée minimum (jours)">
+                    <Input type="number" min="1" max="365" value={formData.rentalMinDays}
+                      onChange={e => setFormData(f => ({ ...f, rentalMinDays: e.target.value }))}
+                      placeholder="Ex : 1" />
+                  </Field>
+                </div>
+                {/* Amenities */}
+                <p className="text-sm font-medium mb-2">Options incluses</p>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+                  {([
+                    { key: 'ac',           label: 'Climatisation' },
+                    { key: 'gps',          label: 'GPS / Navigation' },
+                    { key: 'baby_seat',    label: 'Siège bébé' },
+                    { key: 'wifi',         label: 'Wi-Fi / Internet' },
+                    { key: 'bluetooth',    label: 'Bluetooth audio' },
+                    { key: 'insurance',    label: 'Assurance incluse' },
+                    { key: 'fuel',         label: 'Carburant inclus' },
+                    { key: 'unlimited_km', label: 'Kilométrage illimité' },
+                    { key: 'roadside',     label: 'Assistance routière' },
+                    { key: 'dash_cam',     label: 'Dashcam' },
+                  ] as const).map(am => (
+                    <label key={am.key} className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                      <input type="checkbox"
+                        checked={formData.rentalAmenities.includes(am.key)}
+                        onChange={() => setFormData(f => ({
+                          ...f,
+                          rentalAmenities: f.rentalAmenities.includes(am.key)
+                            ? f.rentalAmenities.filter(k => k !== am.key)
+                            : [...f.rentalAmenities, am.key],
+                        }))}
+                        className="rounded border-border text-gray-800 focus:ring-gray-400/40" />
+                      <span className={formData.rentalAmenities.includes(am.key) ? 'font-medium text-foreground' : 'text-muted-foreground'}>
+                        {am.label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </SectionCard>
+            )}
 
             <SectionCard title="Durée de publication" subtitle="L'annonce est retirée automatiquement. Vous recevrez une notification dans l'application pour la renouveler.">
               <div className="grid grid-cols-3 gap-2">

@@ -385,6 +385,21 @@ export default function DealerProfilePage() {
                             </button>
                           </Link>
                         </div>
+                        {/* Rental conditions badges */}
+                        {(() => {
+                          const ams: string[] = (() => { try { return l.rentalAmenities ? JSON.parse(l.rentalAmenities) : []; } catch { return []; } })();
+                          const LABELS: Record<string,string> = { ac:'Clim', gps:'GPS', driver:'Chauffeur', baby_seat:'Siège bébé', wifi:'Wi-Fi', insurance:'Assurance', fuel:'Carburant', unlimited_km:'Km illimité', bluetooth:'Bluetooth', roadside:'Assistance', dash_cam:'Dashcam', roof_rack:'Galerie' };
+                          if (l.withDriver !== 'true' && ams.length === 0 && !l.rentalMinDays && !l.rentalDeposit) return null;
+                          return (
+                            <div className="flex flex-wrap gap-1 pt-2 border-t border-border/40">
+                              {l.withDriver === 'true' && <span className="text-[10px] bg-violet-100 text-violet-700 rounded px-1.5 py-0.5 font-medium">👤 Avec chauffeur</span>}
+                              {l.rentalMinDays != null && <span className="text-[10px] bg-muted text-muted-foreground rounded px-1.5 py-0.5">{l.rentalMinDays}j min</span>}
+                              {l.rentalDeposit != null && <span className="text-[10px] bg-muted text-muted-foreground rounded px-1.5 py-0.5">Caution {l.rentalDeposit.toLocaleString('fr-FR')} F</span>}
+                              {ams.slice(0, 3).map((k: string) => LABELS[k] ? <span key={k} className="text-[10px] bg-blue-50 text-blue-700 rounded px-1.5 py-0.5">{LABELS[k]}</span> : null)}
+                              {ams.length > 3 && <span className="text-[10px] text-muted-foreground">+{ams.length - 3}</span>}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
                   ))}

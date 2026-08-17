@@ -1227,6 +1227,36 @@ export default function ListingDetailPage() {
                         <span className="text-base text-muted-foreground font-normal">/ jour</span>
                       </div>
                     )}
+                    {/* Rental conditions block */}
+                    {((listing as any).listingType === 'rental' || (listing as any).listingType === 'both') && (() => {
+                      const ams: string[] = (() => { try { return (listing as any).rentalAmenities ? JSON.parse((listing as any).rentalAmenities) : []; } catch { return []; } })();
+                      const LABELS: Record<string,string> = { ac:'Climatisation', gps:'GPS / Navigation', driver:'Conducteur inclus', baby_seat:'Siège bébé', wifi:'Wi-Fi / Internet', bluetooth:'Bluetooth audio', insurance:'Assurance incluse', fuel:'Carburant inclus', unlimited_km:'Kilométrage illimité', roadside:'Assistance routière', dash_cam:'Dashcam', roof_rack:'Porte-bagages' };
+                      const hasConditions = (listing as any).withDriver === 'true' || (listing as any).rentalDeposit || (listing as any).rentalMinDays || ams.length > 0;
+                      if (!hasConditions) return null;
+                      return (
+                        <div className="mt-3 p-3 rounded-xl bg-indigo-50 border border-indigo-100 space-y-2">
+                          <p className="text-[11px] font-semibold text-indigo-700 uppercase tracking-wide">Conditions de location</p>
+                          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                            {(listing as any).withDriver === 'true' && (
+                              <span className="font-medium text-violet-700 flex items-center gap-1">👤 Avec chauffeur</span>
+                            )}
+                            {(listing as any).rentalMinDays != null && (
+                              <span className="text-muted-foreground">Durée min : <span className="font-medium text-foreground">{(listing as any).rentalMinDays} jour{Number((listing as any).rentalMinDays) > 1 ? 's' : ''}</span></span>
+                            )}
+                            {(listing as any).rentalDeposit != null && (
+                              <span className="text-muted-foreground">Caution : <span className="font-medium text-foreground">{Number((listing as any).rentalDeposit).toLocaleString('fr-FR')} FCFA</span></span>
+                            )}
+                          </div>
+                          {ams.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5">
+                              {ams.map((k: string) => LABELS[k] ? (
+                                <span key={k} className="text-xs bg-white border border-indigo-200 text-indigo-700 rounded-full px-2.5 py-0.5">{LABELS[k]}</span>
+                              ) : null)}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
                 )
                 : (

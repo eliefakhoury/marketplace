@@ -227,8 +227,14 @@ CREATE TABLE IF NOT EXISTS dealer_stock_fee_payments (
 CREATE INDEX IF NOT EXISTS idx_stock_fee_payments_stock ON dealer_stock_fee_payments(stock_id);
 ALTER TABLE dealer_stock_fee_payments ADD COLUMN IF NOT EXISTS method text NOT NULL DEFAULT 'cash';
 
--- Rental module: driver option, amenities, deposit, minimum days
+-- Rental module: driver option, amenities, deposit, minimum days (stock)
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS with_driver text NOT NULL DEFAULT 'false';
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_amenities text;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_deposit integer;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_min_days integer;
+
+-- Rental conditions on listings (mirrors stock fields, captured at listing creation)
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS with_driver text;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS rental_amenities text;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS rental_deposit integer;
+ALTER TABLE listings ADD COLUMN IF NOT EXISTS rental_min_days integer;

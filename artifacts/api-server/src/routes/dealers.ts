@@ -1657,6 +1657,11 @@ router.post('/dealers/:dealerId/listings', requireAuth, async (req, res): Promis
     isUrgent: b.isUrgent === true,
     listingType: VALID_LISTING_TYPE.includes(listingTypeRaw) ? listingTypeRaw : 'sale',
     dailyRate: (listingTypeRaw === 'rental' || listingTypeRaw === 'both') && !isNaN(dailyRateParsed) && dailyRateParsed > 0 ? dailyRateParsed : undefined,
+    // ── Rental conditions ────────────────────────────────────────────────────
+    withDriver: (listingTypeRaw === 'rental' || listingTypeRaw === 'both') ? (b.withDriver === true || b.withDriver === 'true' ? 'true' : 'false') : undefined,
+    rentalAmenities: (listingTypeRaw === 'rental' || listingTypeRaw === 'both') && Array.isArray(b.rentalAmenities) && (b.rentalAmenities as unknown[]).length > 0 ? JSON.stringify((b.rentalAmenities as unknown[]).filter((f): f is string => typeof f === 'string').slice(0, 20)) : undefined,
+    rentalDeposit: (listingTypeRaw === 'rental' || listingTypeRaw === 'both') && !isNaN(num(b.rentalDeposit)) && num(b.rentalDeposit) > 0 ? Math.round(num(b.rentalDeposit)) : undefined,
+    rentalMinDays: (listingTypeRaw === 'rental' || listingTypeRaw === 'both') && !isNaN(num(b.rentalMinDays)) && num(b.rentalMinDays) >= 1 ? Math.round(num(b.rentalMinDays)) : undefined,
     status: 'pending',
   }).returning();
 
@@ -2004,6 +2009,14 @@ router.patch('/dealers/:dealerId/listings/:listingId', requireAuth, async (req, 
     const lt = (updates.listingType as string) ?? existing.listingType;
     updates.dailyRate = (lt === 'rental' || lt === 'both') && !isNaN(v) && v > 0 ? v : null;
   }
+  if (has('withDriver')) updates.withDriver = b.withDriver === true || b.withDriver === 'true' ? 'true' : 'false';
+  if (has('rentalAmenities')) {
+    updates.rentalAmenities = Array.isArray(b.rentalAmenities) && (b.rentalAmenities as unknown[]).length > 0
+      ? JSON.stringify((b.rentalAmenities as unknown[]).filter((f): f is string => typeof f === 'string').slice(0, 20))
+      : null;
+  }
+  if (has('rentalDeposit')) { const v = num(b.rentalDeposit); updates.rentalDeposit = !isNaN(v) && v > 0 ? Math.round(v) : null; }
+  if (has('rentalMinDays')) { const v = num(b.rentalMinDays); updates.rentalMinDays = !isNaN(v) && v >= 1 && v <= 365 ? Math.round(v) : null; }
 
   if (Object.keys(updates).length === 0) { res.status(400).json({ error: 'No valid fields to update' }); return; }
 
@@ -2058,6 +2071,8 @@ router.post('/dealers/:dealerId/listings/:listingId/duplicate', requireAuth, asy
     hasWarranty: src.hasWarranty, firstOwner: src.firstOwner,
     isNegotiable: src.isNegotiable, isUrgent: src.isUrgent,
     listingType: src.listingType, dailyRate: src.dailyRate,
+    withDriver: src.withDriver, rentalAmenities: src.rentalAmenities,
+    rentalDeposit: src.rentalDeposit, rentalMinDays: src.rentalMinDays,
     durationDays: src.durationDays,
     status: 'pending',
   }).returning();
