@@ -16216,10 +16216,24 @@ export default function DealerDashboardPage() {
                         </div>
                         <div className="w-20 flex-shrink-0">
                           <p className="text-[10px] text-muted-foreground mb-1">Taille (px)</p>
-                          <input type="number" value={ps.size || ''}
+                          <input type="number" defaultValue={ps.size || ''}
+                            key={`ps-size-${ps.size ?? 'none'}`}
                             placeholder="20"
                             min={12} max={40}
-                            onChange={e => savePs({ size: e.target.value ? Number(e.target.value) : undefined })}
+                            onBlur={async e => {
+                              try {
+                                const raw = e.target.value.trim();
+                                if (!raw) { if (ps.size) await savePs({ size: undefined }); return; }
+                                const n = Math.round(Number(raw));
+                                if (!Number.isFinite(n)) return;
+                                const clamped = Math.min(40, Math.max(12, n));
+                                if (clamped !== ps.size) await savePs({ size: clamped });
+                              } catch (err) {
+                                console.error('[Style des prix] taille save failed:', err);
+                                toast({ title: 'Erreur lors de la sauvegarde de la taille', variant: 'destructive' });
+                              }
+                            }}
+                            onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
                             className="w-full text-xs rounded-lg border border-border bg-background px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-accent" />
                         </div>
                         {(ps.color || ps.font || ps.size || ps.italic || ps.bold === false) && (
