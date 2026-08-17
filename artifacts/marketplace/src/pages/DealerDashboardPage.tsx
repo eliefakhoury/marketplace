@@ -10213,15 +10213,22 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
   const [listings,  setListings]  = React.useState<any[]>([]);
   const [bookings,  setBookings]  = React.useState<any[]>([]);
   const [loading,   setLoading]   = React.useState(true);
+  const [updating,  setUpdating]  = React.useState<number | null>(null);
+  // Calendar: which 14-day window to show (offset in weeks from today)
+  const [calWeekOffset, setCalWeekOffset] = React.useState(0);
 
-  React.useEffect(() => {
+  const loadData = React.useCallback(() => {
     Promise.all([
       customFetch(`/api/listings?dealerId=${dealerId}&listingType=rental&limit=50&page=1`),
+      customFetch(`/api/listings?dealerId=${dealerId}&listingType=both&limit=50&page=1`),
       customFetch('/api/bookings/my'),
-    ]).then(([listData, bookData]: any[]) => {
-      const items: any[] = listData?.items ?? listData ?? [];
+    ]).then(([rentalData, bothData, bookData]: any[]) => {
+      const rentalItems: any[] = rentalData?.items ?? rentalData ?? [];
+      const bothItems: any[] = bothData?.items ?? bothData ?? [];
+      const allIds = new Set<number>();
+      const items: any[] = [];
+      for (const l of [...rentalItems, ...bothItems]) { if (!allIds.has(l.id)) { allIds.add(l.id); items.push(l); } }
       setListings(items);
-      // Keep only bookings linked to rental listings
       const rentalIds = new Set(items.map((l: any) => l.id));
       const rentalBooks: any[] = (Array.isArray(bookData) ? bookData : [])
         .filter((b: any) => b.role === 'seller' && rentalIds.has(b.listingId));
@@ -10230,17 +10237,19 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
       .finally(() => setLoading(false));
   }, [dealerId]);
 
-  // Also include "both" listings from a second call
-  React.useEffect(() => {
-    customFetch(`/api/listings?dealerId=${dealerId}&listingType=both&limit=50&page=1`)
-      .then((d: any) => {
-        const both: any[] = d?.items ?? d ?? [];
-        setListings(prev => {
-          const ids = new Set(prev.map((l: any) => l.id));
-          return [...prev, ...both.filter((l: any) => !ids.has(l.id))];
-        });
-      }).catch(() => {});
-  }, [dealerId]);
+  React.useEffect(() => { loadData(); }, [loadData]);
+
+  // ── Accept / decline a booking ────────────────────────────────────────────
+  const handleBookingStatus = async (bookingId: number, status: 'confirmed' | 'cancelled') => {
+    setUpdating(bookingId);
+    try {
+      await customFetch(`/api/bookings/${bookingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
+      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status } : b));
+      toast({ title: status === 'confirmed' ? 'Rendez-vous confirmé ✓' : 'Rendez-vous refusé', description: status === 'confirmed' ? 'Le client a été notifié.' : 'Le client a été notifié du refus.' });
+    } catch {
+      toast({ title: 'Erreur', description: 'Impossible de mettre à jour le rendez-vous.', variant: 'destructive' });
+    } finally { setUpdating(null); }
+  };
 
   const now = new Date();
   const thisMonth = now.getMonth();
@@ -10254,6 +10263,31 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
     const d = new Date(b.scheduledAt);
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
+
+  // ── 14-day availability calendar ─────────────────────────────────────────
+  const calStart = new Date(now);
+  calStart.setDate(calStart.getDate() + calWeekOffset * 7);
+  calStart.setHours(0, 0, 0, 0);
+  const calDays: Date[] = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date(calStart);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+  const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
+  // Map each listing to its booked date strings
+  const listingBookedDates = React.useMemo(() => {
+    const map: Record<number, Set<string>> = {};
+    for (const b of bookings) {
+      if (b.status !== 'confirmed' && b.status !== 'pending') continue;
+      if (!b.listingId) continue;
+      const start = new Date(b.scheduledAt);
+      start.setHours(0, 0, 0, 0);
+      const key = b.listingId as number;
+      if (!map[key]) map[key] = new Set();
+      map[key].add(toDateStr(start));
+    }
+    return map;
+  }, [bookings]);
 
   if (loading) return (
     <div className="flex items-center justify-center py-16">
@@ -10283,32 +10317,45 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
         {statCard(<Clock className="w-3.5 h-3.5" />, 'En attente', pendingBooks.length, pendingBooks.length > 0)}
       </div>
 
-      {/* Pending / upcoming bookings */}
-      {(pendingBooks.length > 0 || upcomingBooks.length > 0) && (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
-            <h3 className="text-sm font-semibold flex items-center gap-2"><CalendarCheck className="w-4 h-4 text-accent" />Rendez-vous de location</h3>
-            {onGoToRendezVous && (
-              <button onClick={onGoToRendezVous} className="text-xs text-accent hover:underline">Voir tous les RDV →</button>
-            )}
+      {/* ── Pending bookings — with accept / decline ── */}
+      {pendingBooks.length > 0 && (
+        <div className="bg-card border border-amber-200 rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-amber-100 bg-amber-50/60">
+            <h3 className="text-sm font-semibold flex items-center gap-2 text-amber-800">
+              <Clock className="w-4 h-4" />{pendingBooks.length} demande{pendingBooks.length > 1 ? 's' : ''} en attente
+            </h3>
           </div>
           <div className="divide-y divide-border">
-            {[...pendingBooks, ...upcomingBooks].slice(0, 8).map((b: any) => {
-              const listing = listings.find((l: any) => l.id === b.listingId);
+            {pendingBooks.map((b: any) => {
+              const lst = listings.find((l: any) => l.id === b.listingId);
               const date = new Date(b.scheduledAt);
-              const isPending = b.status === 'pending';
+              const isUpdating = updating === b.id;
               return (
-                <div key={b.id} className="flex items-center gap-3 px-5 py-3">
-                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${isPending ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                <div key={b.id} className="flex items-center gap-3 px-5 py-3.5">
+                  <div className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{listing ? `${listing.make ?? ''} ${listing.model ?? ''}`.trim() || listing.title : 'Véhicule'}</p>
+                    <p className="text-sm font-medium truncate">{lst ? `${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title : 'Véhicule'}</p>
                     <p className="text-xs text-muted-foreground">
                       {b.buyerName ?? b.buyer?.firstName ?? 'Client'} · {date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} {date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
                     </p>
+                    {b.note && <p className="text-xs text-muted-foreground italic mt-0.5 truncate">"{b.note}"</p>}
                   </div>
-                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${isPending ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
-                    {isPending ? 'En attente' : 'Confirmé'}
-                  </span>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      disabled={isUpdating}
+                      onClick={() => handleBookingStatus(b.id, 'confirmed')}
+                      className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors"
+                    >
+                      {isUpdating ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}Confirmer
+                    </button>
+                    <button
+                      disabled={isUpdating}
+                      onClick={() => handleBookingStatus(b.id, 'cancelled')}
+                      className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-muted hover:bg-red-100 hover:text-red-700 text-muted-foreground disabled:opacity-50 transition-colors"
+                    >
+                      <X className="w-3 h-3" />Refuser
+                    </button>
+                  </div>
                 </div>
               );
             })}
@@ -10316,9 +10363,114 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
         </div>
       )}
 
-      {/* Rental listings grid */}
+      {/* ── Upcoming confirmed bookings ── */}
+      {upcomingBooks.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+            <h3 className="text-sm font-semibold flex items-center gap-2"><CalendarCheck className="w-4 h-4 text-accent" />Prochains rendez-vous confirmés</h3>
+            {onGoToRendezVous && (
+              <button onClick={onGoToRendezVous} className="text-xs text-accent hover:underline">Voir tous →</button>
+            )}
+          </div>
+          <div className="divide-y divide-border">
+            {upcomingBooks.slice(0, 6).map((b: any) => {
+              const lst = listings.find((l: any) => l.id === b.listingId);
+              const date = new Date(b.scheduledAt);
+              return (
+                <div key={b.id} className="flex items-center gap-3 px-5 py-3">
+                  <div className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{lst ? `${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title : 'Véhicule'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {b.buyerName ?? b.buyer?.firstName ?? 'Client'} · {date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} {date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0">Confirmé</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ── 14-day availability calendar ── */}
+      {listings.length > 0 && (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+            <h3 className="text-sm font-semibold flex items-center gap-2">
+              <CalendarCheck className="w-4 h-4 text-accent" />Disponibilités — 14 jours
+            </h3>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setCalWeekOffset(w => w - 1)} disabled={calWeekOffset <= 0}
+                className="p-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors text-muted-foreground">
+                <ChevronDown className="w-4 h-4 rotate-90" />
+              </button>
+              <span className="text-xs text-muted-foreground font-medium">
+                {calDays[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – {calDays[13].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+              </span>
+              <button onClick={() => setCalWeekOffset(w => w + 1)}
+                className="p-1 rounded-lg hover:bg-muted transition-colors text-muted-foreground">
+                <ChevronDown className="w-4 h-4 -rotate-90" />
+              </button>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-xs">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <th className="px-3 py-2 text-left font-medium text-muted-foreground w-36">Véhicule</th>
+                  {calDays.map(d => {
+                    const isToday = toDateStr(d) === toDateStr(now);
+                    return (
+                      <th key={toDateStr(d)} className={`px-1 py-2 text-center font-medium w-10 ${isToday ? 'text-accent' : 'text-muted-foreground'}`}>
+                        <div>{d.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 2)}</div>
+                        <div className={`rounded-full w-5 h-5 flex items-center justify-center mx-auto ${isToday ? 'bg-accent text-accent-foreground' : ''}`}>{d.getDate()}</div>
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {listings.filter((l: any) => l.status === 'published').map((l: any) => {
+                  const bookedDates = listingBookedDates[l.id] ?? new Set<string>();
+                  const name = [l.make, l.model].filter(Boolean).join(' ') || l.title || 'Véhicule';
+                  return (
+                    <tr key={l.id} className="hover:bg-muted/20">
+                      <td className="px-3 py-2 font-medium truncate max-w-[140px]" title={name}>{name}</td>
+                      {calDays.map(d => {
+                        const ds = toDateStr(d);
+                        const isPast = d < now;
+                        const isBooked = bookedDates.has(ds);
+                        return (
+                          <td key={ds} className="px-0.5 py-1.5 text-center">
+                            <div className={`w-7 h-7 rounded-md mx-auto flex items-center justify-center text-[10px] font-semibold
+                              ${isPast ? 'opacity-30' : ''}
+                              ${isBooked ? 'bg-amber-100 text-amber-700 border border-amber-300' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'}`}
+                            >
+                              {isBooked ? '●' : '✓'}
+                            </div>
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="flex items-center gap-4 px-5 py-2.5 border-t border-border bg-muted/20 text-[11px] text-muted-foreground">
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-emerald-100 border border-emerald-200 inline-block" />Disponible</span>
+            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block" />Réservé / en attente</span>
+          </div>
+        </div>
+      )}
+
+      {/* ── Rental listings grid ── */}
       <div>
-        <h3 className="text-sm font-semibold mb-3 flex items-center gap-2"><Car className="w-4 h-4 text-muted-foreground" />Annonces de location{liveListings.length > 0 && <span className="text-xs font-normal text-muted-foreground">({liveListings.length} en ligne)</span>}</h3>
+        <h3 className="text-sm font-semibold mb-3 flex items-center gap-2">
+          <Car className="w-4 h-4 text-muted-foreground" />Annonces de location
+          {liveListings.length > 0 && <span className="text-xs font-normal text-muted-foreground">({liveListings.length} en ligne)</span>}
+        </h3>
         {listings.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground text-sm">
             Aucune annonce de location. Publiez une annonce avec le type "Location" pour la voir apparaître ici.
@@ -10346,7 +10498,6 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
                     {l.dailyRate != null && (
                       <p className="text-accent font-bold text-base">{new Intl.NumberFormat('fr-FR').format(l.dailyRate)} FCFA<span className="text-xs font-normal text-muted-foreground"> / jour</span></p>
                     )}
-                    {/* Rental conditions chips */}
                     <div className="flex flex-wrap gap-1 pt-0.5">
                       {l.withDriver === 'true' && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-2 py-0.5 font-medium">👤 Avec chauffeur</span>}
                       {l.rentalMinDays != null && <span className="text-[10px] bg-muted text-muted-foreground rounded-full px-2 py-0.5">{l.rentalMinDays}j min</span>}
