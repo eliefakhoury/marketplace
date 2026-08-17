@@ -12104,6 +12104,12 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
       // Auto-generate title only when the field is still empty
       title: f.title || [make, model, year].filter(Boolean).join(' '),
     }));
+    // Pre-fill features from the stock record
+    try {
+      const raw = item.features;
+      const parsed: string[] = Array.isArray(raw) ? raw : JSON.parse(raw || '[]');
+      if (parsed.length > 0) setFeatures(parsed);
+    } catch { /* ignore */ }
   };
 
   const [features, setFeatures] = useState<string[]>(listing?.features ?? []);

@@ -8,6 +8,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound } from 'lucide-react';
 import { fmtXof, downloadCsv } from './DealerFinanceShared';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
+import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
 
 interface StockItem {
   id: number; purpose: 'sale' | 'rental'; plate: string | null; vin: string | null;
@@ -17,6 +18,8 @@ interface StockItem {
   ownership: 'dealer' | 'client'; clientName: string | null; clientPhone: string | null; commissionPercent: number | null;
   forecourtFeeWeekly: number | null; feeAccrued?: number; feePaid?: number; feeBalance?: number; feeWeeks?: number;
   expensesTotal: number; expensesCount: number;
+  /** JSON-encoded string[] of vehicle option keys */
+  features?: string | null;
 }
 
 const STATUS_LABELS: Record<StockItem['status'], string> = { in_stock: 'En stock', listed: 'En annonce', sold: 'Vendu' };
@@ -43,6 +46,8 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
   const [importErrors, setImportErrors] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   // Forecourt-fee (frais de parc) dialog
+  const [stockFeatures, setStockFeatures] = useState<string[]>([]);
+  const toggleStockFeature = (k: string) => setStockFeatures(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k]);
   const [feeStock, setFeeStock] = useState<StockItem | null>(null);
   const [feeAmount, setFeeAmount] = useState('');
   const [feeDate, setFeeDate] = useState(new Date().toISOString().slice(0, 10));
@@ -104,7 +109,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
     client: items.filter(i => (i.ownership ?? 'dealer') === 'client').length,
   }), [items]);
 
-  const resetForm = () => { setForm(emptyForm()); setEditingId(null); setShowForm(false); };
+  const resetForm = () => { setForm(emptyForm()); setStockFeatures([]); setEditingId(null); setShowForm(false); };
 
   const save = async () => {
     if (!form.plate.trim() && !form.vin.trim() && !form.make.trim()) {
@@ -131,6 +136,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
         clientPhone: form.ownership === 'client' ? (form.clientPhone.trim() || null) : null,
         commissionPercent: form.ownership === 'client' && form.commissionPercent !== '' ? Number(form.commissionPercent) : null,
         forecourtFeeWeekly: form.ownership === 'client' && form.forecourtFeeWeekly !== '' ? Number(form.forecourtFeeWeekly) : null,
+        features: stockFeatures,
       });
       if (editingId != null) {
         await customFetch(`/api/dealers/${dealerId}/stock/${editingId}`, { method: 'PATCH', body });
@@ -157,6 +163,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       makeCustom: !!(i.make && !MAKES.includes(i.make)),
       modelCustom: !!(i.model && i.make && MAKES.includes(i.make) && modelsForMake(i.make).length > 0 && !modelsForMake(i.make).includes(i.model)),
     });
+    try { setStockFeatures(Array.isArray((i as any).features) ? (i as any).features : JSON.parse((i as any).features || '[]')); } catch { setStockFeatures([]); }
     setEditingId(i.id);
     setShowForm(true);
   };
@@ -392,6 +399,26 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
             <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
             <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1" />
           </div>
+
+          {/* Options & équipements */}
+          <div className="sm:col-span-3 border-t border-border pt-3 space-y-2.5">
+            <p className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wide">Options &amp; équipements</p>
+            {VEHICLE_OPTIONS.map(group => (
+              <div key={group.group}>
+                <p className="text-[11px] font-semibold text-muted-foreground mb-1">{group.group}</p>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-3 gap-y-1">
+                  {group.options.map(opt => (
+                    <label key={opt.key} className="flex items-center gap-2 text-xs cursor-pointer py-0.5">
+                      <input type="checkbox" checked={stockFeatures.includes(opt.key)} onChange={() => toggleStockFeature(opt.key)}
+                        className="rounded border-border text-accent focus:ring-accent/40" />
+                      <span className={stockFeatures.includes(opt.key) ? 'text-foreground' : 'text-muted-foreground'}>{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
           <div className="sm:col-span-3 flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={resetForm}>Annuler</Button>
             <Button size="sm" onClick={save} disabled={saving}>

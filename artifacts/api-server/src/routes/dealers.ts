@@ -4683,6 +4683,14 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
     out.status = body.status;
   }
   if (body.listingId !== undefined) out.listingId = body.listingId === null ? null : (Number.isInteger(Number(body.listingId)) ? Number(body.listingId) : null);
+  if (body.features !== undefined) {
+    if (body.features === null || (Array.isArray(body.features) && body.features.length === 0)) {
+      out.features = null;
+    } else if (Array.isArray(body.features)) {
+      const clean = body.features.filter((f: unknown) => typeof f === "string" && f.length <= 60).slice(0, 60);
+      out.features = clean.length ? JSON.stringify(clean) : null;
+    }
+  }
   return out;
 }
 

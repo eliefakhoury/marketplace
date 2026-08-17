@@ -46,6 +46,8 @@ export const dealerStockTable = pgTable("dealer_stock", {
   /** When the payout was handed to the client owner */
   clientSettledAt: timestamp("client_settled_at", { withTimezone: true }),
   clientSettledBy: integer("client_settled_by"),
+  /** JSON-encoded string[] of option keys (e.g. ["aircon","gps"]) matching VEHICLE_OPTIONS in the marketplace */
+  features:  text("features"),
   /** in_stock | listed | sold */
   status:    text("status").notNull().default("in_stock"),
   listingId: integer("listing_id").references(() => listingsTable.id, { onDelete: "set null" }),
