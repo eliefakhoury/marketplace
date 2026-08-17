@@ -5,6 +5,7 @@
  * blocks, reports).  Pure Drizzle queries only — no HTTP, no business logic.
  */
 import { eq, and, gt, count, sql } from "drizzle-orm";
+import { DEFAULT_NOTIFICATION_PREFS } from "../lib/notificationPrefs";
 import {
   db,
   usersTable,
@@ -53,7 +54,9 @@ function generateReferralCode(phone: string): string {
 
 /**
  * Creates a new user with only their phone number.
- * Auto-generates a unique referral code.
+ * Auto-generates a unique referral code and explicitly initializes
+ * notification preferences so every new account is fully provisioned
+ * (messaging, alerts, push) from the moment of registration.
  * All other columns use DB-level defaults.
  */
 export async function createUser(
@@ -62,7 +65,11 @@ export async function createUser(
   const referralCode = generateReferralCode(phone);
   const [user] = await db
     .insert(usersTable)
-    .values({ phone, referralCode })
+    .values({
+      phone,
+      referralCode,
+      notificationPrefs: JSON.stringify(DEFAULT_NOTIFICATION_PREFS),
+    })
     .returning();
   return user;
 }
