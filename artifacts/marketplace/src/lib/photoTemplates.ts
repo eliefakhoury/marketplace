@@ -70,3 +70,43 @@ export function resolveSlots(template: BookTemplate): PhotoSlot[] {
   if (kinds === 'all' || (Array.isArray(kinds) && kinds.length === 0)) return PHOTO_SLOTS;
   return (kinds as SlotKind[]).map(k => PHOTO_SLOTS.find(s => s.kind === k)).filter((s): s is PhotoSlot => !!s);
 }
+
+// ── Slot diagram images ───────────────────────────────────────────────────────
+// Camera-angle guide images shown in empty slots before the seller uploads.
+// Bump SLOT_IMG_V to bust browser cache when any diagram image changes.
+export const SLOT_IMG_V = 33;
+
+export interface SlotDiagram {
+  src: string;
+  objectPosition?: string;
+  insetPx?: number;
+  objectFit?: 'cover' | 'contain';
+  wizardScale?: number;
+  gridScale?: number;
+  opacity?: number;
+  /** When true, hide the text label and position the camera icon top-right */
+  hideLabel?: boolean;
+  /** Optional composited camera-icon image */
+  cameraIconSrc?: string;
+  /** Icon width as % of the slot width (default 20) */
+  cameraIconSize?: number;
+  /** Distance from bottom of slot in px (default 6) */
+  cameraIconBottom?: number;
+}
+
+export const SLOT_IMAGE: Partial<Record<SlotKind, SlotDiagram>> = {
+  'quarter-front-right': { src: 'slot-qfr-v4.jpg',           insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-front-left':  { src: 'slot-qfl-v7.jpg',           insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-left':        { src: 'slot-profile-right-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'profile-right':       { src: 'slot-profile-left-v7.jpg',  insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',           insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',           insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'front':               { src: 'slot-front-v5.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'rear':                { src: 'slot-rear-v3.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'trunk':               { src: 'slot-trunk-v3.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'engine':              { src: 'slot-engine-v2.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
+  'interior':            { src: 'slot-front.jpg' },
+  'dashboard':           { src: 'slot-dashboard.jpg', insetPx: 16 },
+  'interior-front':      { src: 'slot-rear.jpg' },
+  'interior-rear':       { src: 'slot-interior-rear.jpg' },
+};

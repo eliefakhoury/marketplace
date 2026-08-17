@@ -36,43 +36,10 @@ import VinScanner, { type VinDecodedData } from '@/components/VinScanner';
 
 const MAX_IMAGES = 14;
 
-import { type SlotKind, type PhotoSlot, PHOTO_SLOTS, ESSENTIEL_KINDS, STANDARD_KINDS, type BookTemplate, BOOK_TEMPLATES, resolveSlots } from '@/lib/photoTemplates';
+import { type SlotKind, type PhotoSlot, PHOTO_SLOTS, ESSENTIEL_KINDS, STANDARD_KINDS, type BookTemplate, BOOK_TEMPLATES, resolveSlots, SLOT_IMAGE, SLOT_IMG_V } from '@/lib/photoTemplates';
 
 // Individual guide photos for specific slots.  Add more entries as photos become available.
 // insetPx overrides the default 12 px inset (higher = smaller visible image).
-const SLOT_IMG_V = 33; // bump to bust browser cache on ghost images
-
-const SLOT_IMAGE: Partial<Record<SlotKind, {
-  src: string;
-  objectPosition?: string;
-  insetPx?: number;
-  objectFit?: 'cover' | 'contain';
-  wizardScale?: number;
-  gridScale?: number;
-  opacity?: number;
-  hideLabel?: boolean;
-  /** Separate camera-icon image to composite over the car diagram */
-  cameraIconSrc?: string;
-  /** Icon width as % of the slot's width (default 20) */
-  cameraIconSize?: number;
-  /** Distance from bottom of slot in px (default 6) */
-  cameraIconBottom?: number;
-}>> = {
-  'quarter-front-right': { src: 'slot-qfr-v4.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-front-left':  { src: 'slot-qfl-v7.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-left':        { src: 'slot-profile-right-v7.jpg', insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'profile-right':       { src: 'slot-profile-left-v7.jpg',  insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-rear-right':  { src: 'slot-qrr-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'quarter-rear-left':   { src: 'slot-qrl-v2.jpg',          insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'front':               { src: 'slot-front-v5.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'rear':                { src: 'slot-rear-v3.jpg',         insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'trunk':               { src: 'slot-trunk-v3.jpg',        insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'engine':              { src: 'slot-engine-v2.jpg',       insetPx: 0, objectFit: 'contain', objectPosition: 'center calc(50% + 22px)', wizardScale: 1.35, gridScale: 1.1, opacity: 68, hideLabel: true },
-  'interior':            { src: 'slot-front.jpg' },
-  'dashboard':           { src: 'slot-dashboard.jpg', insetPx: 16 },
-  'interior-front':      { src: 'slot-rear.jpg' },
-  'interior-rear':       { src: 'slot-interior-rear.jpg' },
-};
 
 
 

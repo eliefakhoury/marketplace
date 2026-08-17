@@ -12063,7 +12063,7 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
 
 
 // ── Book publication templates (dealer version — no SlotKind dependency) ─────
-import { PHOTO_SLOTS, BOOK_TEMPLATES, type BookTemplate, resolveSlots } from '@/lib/photoTemplates';
+import { PHOTO_SLOTS, BOOK_TEMPLATES, type BookTemplate, resolveSlots, SLOT_IMAGE, SLOT_IMG_V } from '@/lib/photoTemplates';
 // Dealer picker only shows the two guided templates (no Libre / Essentiel)
 const DEALER_TEMPLATES = BOOK_TEMPLATES.filter(t => t.id === 'standard' || t.id === 'premium');
 
@@ -12543,6 +12543,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
                   {templateSlots.map((slot, i) => {
                     const p = photos[i];
+                    const guideImg = SLOT_IMAGE[slot.kind];
                     return (
                       <div key={i} className="relative">
                         <input
@@ -12567,10 +12568,25 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                                 </div>
                               )}
                             </>
-                          ) : (
+                          ) : guideImg ? (
                             <>
-                              <Camera className="w-4 h-4 text-muted-foreground group-hover:text-accent transition-colors" />
+                              <img
+                                src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
+                                alt=""
+                                className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale pointer-events-none`}
+                                style={{
+                                  inset: `${guideImg.insetPx ?? 12}px`,
+                                  width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                  height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                  ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                                  ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
+                                  opacity: (guideImg.opacity ?? 45) / 100,
+                                }}
+                              />
+                              <Camera className={`z-10 w-4 h-4 text-muted-foreground group-hover:text-accent transition-colors ${guideImg.hideLabel ? 'absolute top-1.5 right-1.5' : 'relative'}`} />
                             </>
+                          ) : (
+                            <Camera className="w-4 h-4 text-muted-foreground group-hover:text-accent transition-colors" />
                           )}
                         </button>
                         <p className="text-[9px] text-center text-muted-foreground mt-0.5 leading-tight truncate px-0.5">{slot.label}</p>
