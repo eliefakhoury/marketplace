@@ -341,7 +341,28 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       {showForm && (
         <div className="bg-card border border-border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
 
-          {/* ── Administrative context (top row) ─────────────────────── */}
+          {/* ── Comptabilité (always first, light bg) ────────────────── */}
+          <div className="sm:col-span-3 bg-muted/60 rounded-lg px-4 py-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Prix d'achat (FCFA)</label>
+              <Input type="number" min={0} value={form.purchasePrice}
+                onChange={e => setForm(f => ({ ...f, purchasePrice: e.target.value }))}
+                placeholder="Ex : 4 500 000" className="mt-1 bg-background" />
+              {form.purchasePrice !== '' && Number(form.price) > 0 && Number(form.purchasePrice) > 0 && (
+                <p className="text-[10px] text-emerald-700 mt-0.5 font-medium">
+                  Marge brute : {fmtXof(Number(form.price) - Number(form.purchasePrice))}
+                  {' '}({Math.round((Number(form.price) - Number(form.purchasePrice)) / Number(form.price) * 100)}%)
+                </p>
+              )}
+              <p className="text-[10px] text-muted-foreground mt-0.5">Enregistré automatiquement comme dépense dans la comptabilité.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-muted-foreground">Note interne (facultatif)</label>
+              <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1 bg-background" />
+            </div>
+          </div>
+
+          {/* ── Administrative context ────────────────────────────────── */}
           {hasBranches && (
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground">Franchise / site</label>
@@ -360,7 +381,6 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               <option value="client">Stock client (dépôt-vente)</option>
             </select>
           </div>
-          {/* Spacer to push to next row when only one admin field */}
           {!hasBranches && <div className="hidden sm:block" />}
           <div className="hidden sm:block" />
 
@@ -471,27 +491,6 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               </div>
             </div>
           )}
-
-          {/* ── Comptabilité ──────────────────────────────────────────── */}
-          <div className="sm:col-span-3 border-t border-border/50 pt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="text-[11px] font-semibold text-muted-foreground">Prix d'achat (FCFA)</label>
-              <Input type="number" min={0} value={form.purchasePrice}
-                onChange={e => setForm(f => ({ ...f, purchasePrice: e.target.value }))}
-                placeholder="Ex : 4 500 000" className="mt-1" />
-              {form.purchasePrice !== '' && Number(form.price) > 0 && Number(form.purchasePrice) > 0 && (
-                <p className="text-[10px] text-emerald-700 mt-0.5 font-medium">
-                  Marge brute : {fmtXof(Number(form.price) - Number(form.purchasePrice))}
-                  {' '}({Math.round((Number(form.price) - Number(form.purchasePrice)) / Number(form.price) * 100)}%)
-                </p>
-              )}
-              <p className="text-[10px] text-muted-foreground mt-0.5">Enregistré automatiquement comme dépense dans la comptabilité.</p>
-            </div>
-            <div className="sm:col-span-2">
-              <label className="text-[11px] font-semibold text-muted-foreground">Note interne (facultatif)</label>
-              <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1" />
-            </div>
-          </div>
 
           {/* Options & équipements */}
           <div className="sm:col-span-3 border-t border-border pt-3 space-y-2.5">
