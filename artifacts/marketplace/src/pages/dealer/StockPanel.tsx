@@ -5,7 +5,8 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound, Sparkles, X, ImageIcon } from 'lucide-react';
+import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound, Sparkles, X, ImageIcon, Camera } from 'lucide-react';
+import { PHOTO_SLOTS, STANDARD_KINDS, SLOT_IMAGE, SLOT_IMG_V } from '@/lib/photoTemplates';
 import { fmtXof, downloadCsv } from './DealerFinanceShared';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
@@ -36,6 +37,11 @@ interface StockItem {
   /** JSON-encoded string[] of vehicle photo URLs for the rental fleet */
   rentalImages?: string | null;
 }
+
+/** Photo slots for the rental fleet editor — Standard 10-shot template */
+const RENTAL_PHOTO_SLOTS = STANDARD_KINDS
+  .map(k => PHOTO_SLOTS.find(s => s.kind === k))
+  .filter((s): s is (typeof PHOTO_SLOTS)[0] => !!s);
 
 /** Rental amenities the dealer can offer (separate from vehicle equipment options) */
 const RENTAL_AMENITIES = [
@@ -677,49 +683,104 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                                         </label>
                                       )}
                                     </div>
-                                    {rentalPhotos.length === 0 ? (
-                                      <label className="cursor-pointer flex flex-col items-center justify-center border-2 border-dashed border-blue-200 rounded-xl p-6 hover:border-blue-400 hover:bg-blue-50/30 transition-colors">
-                                        <ImageIcon className="w-8 h-8 text-blue-300 mb-2" />
-                                        <span className="text-sm text-muted-foreground font-medium">Ajouter des photos</span>
-                                        <span className="text-xs text-muted-foreground/60 mt-0.5">5 photos minimum — JPG, PNG, WEBP</span>
-                                        <input type="file" accept="image/*" multiple className="sr-only" onChange={handleRentalPhotoSelect} />
-                                      </label>
-                                    ) : (
-                                      <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                                        {rentalPhotos.map(ph => (
-                                          <div key={ph.id} className="relative aspect-square rounded-lg overflow-hidden border border-border bg-muted group">
-                                            <img src={ph.previewUrl} alt="" className="w-full h-full object-cover" />
-                                            {ph.status === 'uploading' && (
-                                              <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-                                                <Loader2 className="w-4 h-4 text-white animate-spin" />
+                                    {/* Slot-guided photo grid — same template diagrams as SellPage */}
+                                    {(() => {
+                                      const doneCount = rentalPhotos.filter(p => p.status === 'done').length;
+                                      return (
+                                        <>
+                                          <div className="grid grid-cols-5 gap-2">
+                                            {RENTAL_PHOTO_SLOTS.map((slot, i) => {
+                                              const ph = rentalPhotos[i];
+                                              const guideImg = SLOT_IMAGE[slot.kind];
+                                              if (ph) {
+                                                return (
+                                                  <div key={`slot-${i}`} className="relative aspect-square rounded-xl overflow-hidden border border-border bg-muted group">
+                                                    <img src={ph.previewUrl} alt="" className="w-full h-full object-cover" />
+                                                    {ph.status === 'uploading' && (
+                                                      <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                        <Loader2 className="w-4 h-4 text-white animate-spin" />
+                                                      </div>
+                                                    )}
+                                                    {ph.status === 'error' && (
+                                                      <div className="absolute inset-0 bg-red-500/70 flex items-center justify-center">
+                                                        <X className="w-4 h-4 text-white" />
+                                                      </div>
+                                                    )}
+                                                    {ph.status === 'done' && (
+                                                      <button type="button"
+                                                        onClick={() => setRentalPhotos(p => p.filter(x => x.id !== ph.id))}
+                                                        className="absolute top-0.5 right-0.5 bg-black/60 hover:bg-black/80 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                        <X className="w-3 h-3 text-white" />
+                                                      </button>
+                                                    )}
+                                                  </div>
+                                                );
+                                              }
+                                              // Empty slot — show diagram guide image
+                                              return (
+                                                <label key={`slot-${i}`} className="cursor-pointer aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-blue-400 flex flex-col items-center justify-center bg-gray-50 hover:bg-blue-50/20 transition-colors group relative overflow-hidden">
+                                                  {guideImg ? (
+                                                    <>
+                                                      <img
+                                                        src={`${import.meta.env.BASE_URL}assets/${guideImg.src}?v=${SLOT_IMG_V}`}
+                                                        alt=""
+                                                        className={`absolute ${guideImg.objectFit === 'contain' ? 'object-contain' : 'object-cover'} rounded-lg grayscale pointer-events-none`}
+                                                        style={{
+                                                          inset: `${guideImg.insetPx ?? 12}px`,
+                                                          width: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                                          height: `calc(100% - ${(guideImg.insetPx ?? 12) * 2}px)`,
+                                                          ...(guideImg.objectPosition ? { objectPosition: guideImg.objectPosition } : {}),
+                                                          ...(guideImg.gridScale ? { transform: `scale(${guideImg.gridScale})` } : {}),
+                                                          opacity: (guideImg.opacity ?? 45) / 100,
+                                                        }}
+                                                      />
+                                                      <Camera className="absolute top-1.5 right-1.5 z-10 w-3 h-3 text-gray-400 group-hover:text-blue-400 transition-colors" />
+                                                    </>
+                                                  ) : (
+                                                    <Camera className="w-4 h-4 text-gray-400 group-hover:text-blue-400 transition-colors" />
+                                                  )}
+                                                  <span className="absolute bottom-1 left-0 right-0 text-center z-10 text-[8px] font-medium text-gray-400 group-hover:text-blue-500 transition-colors px-0.5 leading-tight">
+                                                    {slot.label}
+                                                  </span>
+                                                  <input type="file" accept="image/*" className="sr-only" onChange={handleRentalPhotoSelect} />
+                                                </label>
+                                              );
+                                            })}
+                                            {/* Overflow photos beyond template slot count */}
+                                            {rentalPhotos.slice(RENTAL_PHOTO_SLOTS.length).map(ph => (
+                                              <div key={ph.id} className="relative aspect-square rounded-xl overflow-hidden border border-border bg-muted group">
+                                                <img src={ph.previewUrl} alt="" className="w-full h-full object-cover" />
+                                                {ph.status === 'uploading' && (
+                                                  <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                                                    <Loader2 className="w-4 h-4 text-white animate-spin" />
+                                                  </div>
+                                                )}
+                                                {ph.status === 'done' && (
+                                                  <button type="button"
+                                                    onClick={() => setRentalPhotos(p => p.filter(x => x.id !== ph.id))}
+                                                    className="absolute top-0.5 right-0.5 bg-black/60 hover:bg-black/80 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <X className="w-3 h-3 text-white" />
+                                                  </button>
+                                                )}
                                               </div>
-                                            )}
-                                            {ph.status === 'error' && (
-                                              <div className="absolute inset-0 bg-red-500/70 flex items-center justify-center">
-                                                <X className="w-4 h-4 text-white" />
-                                              </div>
-                                            )}
-                                            {ph.status === 'done' && (
-                                              <button type="button"
-                                                onClick={() => setRentalPhotos(p => p.filter(x => x.id !== ph.id))}
-                                                className="absolute top-0.5 right-0.5 bg-black/60 hover:bg-black/80 rounded-full p-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                <X className="w-3 h-3 text-white" />
-                                              </button>
+                                            ))}
+                                            {/* Add more tile when all slots are filled */}
+                                            {rentalPhotos.length >= RENTAL_PHOTO_SLOTS.length && (
+                                              <label className="cursor-pointer aspect-square rounded-xl border-2 border-dashed border-blue-200 flex flex-col items-center justify-center hover:border-blue-400 hover:bg-blue-50/30 transition-colors">
+                                                <Plus className="w-5 h-5 text-blue-400" />
+                                                <span className="text-[9px] text-blue-400 mt-0.5">Photo</span>
+                                                <input type="file" accept="image/*" multiple className="sr-only" onChange={handleRentalPhotoSelect} />
+                                              </label>
                                             )}
                                           </div>
-                                        ))}
-                                        <label className="cursor-pointer aspect-square rounded-lg border-2 border-dashed border-blue-200 flex flex-col items-center justify-center hover:border-blue-400 hover:bg-blue-50/30 transition-colors">
-                                          <Plus className="w-5 h-5 text-blue-400" />
-                                          <span className="text-[10px] text-blue-400 mt-0.5">Photo</span>
-                                          <input type="file" accept="image/*" multiple className="sr-only" onChange={handleRentalPhotoSelect} />
-                                        </label>
-                                      </div>
-                                    )}
-                                    {rentalPhotos.filter(p=>p.status==='done').length > 0 && rentalPhotos.filter(p=>p.status==='done').length < 5 && (
-                                      <p className="text-[11px] text-amber-600 mt-1.5">
-                                        ⚠ Ajoutez encore {5 - rentalPhotos.filter(p=>p.status==='done').length} photo{5 - rentalPhotos.filter(p=>p.status==='done').length > 1 ? 's' : ''} pour compléter la fiche
-                                      </p>
-                                    )}
+                                          {doneCount > 0 && doneCount < 5 && (
+                                            <p className="text-[11px] text-amber-600 mt-1.5">
+                                              ⚠ Ajoutez encore {5 - doneCount} photo{5 - doneCount > 1 ? 's' : ''} pour compléter la fiche
+                                            </p>
+                                          )}
+                                        </>
+                                      );
+                                    })()}
                                   </div>
 
                                   {/* Actions */}
