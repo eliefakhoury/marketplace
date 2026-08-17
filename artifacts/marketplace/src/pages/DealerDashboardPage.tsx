@@ -10214,8 +10214,6 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
   const [bookings,  setBookings]  = React.useState<any[]>([]);
   const [loading,   setLoading]   = React.useState(true);
   const [updating,  setUpdating]  = React.useState<number | null>(null);
-  // Calendar: which 14-day window to show (offset in weeks from today)
-  const [calWeekOffset, setCalWeekOffset] = React.useState(0);
 
   const loadData = React.useCallback(() => {
     Promise.all([
@@ -10263,31 +10261,6 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
     const d = new Date(b.scheduledAt);
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
-
-  // ── 14-day availability calendar ─────────────────────────────────────────
-  const calStart = new Date(now);
-  calStart.setDate(calStart.getDate() + calWeekOffset * 7);
-  calStart.setHours(0, 0, 0, 0);
-  const calDays: Date[] = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date(calStart);
-    d.setDate(d.getDate() + i);
-    return d;
-  });
-  const toDateStr = (d: Date) => d.toISOString().slice(0, 10);
-  // Map each listing to its booked date strings
-  const listingBookedDates = React.useMemo(() => {
-    const map: Record<number, Set<string>> = {};
-    for (const b of bookings) {
-      if (b.status !== 'confirmed' && b.status !== 'pending') continue;
-      if (!b.listingId) continue;
-      const start = new Date(b.scheduledAt);
-      start.setHours(0, 0, 0, 0);
-      const key = b.listingId as number;
-      if (!map[key]) map[key] = new Set();
-      map[key].add(toDateStr(start));
-    }
-    return map;
-  }, [bookings]);
 
   if (loading) return (
     <div className="flex items-center justify-center py-16">
@@ -10393,77 +10366,6 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
         </div>
       )}
 
-      {/* ── 14-day availability calendar ── */}
-      {listings.length > 0 && (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              <CalendarCheck className="w-4 h-4 text-accent" />Disponibilités — 14 jours
-            </h3>
-            <div className="flex items-center gap-2">
-              <button onClick={() => setCalWeekOffset(w => w - 1)} disabled={calWeekOffset <= 0}
-                className="p-1 rounded-lg hover:bg-muted disabled:opacity-30 transition-colors text-muted-foreground">
-                <ChevronDown className="w-4 h-4 rotate-90" />
-              </button>
-              <span className="text-xs text-muted-foreground font-medium">
-                {calDays[0].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })} – {calDays[13].toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
-              </span>
-              <button onClick={() => setCalWeekOffset(w => w + 1)}
-                className="p-1 rounded-lg hover:bg-muted transition-colors text-muted-foreground">
-                <ChevronDown className="w-4 h-4 -rotate-90" />
-              </button>
-            </div>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-xs">
-              <thead>
-                <tr className="border-b border-border bg-muted/30">
-                  <th className="px-3 py-2 text-left font-medium text-muted-foreground w-36">Véhicule</th>
-                  {calDays.map(d => {
-                    const isToday = toDateStr(d) === toDateStr(now);
-                    return (
-                      <th key={toDateStr(d)} className={`px-1 py-2 text-center font-medium w-10 ${isToday ? 'text-accent' : 'text-muted-foreground'}`}>
-                        <div>{d.toLocaleDateString('fr-FR', { weekday: 'short' }).slice(0, 2)}</div>
-                        <div className={`rounded-full w-5 h-5 flex items-center justify-center mx-auto ${isToday ? 'bg-accent text-accent-foreground' : ''}`}>{d.getDate()}</div>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {listings.filter((l: any) => l.status === 'live' || l.status === 'published').map((l: any) => {
-                  const bookedDates = listingBookedDates[l.id] ?? new Set<string>();
-                  const name = [l.make, l.model].filter(Boolean).join(' ') || l.title || 'Véhicule';
-                  return (
-                    <tr key={l.id} className="hover:bg-muted/20">
-                      <td className="px-3 py-2 font-medium truncate max-w-[140px]" title={name}>{name}</td>
-                      {calDays.map(d => {
-                        const ds = toDateStr(d);
-                        const isPast = d < now;
-                        const isBooked = bookedDates.has(ds);
-                        return (
-                          <td key={ds} className="px-0.5 py-1.5 text-center">
-                            <div className={`w-7 h-7 rounded-md mx-auto flex items-center justify-center text-[10px] font-semibold
-                              ${isPast ? 'opacity-30' : ''}
-                              ${isBooked ? 'bg-amber-100 text-amber-700 border border-amber-300' : 'bg-emerald-50 text-emerald-600 border border-emerald-100'}`}
-                            >
-                              {isBooked ? '●' : '✓'}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="flex items-center gap-4 px-5 py-2.5 border-t border-border bg-muted/20 text-[11px] text-muted-foreground">
-            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-emerald-100 border border-emerald-200 inline-block" />Disponible</span>
-            <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-amber-100 border border-amber-300 inline-block" />Réservé / en attente</span>
-          </div>
-        </div>
-      )}
 
       {/* ── Rental listings grid ── */}
       <div>
