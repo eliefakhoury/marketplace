@@ -9824,9 +9824,9 @@ function DealerDashboardStaffCard({ dealerId, onManage }: { dealerId: number; on
 
 // ── Sidebar nav items ─────────────────────────────────────────────────────────
 
-type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'docgen' | 'compta' | 'rapports' | 'stock';
+type Section = 'dashboard' | 'vitrine' | 'logo' | 'pages' | 'content' | 'profil' | 'domaine' | 'seo' | 'admin' | 'annonces' | 'rendez-vous' | 'leads' | 'stats' | 'avis' | 'membres' | 'forfait' | 'marketplace' | 'blog' | 'guide' | 'myautolab' | 'docgen' | 'compta' | 'rapports' | 'stock' | 'location';
 
-const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean }[] = [
+const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnly?: boolean; badge?: boolean; leadsBadge?: boolean; locationOnly?: boolean }[] = [
   // Activité — operational sections
   { id: 'dashboard',   label: 'Tableau de bord',  icon: LayoutDashboard },
   { id: 'annonces',    label: 'Annonces',         icon: Car },
@@ -9834,6 +9834,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
   { id: 'stats',       label: 'Statistiques',     icon: BarChart2 },
   { id: 'rendez-vous', label: 'Rendez-vous',      icon: CalendarCheck, badge: true },
   { id: 'leads',       label: 'Leads',            icon: MessageCircle, leadsBadge: true },
+  { id: 'location',    label: 'Location',         icon: KeyRound, locationOnly: true },
   { id: 'avis',        label: 'Avis clients',     icon: Star },
   { id: 'marketplace', label: 'Place de marché',  icon: Building2 },
   { id: 'compta',      label: 'Comptes',          icon: BookOpen },
@@ -9858,7 +9859,7 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab', 'docgen'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stats', 'rendez-vous', 'leads', 'location'];
 // Finance / admin sections shown under the "Administration" category
 const DEALER_ADMIN_SECTIONS: Section[] = ['stock', 'avis', 'marketplace', 'compta', 'rapports'];
 // Contenu — blog & guide posts
@@ -10200,6 +10201,169 @@ function ContentSection({ dealerId, dealer }: { dealerId: number; dealer: any })
 }
 
 // ── Tab: Rendez-vous (dealer admin) ──────────────────────────────────────────
+// ── Rental Activity section ───────────────────────────────────────────────────
+const AMENITY_LABEL: Record<string, string> = {
+  ac: 'Clim', gps: 'GPS', driver: 'Chauffeur', baby_seat: 'Siège bébé',
+  wifi: 'Wi-Fi', insurance: 'Assurance', fuel: 'Carburant', unlimited_km: 'Km illimité',
+  bluetooth: 'Bluetooth', roadside: 'Assistance', dash_cam: 'Dashcam', roof_rack: 'Galerie',
+};
+
+export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId: number; onGoToRendezVous?: () => void }) {
+  const { toast } = useToast();
+  const [listings,  setListings]  = React.useState<any[]>([]);
+  const [bookings,  setBookings]  = React.useState<any[]>([]);
+  const [loading,   setLoading]   = React.useState(true);
+
+  React.useEffect(() => {
+    Promise.all([
+      customFetch(`/api/listings?dealerId=${dealerId}&listingType=rental&limit=50&page=1`),
+      customFetch('/api/bookings/my'),
+    ]).then(([listData, bookData]: any[]) => {
+      const items: any[] = listData?.items ?? listData ?? [];
+      setListings(items);
+      // Keep only bookings linked to rental listings
+      const rentalIds = new Set(items.map((l: any) => l.id));
+      const rentalBooks: any[] = (Array.isArray(bookData) ? bookData : [])
+        .filter((b: any) => b.role === 'seller' && rentalIds.has(b.listingId));
+      setBookings(rentalBooks);
+    }).catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les données Location.', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, [dealerId]);
+
+  // Also include "both" listings from a second call
+  React.useEffect(() => {
+    customFetch(`/api/listings?dealerId=${dealerId}&listingType=both&limit=50&page=1`)
+      .then((d: any) => {
+        const both: any[] = d?.items ?? d ?? [];
+        setListings(prev => {
+          const ids = new Set(prev.map((l: any) => l.id));
+          return [...prev, ...both.filter((l: any) => !ids.has(l.id))];
+        });
+      }).catch(() => {});
+  }, [dealerId]);
+
+  const now = new Date();
+  const thisMonth = now.getMonth();
+  const thisYear  = now.getFullYear();
+  const liveListings = listings.filter((l: any) => l.status === 'published');
+  const pendingBooks = bookings.filter((b: any) => b.status === 'pending');
+  const upcomingBooks = bookings
+    .filter((b: any) => b.status === 'confirmed' && new Date(b.scheduledAt) >= now)
+    .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
+  const monthBooks = bookings.filter((b: any) => {
+    const d = new Date(b.scheduledAt);
+    return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
+  });
+
+  if (loading) return (
+    <div className="flex items-center justify-center py-16">
+      <Loader2 className="w-6 h-6 animate-spin text-accent" />
+    </div>
+  );
+
+  const statCard = (icon: React.ReactNode, label: string, value: number | string, accent?: boolean) => (
+    <div className={`rounded-2xl border p-4 flex flex-col gap-1.5 ${accent ? 'border-accent/30 bg-accent/5' : 'border-border bg-card'}`}>
+      <div className="flex items-center gap-2 text-muted-foreground text-xs font-medium">{icon}{label}</div>
+      <p className={`text-2xl font-bold ${accent ? 'text-accent' : 'text-foreground'}`}>{value}</p>
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-bold flex items-center gap-2"><KeyRound className="w-5 h-5 text-accent" />Activité Location</h2>
+        <p className="text-sm text-muted-foreground mt-0.5">Annonces de location actives et rendez-vous associés.</p>
+      </div>
+
+      {/* Stats row */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        {statCard(<Car className="w-3.5 h-3.5" />, 'Annonces location', listings.length)}
+        {statCard(<CheckCircle className="w-3.5 h-3.5" />, 'En ligne', liveListings.length, true)}
+        {statCard(<CalendarCheck className="w-3.5 h-3.5" />, 'RDV ce mois', monthBooks.length)}
+        {statCard(<Clock className="w-3.5 h-3.5" />, 'En attente', pendingBooks.length, pendingBooks.length > 0)}
+      </div>
+
+      {/* Pending / upcoming bookings */}
+      {(pendingBooks.length > 0 || upcomingBooks.length > 0) && (
+        <div className="bg-card border border-border rounded-2xl overflow-hidden">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
+            <h3 className="text-sm font-semibold flex items-center gap-2"><CalendarCheck className="w-4 h-4 text-accent" />Rendez-vous de location</h3>
+            {onGoToRendezVous && (
+              <button onClick={onGoToRendezVous} className="text-xs text-accent hover:underline">Voir tous les RDV →</button>
+            )}
+          </div>
+          <div className="divide-y divide-border">
+            {[...pendingBooks, ...upcomingBooks].slice(0, 8).map((b: any) => {
+              const listing = listings.find((l: any) => l.id === b.listingId);
+              const date = new Date(b.scheduledAt);
+              const isPending = b.status === 'pending';
+              return (
+                <div key={b.id} className="flex items-center gap-3 px-5 py-3">
+                  <div className={`w-2 h-2 rounded-full flex-shrink-0 ${isPending ? 'bg-amber-400' : 'bg-emerald-400'}`} />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{listing ? `${listing.make ?? ''} ${listing.model ?? ''}`.trim() || listing.title : 'Véhicule'}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {b.buyerName ?? b.buyer?.firstName ?? 'Client'} · {date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} {date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
+                    </p>
+                  </div>
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${isPending ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                    {isPending ? 'En attente' : 'Confirmé'}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Rental listings grid */}
+      <div>
+        <h3 className="text-sm font-semibold mb-3 flex items-center gap-2"><Car className="w-4 h-4 text-muted-foreground" />Annonces de location{liveListings.length > 0 && <span className="text-xs font-normal text-muted-foreground">({liveListings.length} en ligne)</span>}</h3>
+        {listings.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground text-sm">
+            Aucune annonce de location. Publiez une annonce avec le type "Location" pour la voir apparaître ici.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {listings.map((l: any) => {
+              const thumb = l.images?.[0]?.imageUrl;
+              const amenities: string[] = (() => { try { return l.rentalAmenities ? JSON.parse(l.rentalAmenities) : []; } catch { return []; } })();
+              const isLive = l.status === 'published';
+              return (
+                <div key={l.id} className="bg-card border border-border rounded-2xl overflow-hidden hover:border-accent/30 transition-colors">
+                  {thumb ? (
+                    <img src={thumb} alt="" className="w-full h-32 object-cover" />
+                  ) : (
+                    <div className="w-full h-32 bg-muted flex items-center justify-center text-3xl">🚗</div>
+                  )}
+                  <div className="p-3 space-y-1.5">
+                    <div className="flex items-start gap-2">
+                      <p className="text-sm font-semibold flex-1 leading-snug">{[l.make, l.model, l.year ? `(${l.year})` : ''].filter(Boolean).join(' ') || l.title || 'Véhicule'}</p>
+                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full flex-shrink-0 ${isLive ? 'bg-emerald-100 text-emerald-700' : 'bg-muted text-muted-foreground'}`}>
+                        {isLive ? '● En ligne' : '○ Hors ligne'}
+                      </span>
+                    </div>
+                    {l.dailyRate != null && (
+                      <p className="text-accent font-bold text-base">{new Intl.NumberFormat('fr-FR').format(l.dailyRate)} FCFA<span className="text-xs font-normal text-muted-foreground"> / jour</span></p>
+                    )}
+                    {/* Rental conditions chips */}
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {l.withDriver === 'true' && <span className="text-[10px] bg-violet-100 text-violet-700 rounded-full px-2 py-0.5 font-medium">👤 Avec chauffeur</span>}
+                      {l.rentalMinDays != null && <span className="text-[10px] bg-muted text-muted-foreground rounded-full px-2 py-0.5">{l.rentalMinDays}j min</span>}
+                      {amenities.slice(0, 3).map(k => AMENITY_LABEL[k] && <span key={k} className="text-[10px] bg-blue-50 text-blue-700 rounded-full px-2 py-0.5">{AMENITY_LABEL[k]}</span>)}
+                      {amenities.length > 3 && <span className="text-[10px] text-muted-foreground">+{amenities.length - 3}</span>}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { dealerId: number; sellerId?: number; onPendingCount?: (n: number) => void }) {
   const { toast } = useToast();
   const [bookings, setBookings] = React.useState<any[]>([]);
@@ -14779,7 +14943,7 @@ export default function DealerDashboardPage() {
   const initialSection = (urlParams.get('section') as Section | null) ?? 'dashboard';
   const initialPage    = urlParams.get('page') ?? undefined;
 
-  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','stock','rendez-vous','leads','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','docgen','compta','rapports'];
+  const ALL_SECTIONS: Section[] = ['dashboard','vitrine','logo','pages','content','profil','stats','annonces','stock','rendez-vous','leads','location','domaine','seo','avis','membres','forfait','admin','marketplace','blog','guide','myautolab','docgen','compta','rapports'];
   const [section, setSection] = useState<Section>(() =>
     ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
@@ -14979,6 +15143,7 @@ export default function DealerDashboardPage() {
   const staffPermissions: string[] | null = d?.staffPermissions ?? null; // null = all sections
   const visibleNav = NAV_ITEMS.filter(n => {
     if (n.adminOnly) return isAdmin;
+    if (n.locationOnly) return !!(d?.hasLocation);   // rental activity: only for rental-package dealers
     if (n.id === 'membres') return canManageMembers; // team management: owner/manager only
     if (n.id === 'forfait') return isOwner;          // subscription: owner only
     if (n.id === 'dashboard') return true; // dashboard home visible to all staff
@@ -15349,6 +15514,11 @@ export default function DealerDashboardPage() {
             </div>
           )}
           {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} hasLocation={d?.hasLocation ?? false} onNavigateToCompta={(stockId) => { setComptaFocusStockId(stockId); setSection('compta'); }} />}
+
+          {/* ── LOCATION (rental activity) ── */}
+          {section === 'location' && hasDealer && dealerId && d?.hasLocation && (
+            <DealerRentalActivity dealerId={dealerId} onGoToRendezVous={() => setSection('rendez-vous')} />
+          )}
 
           {/* ── FINANCES & RAPPORTS ── */}
           {section === 'rapports' && hasDealer && dealerId && <ReportingPanel dealerId={dealerId} />}
