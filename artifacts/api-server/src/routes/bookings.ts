@@ -144,22 +144,27 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
   }).returning();
 
   // Notify seller of the new booking request
+  const isRentalBooking = note?.startsWith('📋 Demande de location') ?? false;
   const scheduledDate = new Date(scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   createNotification({
     userId: sellerId,
     type: "booking_request",
-    title: `Nouvelle demande de rendez-vous`,
-    body: `${buyer.name ?? buyer.phone} souhaite un rendez-vous le ${scheduledDate}.${note ? ` Note : ${note.slice(0, 80)}` : ''}`,
-    url: `/account?tab=rendez-vous`,
+    title: isRentalBooking ? `Nouvelle demande de location` : `Nouvelle demande de rendez-vous`,
+    body: isRentalBooking
+      ? `${buyer.name ?? buyer.phone} souhaite louer un véhicule à partir du ${scheduledDate}.${note ? ` Note : ${note.slice(0, 80)}` : ''}`
+      : `${buyer.name ?? buyer.phone} souhaite un rendez-vous le ${scheduledDate}.${note ? ` Note : ${note.slice(0, 80)}` : ''}`,
+    url: isRentalBooking ? `/dealer/dashboard?tab=location` : `/account?tab=rendez-vous`,
   }).catch(() => {});
 
   // Confirm to the buyer that their request was received
   createNotification({
     userId: buyer.id,
     type: "booking_request",
-    title: `Demande de rendez-vous envoyée ✓`,
-    body: `Votre demande pour le ${scheduledDate} a bien été transmise. Vous serez notifié(e) dès confirmation.`,
-    url: `/account?tab=rendez-vous`,
+    title: isRentalBooking ? `Demande de location envoyée ✓` : `Demande de rendez-vous envoyée ✓`,
+    body: isRentalBooking
+      ? `Votre demande de location a bien été transmise. Vous serez notifié(e) dès que le loueur confirme.`
+      : `Votre demande pour le ${scheduledDate} a bien été transmise. Vous serez notifié(e) dès confirmation.`,
+    url: isRentalBooking ? `/account?tab=locations` : `/account?tab=rendez-vous`,
   }).catch(() => {});
 
   res.status(201).json(booking);
@@ -297,12 +302,39 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   // Notify buyer when seller confirms; notify seller when buyer cancels; notify buyer when seller cancels
   try {
     if (status === undefined) throw new Error("note-only update — no notification");
+    const isRental = booking.note?.startsWith('📋 Demande de location') ?? false;
+    const buyerTab  = isRental ? `/account?tab=locations`     : `/account?tab=rendez-vous`;
+    const sellerTab = isRental ? `/dealer/dashboard?tab=location` : `/account?tab=rendez-vous`;
     if (status === "confirmed" && booking.buyerId !== user.id) {
-      await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous confirmé", body: "Votre rendez-vous a été confirmé par le vendeur." });
+      await createNotification({
+        userId: booking.buyerId,
+        type: "booking_request",
+        title: isRental ? "Location confirmée ✓" : "Rendez-vous confirmé ✓",
+        body:  isRental
+          ? "Votre réservation de location a été confirmée par le loueur. Consultez vos locations pour les détails."
+          : "Votre rendez-vous a été confirmé par le vendeur.",
+        url: buyerTab,
+      });
     } else if (status === "cancelled" && booking.sellerId !== user.id) {
-      await createNotification({ userId: booking.sellerId, type: "booking_request", title: "Rendez-vous annulé", body: "Un rendez-vous a été annulé par l'acheteur." });
+      await createNotification({
+        userId: booking.sellerId,
+        type: "booking_request",
+        title: isRental ? "Location annulée par le client" : "Rendez-vous annulé par l'acheteur",
+        body:  isRental
+          ? "Un client a annulé sa demande de location."
+          : "Un rendez-vous a été annulé par l'acheteur.",
+        url: sellerTab,
+      });
     } else if (status === "cancelled" && booking.sellerId === user.id) {
-      await createNotification({ userId: booking.buyerId, type: "booking_request", title: "Rendez-vous annulé", body: "Le vendeur a annulé votre rendez-vous. Vous pouvez en planifier un nouveau." });
+      await createNotification({
+        userId: booking.buyerId,
+        type: "booking_request",
+        title: isRental ? "Location non confirmée" : "Rendez-vous annulé",
+        body:  isRental
+          ? "Votre demande de location n'a pas pu être confirmée par le loueur. Vous pouvez soumettre une nouvelle demande."
+          : "Le vendeur a annulé votre rendez-vous. Vous pouvez en planifier un nouveau.",
+        url: buyerTab,
+      });
     }
   } catch { /* non-critical */ }
 
