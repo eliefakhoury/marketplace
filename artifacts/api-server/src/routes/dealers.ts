@@ -4,7 +4,7 @@ import { scryptSync, randomBytes, timingSafeEqual, createHash } from "crypto";
 import rateLimit from "express-rate-limit";
 import { ipKeyGenerator } from "express-rate-limit";
 import { eq, and, or, ne, desc, asc, count, avg, sum, inArray, isNotNull, isNull, sql, countDistinct, gte, gt, lt, lte } from "drizzle-orm";
-import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable, dealerStockFeePaymentsTable, saleSignatureRequestsTable } from "@workspace/db";
+import { db, dealersTable, listingsTable, auctionsTable, dealerStaffTable, usersTable, dealerReviewsTable, dealerCustomPagesTable, dealerPostsTable, conversationsTable, savedListingsTable, messagesTable, dealerFollowersTable, paymentsTable, dealerLeadsTable, blocksTable, dealerTasksTable, bookingsTable, dealerBlockedSlotsTable, otpSessionsTable, dealerExpensesTable, dealerFinanceAuditTable, dealerInvoicesTable, dealerStockTable, dealerDocTemplatesTable, dealerSaleDocumentsTable, dealerManualSalesTable, dealerStockFeePaymentsTable, saleSignatureRequestsTable, siteSettingsTable } from "@workspace/db";
 import { CreateDealerBody, UpdateDealerBody, AddDealerStaffBody } from "@workspace/api-zod";
 import { requireAuth, requireAdmin, AuthenticatedRequest } from "../middlewares/auth";
 import { generateOtp, sendWhatsAppOtp, twilioConfigured } from "../lib/twilio";
@@ -12,6 +12,8 @@ import { createNotification } from "../lib/notifications";
 import { sendPushToUser } from "../lib/pushNotifications";
 import { parseNotifPrefs } from "../lib/notificationPrefs";
 import * as XLSX from "xlsx";
+import { VIN_REGEX, decodeViaGlobalVin, decodeViaNhtsa, buildVinResponse } from "../services/vin.service";
+import { env } from "../config/env";
 
 // Rate limit: max 3 leads per IP per hour
 const leadRateLimit = rateLimit({
@@ -4629,6 +4631,35 @@ router.get("/dealers/:dealerId/stock/options", requireAuth, async (req, res): Pr
     listingId: dealerStockTable.listingId,
   }).from(dealerStockTable).where(eq(dealerStockTable.dealerId, dealer.id)).orderBy(desc(dealerStockTable.updatedAt)).limit(1000);
   res.json(rows);
+});
+
+// GET /dealers/:dealerId/stock/decode-vin?vin= — auto-fill vehicle fields from VIN
+router.get("/dealers/:dealerId/stock/decode-vin", requireAuth, async (req, res): Promise<void> => {
+  const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock", "annonces"]);
+  if (!dealer) return;
+  // Respect the platform-level vin_lookup_enabled toggle (default: on)
+  const [setting] = await db.select().from(siteSettingsTable).where(eq(siteSettingsTable.key, "vin_lookup_enabled")).limit(1);
+  if (setting?.value === "false") {
+    res.status(403).json({ error: "Le décodage VIN est désactivé." });
+    return;
+  }
+  const rawVin = (typeof req.query.vin === "string" ? req.query.vin : "").trim().toUpperCase();
+  if (!VIN_REGEX.test(rawVin)) {
+    res.status(400).json({ error: "VIN invalide — 17 caractères requis (I, O, Q exclus)" });
+    return;
+  }
+  const globalVinKey = env.globalVin.apiKey;
+  if (globalVinKey) {
+    const raw = await decodeViaGlobalVin(rawVin, globalVinKey);
+    if (raw) { res.json(buildVinResponse(rawVin, raw)); return; }
+  }
+  try {
+    const raw = await decodeViaNhtsa(rawVin);
+    if (raw) { res.json(buildVinResponse(rawVin, raw)); return; }
+    res.status(422).json({ error: "VIN inconnu — remplissez les champs manuellement" });
+  } catch {
+    res.status(422).json({ error: "Service VIN indisponible — remplissez les champs manuellement" });
+  }
 });
 
 // GET /dealers/:dealerId/stock/template?purpose= — downloadable Excel import template

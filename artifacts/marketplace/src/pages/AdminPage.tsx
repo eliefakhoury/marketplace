@@ -2064,6 +2064,17 @@ function ServicesPanel() {
     });
   }
 
+  // ── VIN lookup enabled toggle ─────────────────────────────────────────────────
+  const { data: vinLookupData, refetch: refetchVinLookup } = useGetSiteSetting('vin_lookup_enabled', { query: { retry: false } as any });
+  const vinLookupOn = (vinLookupData as any)?.value !== 'false';
+  function toggleVinLookup() {
+    const next = !vinLookupOn;
+    saveSetting.mutate({ params: { key: 'vin_lookup_enabled' }, data: { value: String(next) } } as any, {
+      onSuccess: () => { refetchVinLookup(); toast({ title: next ? '✓ Décodage VIN activé' : '✓ Décodage VIN désactivé' }); },
+      onError: () => toast({ title: 'Erreur', variant: 'destructive' }),
+    });
+  }
+
   // ── Concierge enabled toggle ─────────────────────────────────────────────────
   const { data: conciergeEnabledData, refetch: refetchConciergeEnabled } = useGetSiteSetting('concierge_enabled', { query: { retry: false } as any });
   const conciergeOn = (conciergeEnabledData as any)?.value !== 'false';
@@ -2262,6 +2273,23 @@ function ServicesPanel() {
           <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${conciergeOn ? 'translate-x-6' : 'translate-x-1'}`} />
         </button>
         <p className="text-sm font-medium">{conciergeOn ? <span className="text-emerald-600">Activé</span> : <span className="text-gray-400">Désactivé</span>}</p>
+      </div>
+
+      {/* VIN lookup toggle */}
+      <div className="flex items-center gap-4 pt-6 border-t">
+        <div className="flex-1">
+          <h2 className="text-base font-semibold flex items-center gap-2">
+            Décodage VIN automatique
+          </h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Quand activé, saisir un VIN dans le formulaire Stock pré-remplit automatiquement la marque, le modèle et l'année via GlobalVIN / NHTSA. Désactivez si vous n'avez pas souscrit à un fournisseur VIN.
+          </p>
+        </div>
+        <button type="button" onClick={toggleVinLookup} disabled={saveSetting.isPending}
+          className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 ${vinLookupOn ? 'bg-emerald-500' : 'bg-gray-300'}`}>
+          <span className={`inline-block h-5 w-5 rounded-full bg-white shadow transition-transform ${vinLookupOn ? 'translate-x-6' : 'translate-x-1'}`} />
+        </button>
+        <p className="text-sm font-medium">{vinLookupOn ? <span className="text-emerald-600">Activé</span> : <span className="text-gray-400">Désactivé</span>}</p>
       </div>
 
       {/* Concierge min price */}

@@ -5,7 +5,7 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound } from 'lucide-react';
+import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound, Sparkles } from 'lucide-react';
 import { fmtXof, downloadCsv } from './DealerFinanceShared';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
@@ -52,6 +52,34 @@ export default function StockPanel({ dealerId, onNavigateToCompta }: { dealerId:
   // Forecourt-fee (frais de parc) dialog
   const [stockFeatures, setStockFeatures] = useState<string[]>([]);
   const toggleStockFeature = (k: string) => setStockFeatures(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k]);
+  const [vinStatus, setVinStatus] = useState<'idle' | 'loading' | 'found' | 'notfound'>('idle');
+  const vinTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function handleVinChange(raw: string) {
+    setForm(f => ({ ...f, vin: raw }));
+    setVinStatus('idle');
+    if (vinTimerRef.current) clearTimeout(vinTimerRef.current);
+    const cleaned = raw.trim().toUpperCase();
+    if (cleaned.length !== 17) return;
+    setVinStatus('loading');
+    vinTimerRef.current = setTimeout(async () => {
+      try {
+        const result = await customFetch<any>(`/api/dealers/${dealerId}/stock/decode-vin?vin=${encodeURIComponent(cleaned)}`);
+        setForm(f => ({
+          ...f,
+          make: f.make || result.make || f.make,
+          model: f.model || result.model || f.model,
+          year: f.year || (result.year ? String(result.year) : f.year),
+        }));
+        // Also switch makeCustom off if make was filled by a known brand
+        setForm(f => ({ ...f, makeCustom: f.makeCustom && !result.make }));
+        setVinStatus('found');
+      } catch {
+        setVinStatus('notfound');
+      }
+    }, 500);
+  }
+
   const [feeStock, setFeeStock] = useState<StockItem | null>(null);
   const [feeAmount, setFeeAmount] = useState('');
   const [feeDate, setFeeDate] = useState(new Date().toISOString().slice(0, 10));
@@ -414,8 +442,13 @@ export default function StockPanel({ dealerId, onNavigateToCompta }: { dealerId:
               <Input value={form.plate} onChange={e => setForm(f => ({ ...f, plate: e.target.value }))} placeholder="1234AB01" className="mt-1" />
             </div>
             <div>
-              <label className="text-[11px] font-semibold text-muted-foreground">VIN</label>
-              <Input value={form.vin} onChange={e => setForm(f => ({ ...f, vin: e.target.value }))} placeholder="Numéro de châssis" className="mt-1" />
+              <label className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
+                VIN
+                {vinStatus === 'loading' && <Loader2 className="w-3 h-3 animate-spin text-muted-foreground" />}
+                {vinStatus === 'found' && <span className="text-[10px] font-medium text-emerald-600 flex items-center gap-0.5"><Sparkles className="w-3 h-3" />Rempli via VIN</span>}
+                {vinStatus === 'notfound' && <span className="text-[10px] text-muted-foreground italic">VIN non reconnu</span>}
+              </label>
+              <Input value={form.vin} onChange={e => handleVinChange(e.target.value)} placeholder="Numéro de châssis (17 caractères)" className="mt-1 font-mono" />
             </div>
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground">État</label>
