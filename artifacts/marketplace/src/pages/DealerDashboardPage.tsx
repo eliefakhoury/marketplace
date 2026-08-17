@@ -9858,7 +9858,9 @@ const NAV_ITEMS: { id: Section; label: string; icon: React.ElementType; adminOnl
 // Sections that belong under the "Vitrine" collapsible group
 const SETTINGS_SECTIONS: Section[] = ['profil', 'vitrine', 'logo', 'pages', 'content', 'domaine', 'seo', 'myautolab', 'docgen'];
 // Operational sections shown under the "Activité" category
-const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stock', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace', 'compta', 'rapports'];
+const ACTIVITY_SECTIONS: Section[] = ['annonces', 'stock', 'stats', 'rendez-vous', 'leads', 'avis', 'marketplace'];
+// Finance / admin sections shown under the "Administration" category
+const DEALER_ADMIN_SECTIONS: Section[] = ['compta', 'rapports'];
 // Contenu — blog & guide posts
 const CONTENT_SECTIONS: Section[] = ['blog', 'guide'];
 // Team / subscription categories
@@ -14990,12 +14992,13 @@ export default function DealerDashboardPage() {
   const canDocgen = isOwner || staffPermissions === null || staffPermissions.includes('compta');
 
   // Pre-computed nav groups for the sidebar (Activité / Contenu / Vitrine / Équipe / Abonnement)
-  const sidebarSettingsNav    = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
-  const sidebarOperationalNav = visibleNav.filter(n => ACTIVITY_SECTIONS.includes(n.id));
-  const sidebarContentNav     = visibleNav.filter(n => CONTENT_SECTIONS.includes(n.id));
-  const sidebarTeamNav        = visibleNav.filter(n => TEAM_SECTIONS.includes(n.id));
-  const sidebarSubNav         = visibleNav.filter(n => SUBSCRIPTION_SECTIONS.includes(n.id));
-  const sidebarAdminNav       = visibleNav.filter(n => n.adminOnly);
+  const sidebarSettingsNav      = visibleNav.filter(n => SETTINGS_SECTIONS.includes(n.id));
+  const sidebarOperationalNav   = visibleNav.filter(n => ACTIVITY_SECTIONS.includes(n.id));
+  const sidebarDealerAdminNav   = visibleNav.filter(n => DEALER_ADMIN_SECTIONS.includes(n.id));
+  const sidebarContentNav       = visibleNav.filter(n => CONTENT_SECTIONS.includes(n.id));
+  const sidebarTeamNav          = visibleNav.filter(n => TEAM_SECTIONS.includes(n.id));
+  const sidebarSubNav           = visibleNav.filter(n => SUBSCRIPTION_SECTIONS.includes(n.id));
+  const sidebarAdminNav         = visibleNav.filter(n => n.adminOnly);
   const isSettingsActive      = SETTINGS_SECTIONS.includes(section);
 
   return (
@@ -15072,6 +15075,27 @@ export default function DealerDashboardPage() {
                   </button>
                 ))}
                 <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
+              </>
+            )}
+
+            {/* ── Administration category (Comptes / Finances) ── */}
+            {sidebarDealerAdminNav.length > 0 && (
+              <>
+                <div className="h-px bg-gradient-to-r from-white/10 via-white/5 to-transparent my-2.5 mx-1" />
+                <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Administration</p>
+                {sidebarDealerAdminNav.map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    onClick={() => setSection(id)}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-left w-full focus:outline-none ${
+                      section === id ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20' : 'text-white/55 hover:text-white hover:bg-white/[0.07]'
+                    }`}
+                    style={portalNavStyle(section === id)}
+                  >
+                    <Icon className="w-4 h-4 flex-shrink-0" />
+                    <span className="flex-1">{label}</span>
+                  </button>
+                ))}
               </>
             )}
 
