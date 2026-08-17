@@ -22,6 +22,8 @@ interface StockItem {
   features?: string | null;
   /** Branch/location id where this vehicle is held; null = head office */
   branchId?: string | null;
+  /** Acquisition cost in XOF */
+  purchasePrice?: number | null;
 }
 
 const STATUS_LABELS: Record<StockItem['status'], string> = { in_stock: 'En stock', listed: 'En annonce', sold: 'Vendu' };
@@ -31,7 +33,7 @@ const STATUS_STYLES: Record<StockItem['status'], string> = {
   sold: 'bg-gray-200 text-gray-600',
 };
 
-const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false, branchId: '' });
+const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false, branchId: '', purchasePrice: '' });
 
 export default function StockPanel({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
@@ -175,6 +177,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
         forecourtFeeWeekly: form.ownership === 'client' && form.forecourtFeeWeekly !== '' ? Number(form.forecourtFeeWeekly) : null,
         features: stockFeatures,
         branchId: form.branchId || null,
+        purchasePrice: form.purchasePrice !== '' ? Number(form.purchasePrice) : null,
       });
       if (editingId != null) {
         await customFetch(`/api/dealers/${dealerId}/stock/${editingId}`, { method: 'PATCH', body });
@@ -205,6 +208,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       makeCustom: !!(i.make && !MAKES.includes(i.make)),
       modelCustom: !!(i.model && i.make && MAKES.includes(i.make) && modelsForMake(i.make).length > 0 && !modelsForMake(i.make).includes(i.model)),
       branchId: i.branchId ?? '',
+      purchasePrice: i.purchasePrice != null ? String(i.purchasePrice) : '',
     });
     try { setStockFeatures(Array.isArray((i as any).features) ? (i as any).features : JSON.parse((i as any).features || '[]')); } catch { setStockFeatures([]); }
     setEditingId(i.id);
@@ -336,84 +340,8 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
       {/* Add / edit form */}
       {showForm && (
         <div className="bg-card border border-border rounded-xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">Immatriculation</label>
-            <Input value={form.plate} onChange={e => setForm(f => ({ ...f, plate: e.target.value }))} placeholder="1234AB01" className="mt-1" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">VIN</label>
-            <Input value={form.vin} onChange={e => setForm(f => ({ ...f, vin: e.target.value }))} placeholder="Numéro de châssis" className="mt-1" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">État</label>
-            <select value={form.condition} onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}
-              className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
-              <option value="used">Occasion</option>
-              <option value="new">Neuf</option>
-            </select>
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">Marque</label>
-            <select value={form.makeCustom ? '__autre__' : form.make}
-              onChange={e => {
-                const v = e.target.value;
-                if (v === '__autre__') setForm(f => ({ ...f, makeCustom: true, make: '', model: '', modelCustom: false }));
-                else setForm(f => ({ ...f, makeCustom: false, make: v, model: '', modelCustom: false }));
-              }}
-              className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
-              <option value="">— Choisir la marque —</option>
-              {MAKES.filter(m => m !== 'Autre').map(m => <option key={m} value={m}>{m}</option>)}
-              <option value="__autre__">Autre…</option>
-            </select>
-            {form.makeCustom && (
-              <Input value={form.make} onChange={e => setForm(f => ({ ...f, make: e.target.value }))}
-                placeholder="Saisir la marque" className="mt-1" autoFocus />
-            )}
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">Modèle</label>
-            {!form.makeCustom && MAKES.includes(form.make) && modelsForMake(form.make).length > 0 ? (
-              <>
-                <select value={form.modelCustom ? '__autre__' : form.model}
-                  onChange={e => {
-                    const v = e.target.value;
-                    if (v === '__autre__') setForm(f => ({ ...f, modelCustom: true, model: '' }));
-                    else setForm(f => ({ ...f, modelCustom: false, model: v }));
-                  }}
-                  className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
-                  <option value="">— Choisir le modèle —</option>
-                  {modelsForMake(form.make).map(m => <option key={m} value={m}>{m}</option>)}
-                  <option value="__autre__">Autre…</option>
-                </select>
-                {form.modelCustom && (
-                  <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))}
-                    placeholder="Saisir le modèle" className="mt-1" autoFocus />
-                )}
-              </>
-            ) : (
-              <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder="Corolla" className="mt-1" />
-            )}
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">Année</label>
-            <Input type="number" value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} placeholder="2021" className="mt-1" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">Couleur</label>
-            <Input value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} placeholder="Blanc" className="mt-1" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">Kilométrage</label>
-            <Input type="number" value={form.mileage} onChange={e => setForm(f => ({ ...f, mileage: e.target.value }))} placeholder="45000" className="mt-1" />
-          </div>
-          <div>
-            <label className="text-[11px] font-semibold text-muted-foreground">{purpose === 'rental' ? 'Tarif journalier (FCFA)' : 'Prix (FCFA)'}</label>
-            {purpose === 'rental' ? (
-              <Input type="number" value={form.dailyRate} onChange={e => setForm(f => ({ ...f, dailyRate: e.target.value }))} placeholder="35000" className="mt-1" />
-            ) : (
-              <Input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="6500000" className="mt-1" />
-            )}
-          </div>
+
+          {/* ── Administrative context (top row) ─────────────────────── */}
           {hasBranches && (
             <div>
               <label className="text-[11px] font-semibold text-muted-foreground">Franchise / site</label>
@@ -432,6 +360,93 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               <option value="client">Stock client (dépôt-vente)</option>
             </select>
           </div>
+          {/* Spacer to push to next row when only one admin field */}
+          {!hasBranches && <div className="hidden sm:block" />}
+          <div className="hidden sm:block" />
+
+          {/* ── Vehicle identity ──────────────────────────────────────── */}
+          <div className="sm:col-span-3 border-t border-border/50 pt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Immatriculation</label>
+              <Input value={form.plate} onChange={e => setForm(f => ({ ...f, plate: e.target.value }))} placeholder="1234AB01" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">VIN</label>
+              <Input value={form.vin} onChange={e => setForm(f => ({ ...f, vin: e.target.value }))} placeholder="Numéro de châssis" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">État</label>
+              <select value={form.condition} onChange={e => setForm(f => ({ ...f, condition: e.target.value }))}
+                className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+                <option value="used">Occasion</option>
+                <option value="new">Neuf</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Marque</label>
+              <select value={form.makeCustom ? '__autre__' : form.make}
+                onChange={e => {
+                  const v = e.target.value;
+                  if (v === '__autre__') setForm(f => ({ ...f, makeCustom: true, make: '', model: '', modelCustom: false }));
+                  else setForm(f => ({ ...f, makeCustom: false, make: v, model: '', modelCustom: false }));
+                }}
+                className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+                <option value="">— Choisir la marque —</option>
+                {MAKES.filter(m => m !== 'Autre').map(m => <option key={m} value={m}>{m}</option>)}
+                <option value="__autre__">Autre…</option>
+              </select>
+              {form.makeCustom && (
+                <Input value={form.make} onChange={e => setForm(f => ({ ...f, make: e.target.value }))}
+                  placeholder="Saisir la marque" className="mt-1" autoFocus />
+              )}
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Modèle</label>
+              {!form.makeCustom && MAKES.includes(form.make) && modelsForMake(form.make).length > 0 ? (
+                <>
+                  <select value={form.modelCustom ? '__autre__' : form.model}
+                    onChange={e => {
+                      const v = e.target.value;
+                      if (v === '__autre__') setForm(f => ({ ...f, modelCustom: true, model: '' }));
+                      else setForm(f => ({ ...f, modelCustom: false, model: v }));
+                    }}
+                    className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+                    <option value="">— Choisir le modèle —</option>
+                    {modelsForMake(form.make).map(m => <option key={m} value={m}>{m}</option>)}
+                    <option value="__autre__">Autre…</option>
+                  </select>
+                  {form.modelCustom && (
+                    <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))}
+                      placeholder="Saisir le modèle" className="mt-1" autoFocus />
+                  )}
+                </>
+              ) : (
+                <Input value={form.model} onChange={e => setForm(f => ({ ...f, model: e.target.value }))} placeholder="Corolla" className="mt-1" />
+              )}
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Année</label>
+              <Input type="number" value={form.year} onChange={e => setForm(f => ({ ...f, year: e.target.value }))} placeholder="2021" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Couleur</label>
+              <Input value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} placeholder="Blanc" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Kilométrage</label>
+              <Input type="number" value={form.mileage} onChange={e => setForm(f => ({ ...f, mileage: e.target.value }))} placeholder="45000" className="mt-1" />
+            </div>
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">{purpose === 'rental' ? 'Tarif journalier (FCFA)' : 'Prix de vente (FCFA)'}</label>
+              {purpose === 'rental' ? (
+                <Input type="number" value={form.dailyRate} onChange={e => setForm(f => ({ ...f, dailyRate: e.target.value }))} placeholder="35000" className="mt-1" />
+              ) : (
+                <Input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="6500000" className="mt-1" />
+              )}
+            </div>
+          </div>{/* end vehicle identity grid */}
+
+          {/* ── Dépôt-vente details ───────────────────────────────────── */}
           {form.ownership === 'client' && (
             <div className="sm:col-span-3 bg-violet-50 border border-violet-200 rounded-lg p-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
@@ -456,9 +471,26 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               </div>
             </div>
           )}
-          <div className="sm:col-span-3">
-            <label className="text-[11px] font-semibold text-muted-foreground">Note (facultatif)</label>
-            <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1" />
+
+          {/* ── Comptabilité ──────────────────────────────────────────── */}
+          <div className="sm:col-span-3 border-t border-border/50 pt-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Prix d'achat (FCFA)</label>
+              <Input type="number" min={0} value={form.purchasePrice}
+                onChange={e => setForm(f => ({ ...f, purchasePrice: e.target.value }))}
+                placeholder="Ex : 4 500 000" className="mt-1" />
+              {form.purchasePrice !== '' && Number(form.price) > 0 && Number(form.purchasePrice) > 0 && (
+                <p className="text-[10px] text-emerald-700 mt-0.5 font-medium">
+                  Marge brute : {fmtXof(Number(form.price) - Number(form.purchasePrice))}
+                  {' '}({Math.round((Number(form.price) - Number(form.purchasePrice)) / Number(form.price) * 100)}%)
+                </p>
+              )}
+              <p className="text-[10px] text-muted-foreground mt-0.5">Enregistré automatiquement comme dépense dans la comptabilité.</p>
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-muted-foreground">Note interne (facultatif)</label>
+              <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1" />
+            </div>
           </div>
 
           {/* Options & équipements */}
@@ -534,6 +566,16 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                   {hasBranches && i.branchId && (
                     <span className="ml-1.5 align-middle bg-blue-100 text-blue-700 rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
                       {branchLabel(i.branchId)}
+                    </span>
+                  )}
+                  {i.purchasePrice != null && (
+                    <span className="block text-[11px] text-muted-foreground mt-0.5">
+                      Acheté : {fmtXof(i.purchasePrice)}
+                      {i.price != null && i.price > 0 && i.purchasePrice > 0 && (
+                        <span className={`ml-1 font-medium ${i.price - i.purchasePrice >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                          ({i.price - i.purchasePrice >= 0 ? '+' : ''}{fmtXof(i.price - i.purchasePrice)})
+                        </span>
+                      )}
                     </span>
                   )}
                   {i.vin && <span className="block text-[11px] text-muted-foreground font-mono">VIN {i.vin}</span>}

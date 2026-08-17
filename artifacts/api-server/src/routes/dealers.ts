@@ -4730,6 +4730,14 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
   if (body.branchId !== undefined) {
     out.branchId = body.branchId === null || body.branchId === "" ? null : String(body.branchId).trim().slice(0, 80);
   }
+  if (body.purchasePrice !== undefined) {
+    if (body.purchasePrice === null || body.purchasePrice === "") { out.purchasePrice = null; }
+    else {
+      const pp = Number(body.purchasePrice);
+      if (!Number.isFinite(pp) || pp < 0 || pp > 10_000_000_000) return fail("purchasePrice invalide");
+      out.purchasePrice = Math.round(pp);
+    }
+  }
   if (body.features !== undefined) {
     if (body.features === null || (Array.isArray(body.features) && body.features.length === 0)) {
       out.features = null;
@@ -4763,12 +4771,32 @@ router.post("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<v
   if (!body) return;
   if (!body.make && !body.model && !body.plate && !body.vin) { res.status(400).json({ error: "Renseignez au moins la marque/modèle, la plaque ou le VIN" }); return; }
   if ((body.clientName != null || body.clientPhone != null || (body.commissionPercent !== undefined && body.commissionPercent !== null && body.commissionPercent !== "") || (body.forecourtFeeWeekly !== undefined && body.forecourtFeeWeekly !== null && body.forecourtFeeWeekly !== "")) && body.ownership !== "client") { res.status(400).json({ error: "Les informations client (nom, téléphone, commission, frais de parc) ne sont valables que pour un véhicule en dépôt-vente (ownership = client)" }); return; }
+  const purchasePrice = (body.purchasePrice as number | null | undefined) ?? null;
   try {
-    const [row] = await db.insert(dealerStockTable).values({
-      dealerId: dealer.id,
-      createdBy: user.id,
-      ...(body as object),
-    } as typeof dealerStockTable.$inferInsert).returning();
+    const row = await db.transaction(async (tx) => {
+      const [inserted] = await tx.insert(dealerStockTable).values({
+        dealerId: dealer.id,
+        createdBy: user.id,
+        ...(body as object),
+      } as typeof dealerStockTable.$inferInsert).returning();
+      // Auto-book the acquisition cost as a "vehicles" expense linked to this stock row
+      if (purchasePrice != null && purchasePrice > 0) {
+        const vehicleLabel = [body.make, body.model, body.year ? String(body.year) : null].filter(Boolean).join(" ") || (body.plate as string | null) || "Véhicule";
+        await tx.insert(dealerExpensesTable).values({
+          dealerId: dealer.id,
+          category: "vehicles",
+          label: `Achat ${vehicleLabel}`.slice(0, 200),
+          amount: purchasePrice,
+          date: new Date().toISOString().slice(0, 10),
+          note: "__purchase__",
+          stockId: inserted.id,
+          createdBy: user.id,
+        });
+        await logFinanceAudit(tx, dealer.id, user, "created", "expense", inserted.id,
+          `Dépense d'achat auto : ${vehicleLabel} — ${purchasePrice} XOF`);
+      }
+      return inserted;
+    });
     res.status(201).json(row);
   } catch (err) {
     if (isUniquePlateViolation(err)) { res.status(409).json({ error: `Un véhicule avec la plaque ${body.plate} existe déjà dans le stock` }); return; }
@@ -4780,6 +4808,7 @@ router.post("/dealers/:dealerId/stock", requireAuth, async (req, res): Promise<v
 router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res): Promise<void> => {
   const dealer = await loadDealerForSection(req as AuthenticatedRequest, res, ["stock"]);
   if (!dealer) return;
+  const user = (req as AuthenticatedRequest).user;
   const stockId = Number(req.params.stockId);
   if (!Number.isInteger(stockId)) { res.status(400).json({ error: "Invalid id" }); return; }
   const patch = validateStockBody(res, req.body ?? {}, true);
@@ -4827,10 +4856,44 @@ router.patch("/dealers/:dealerId/stock/:stockId", requireAuth, async (req, res):
         .where(eq(listingsTable.id, current.listingId)).limit(1);
       if (lst?.status === "sold") { res.status(409).json({ error: "Ce véhicule est lié à une annonce vendue — le statut ne peut pas être modifié" }); return; }
     }
-    const [row] = await db.update(dealerStockTable)
-      .set({ ...(patch as object), updatedAt: new Date() })
-      .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
-      .returning();
+    const row = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(dealerStockTable)
+        .set({ ...(patch as object), updatedAt: new Date() })
+        .where(and(eq(dealerStockTable.id, stockId), eq(dealerStockTable.dealerId, dealer.id)))
+        .returning();
+      if (!updated) return null;
+      // Keep the auto-created purchase expense in sync when purchasePrice changes
+      if (patch.purchasePrice !== undefined) {
+        const newPp = patch.purchasePrice as number | null;
+        const [existingExp] = await tx.select({ id: dealerExpensesTable.id })
+          .from(dealerExpensesTable)
+          .where(and(
+            eq(dealerExpensesTable.dealerId, dealer.id),
+            eq(dealerExpensesTable.stockId, stockId),
+            eq(dealerExpensesTable.note, "__purchase__"),
+          )).limit(1);
+        if (existingExp) {
+          if (newPp == null || newPp <= 0) {
+            await tx.delete(dealerExpensesTable).where(eq(dealerExpensesTable.id, existingExp.id));
+          } else {
+            await tx.update(dealerExpensesTable).set({ amount: newPp }).where(eq(dealerExpensesTable.id, existingExp.id));
+          }
+        } else if (newPp != null && newPp > 0) {
+          const vehicleLabel = [updated.make, updated.model, updated.year ? String(updated.year) : null].filter(Boolean).join(" ") || updated.plate || "Véhicule";
+          await tx.insert(dealerExpensesTable).values({
+            dealerId: dealer.id,
+            category: "vehicles",
+            label: `Achat ${vehicleLabel}`.slice(0, 200),
+            amount: newPp,
+            date: new Date().toISOString().slice(0, 10),
+            note: "__purchase__",
+            stockId: updated.id,
+            createdBy: user.id,
+          });
+        }
+      }
+      return updated;
+    });
     if (!row) { res.status(404).json({ error: "Stock item not found" }); return; }
     res.json(row);
   } catch (err) {

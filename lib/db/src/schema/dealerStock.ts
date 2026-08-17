@@ -46,6 +46,8 @@ export const dealerStockTable = pgTable("dealer_stock", {
   /** When the payout was handed to the client owner */
   clientSettledAt: timestamp("client_settled_at", { withTimezone: true }),
   clientSettledBy: integer("client_settled_by"),
+  /** Acquisition cost in XOF — auto-books a "vehicles" expense on creation */
+  purchasePrice: integer("purchase_price"),
   /** JSON-encoded string[] of option keys (e.g. ["aircon","gps"]) matching VEHICLE_OPTIONS in the marketplace */
   features:  text("features"),
   /** Branch/location id (from the dealer's branches JSON) where this vehicle is held; null = main/head office */
