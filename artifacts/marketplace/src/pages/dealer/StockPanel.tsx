@@ -35,7 +35,7 @@ const STATUS_STYLES: Record<StockItem['status'], string> = {
 
 const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false, branchId: '', purchasePrice: '' });
 
-export default function StockPanel({ dealerId }: { dealerId: number }) {
+export default function StockPanel({ dealerId, onNavigateToCompta }: { dealerId: number; onNavigateToCompta?: (stockId: number) => void }) {
   const qc = useQueryClient();
   const { toast } = useToast();
   const [purpose, setPurpose] = useState<'sale' | 'rental'>('sale');
@@ -356,9 +356,32 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               )}
               <p className="text-[10px] text-muted-foreground mt-0.5">Enregistré automatiquement comme dépense dans la comptabilité.</p>
             </div>
-            <div className="sm:col-span-2">
-              <label className="text-[11px] font-semibold text-muted-foreground">Note interne (facultatif)</label>
-              <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, réparations…" className="mt-1 bg-background" />
+            <div className="sm:col-span-2 flex flex-col justify-center">
+              {editingId != null ? (() => {
+                const cur = items.find(i => i.id === editingId);
+                const expTotal = cur?.expensesTotal ?? 0;
+                const expCount = cur?.expensesCount ?? 0;
+                return (
+                  <div className="space-y-2">
+                    {expTotal > 0 && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {expCount} dépense{expCount > 1 ? 's' : ''} attribuée{expCount > 1 ? 's' : ''} à ce véhicule ·{' '}
+                        <span className="font-semibold text-amber-700">{fmtXof(expTotal)}</span>
+                      </p>
+                    )}
+                    <Button size="sm" variant="outline" type="button"
+                      onClick={() => { onNavigateToCompta?.(editingId); }}
+                      className="w-full sm:w-auto gap-1.5">
+                      <Plus className="w-3.5 h-3.5" />
+                      Ajouter une dépense (réparation, transport…)
+                    </Button>
+                  </div>
+                );
+              })() : (
+                <p className="text-[11px] text-muted-foreground italic">
+                  Enregistrez d'abord le véhicule pour pouvoir lui attribuer des dépenses (réparations, transport…).
+                </p>
+              )}
             </div>
           </div>
 
@@ -463,6 +486,10 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               ) : (
                 <Input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="6500000" className="mt-1" />
               )}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-[11px] font-semibold text-muted-foreground">Note interne (facultatif)</label>
+              <Input value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} placeholder="Provenance, couleur exacte, historique…" className="mt-1" />
             </div>
           </div>{/* end vehicle identity grid */}
 

@@ -14565,6 +14565,7 @@ export default function DealerDashboardPage() {
   const [section, setSection] = useState<Section>(() =>
     ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'dashboard'
   );
+  const [comptaFocusStockId, setComptaFocusStockId] = React.useState<number | null>(null);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(() =>
     SETTINGS_SECTIONS.includes(
       ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'vitrine'
@@ -15097,7 +15098,7 @@ export default function DealerDashboardPage() {
           {section === 'marketplace' && <DealerMarketplaceContent />}
 
           {/* ── COMPTES ── */}
-          {section === 'compta' && hasDealer && dealerId && <AccountsPanel dealerId={dealerId} />}
+          {section === 'compta' && hasDealer && dealerId && <AccountsPanel dealerId={dealerId} focusStockId={comptaFocusStockId} />}
           {section === 'docgen' && hasDealer && dealerId && canDocgen && (
             <div className="max-w-3xl space-y-4">
               <div>
@@ -15107,7 +15108,7 @@ export default function DealerDashboardPage() {
               <DocTemplatesEditor dealerId={dealerId} />
             </div>
           )}
-          {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} />}
+          {section === 'stock' && hasDealer && dealerId && <StockPanel dealerId={dealerId} onNavigateToCompta={(stockId) => { setComptaFocusStockId(stockId); setSection('compta'); }} />}
 
           {/* ── FINANCES & RAPPORTS ── */}
           {section === 'rapports' && hasDealer && dealerId && <ReportingPanel dealerId={dealerId} />}

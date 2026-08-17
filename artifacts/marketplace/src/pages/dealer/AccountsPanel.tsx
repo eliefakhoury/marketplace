@@ -61,7 +61,7 @@ const emptyInvForm = () => {
   return { customerName: '', customerPhone: '', label: '', amount: '', issueDate: today, dueDate: due, note: '' };
 };
 
-export default function AccountsPanel({ dealerId }: { dealerId: number }) {
+export default function AccountsPanel({ dealerId, focusStockId }: { dealerId: number; focusStockId?: number | null }) {
   const qc = useQueryClient();
   const { toast } = useToast();
 
@@ -637,6 +637,15 @@ export default function AccountsPanel({ dealerId }: { dealerId: number }) {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
+
+  // When navigating from Stock panel: jump to Dépenses tab and pre-fill the form
+  useEffect(() => {
+    if (focusStockId == null) return;
+    setTab('expenses');
+    setEditingId(null);
+    setForm({ ...emptyForm, stockId: String(focusStockId), category: 'vehicles' });
+    setShowForm(true);
+  }, [focusStockId]);
 
   // ── Invoice (Facturation) form ──
   const [invDirection, setInvDirection] = useState<'issued' | 'received'>('issued');
