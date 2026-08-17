@@ -2058,12 +2058,6 @@ export default function DealerPage() {
   const louerTitleColor  = (disp as any).louerTitleColor  || '';
   const louerTitleAlign  = (disp as any).louerTitleAlign  || '';
   const louerSubtitle    = (disp as any).louerSubtitle    ?? 'Tarifs à la journée — contactez-nous pour disponibilités et réservation.';
-  const louerH2Style: React.CSSProperties = {
-    ...h2InlineStyle,
-    ...(louerTitleColor  ? { color: louerTitleColor }               : {}),
-    ...(louerTitleAlign  ? { textAlign: louerTitleAlign as any }    : {}),
-    ...(louerTitleItalic ? { fontStyle: 'italic' }                  : { fontStyle: h2InlineStyle.fontStyle }),
-  };
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: t('Véhicules vérifiés'),    text: t('Tous nos véhicules sont inspectés avant mise en vente.') },
     { icon: 'CreditCard',  title: t('Financement disponible'), text: t('Des solutions adaptées à chaque budget.') },
@@ -2246,6 +2240,13 @@ export default function DealerPage() {
     ...(_gh2Color ? { color: _gh2Color }                         : {}),
     ...(_gh2Size  ? { fontSize: _gh2SzM[_gh2Size] ?? undefined } : {}),
     ...(_gh2Italic ? { fontStyle: 'italic' }                     : {}),
+  };
+  // Rental tab H2 style — must live AFTER h2InlineStyle to avoid TDZ
+  const louerH2Style: React.CSSProperties = {
+    ...h2InlineStyle,
+    ...(louerTitleColor  ? { color: louerTitleColor }               : {}),
+    ...(louerTitleAlign  ? { textAlign: louerTitleAlign as any }    : {}),
+    ...(louerTitleItalic ? { fontStyle: 'italic' }                  : { fontStyle: h2InlineStyle.fontStyle }),
   };
   // bold / caps: explicit false overrides the structural default (bold + uppercase)
   const h2BoldCls = _gh2Bold === false ? 'font-normal' : 'font-bold';
