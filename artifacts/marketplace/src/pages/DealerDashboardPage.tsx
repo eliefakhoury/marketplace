@@ -10254,7 +10254,7 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
   const now = new Date();
   const thisMonth = now.getMonth();
   const thisYear  = now.getFullYear();
-  const liveListings = listings.filter((l: any) => l.status === 'published');
+  const liveListings = listings.filter((l: any) => l.status === 'live' || l.status === 'published');
   const pendingBooks = bookings.filter((b: any) => b.status === 'pending');
   const upcomingBooks = bookings
     .filter((b: any) => b.status === 'confirmed' && new Date(b.scheduledAt) >= now)
@@ -10431,7 +10431,7 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {listings.filter((l: any) => l.status === 'published').map((l: any) => {
+                {listings.filter((l: any) => l.status === 'live' || l.status === 'published').map((l: any) => {
                   const bookedDates = listingBookedDates[l.id] ?? new Set<string>();
                   const name = [l.make, l.model].filter(Boolean).join(' ') || l.title || 'Véhicule';
                   return (
@@ -10480,7 +10480,7 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
             {listings.map((l: any) => {
               const thumb = l.images?.[0]?.imageUrl;
               const amenities: string[] = (() => { try { return l.rentalAmenities ? JSON.parse(l.rentalAmenities) : []; } catch { return []; } })();
-              const isLive = l.status === 'published';
+              const isLive = l.status === 'live' || l.status === 'published';
               return (
                 <div key={l.id} className="bg-card border border-border rounded-2xl overflow-hidden hover:border-accent/30 transition-colors">
                   {thumb ? (
