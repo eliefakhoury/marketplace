@@ -2022,6 +2022,7 @@ export default function DealerPage() {
   const listingsRows:      string = disp.listingsRows    ?? 'all';
   const annoncesShowBy:    string = disp.annoncesShowBy  ?? 'none';
   const annoncesShowTag:   string = disp.annoncesShowTag ?? '';
+  const annoncesTypeFilter: string = (disp as any).annoncesTypeFilter ?? 'all';
   const vehiculesColumns:  string = (disp.vehiculesColumns ?? '4') === '1' ? '2' : (disp.vehiculesColumns ?? '4');
   const vehiculesRows:     string = disp.vehiculesRows     ?? '3';
   const vehiculeShowBy:    string = disp.vehiculeShowBy    ?? 'none';
@@ -3451,6 +3452,12 @@ export default function DealerPage() {
                 <>
                   {(() => {
                     let allItems: any[] = listings.items;
+                    // Type filter: sale-only, rental-only, or all (when rental module is active)
+                    if (annoncesTypeFilter === 'sale') {
+                      allItems = allItems.filter((l: any) => l.listingType === 'sale' || l.listingType === 'both' || !l.listingType);
+                    } else if (annoncesTypeFilter === 'rental') {
+                      allItems = allItems.filter((l: any) => l.listingType === 'rental' || l.listingType === 'both');
+                    }
                     if (annoncesShowBy === 'tag' && annoncesShowTag) {
                       allItems = allItems.filter((l: any) => l.storefrontTag === annoncesShowTag);
                     } else if (annoncesShowBy === 'random') {

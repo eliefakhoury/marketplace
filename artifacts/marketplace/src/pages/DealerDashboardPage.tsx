@@ -5539,6 +5539,7 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
   };
   const [annoncesShowBy,  setAnnoncesShowBy]  = useState<string>(currentDispOpts.annoncesShowBy  ?? 'none');
   const [annoncesShowTag, setAnnoncesShowTag] = useState<string>(currentDispOpts.annoncesShowTag ?? 'new-arrival');
+  const [annoncesTypeFilter, setAnnoncesTypeFilter] = useState<string>((currentDispOpts as any).annoncesTypeFilter ?? 'all');
 
   const saveLayoutOptions = async (cols: ListingsColumns, mode: ListingsMode, rows: ListingsRows) => {
     setSavingLayout(true);
@@ -5578,6 +5579,16 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
       qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
       postDisplayOptions(dealerId, newOpts);
       toast({ title: 'Mise en page enregistrée ✓' });
+    } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
+  };
+  const saveAnnoncesTypeFilter = async (filter: string) => {
+    try {
+      const newOpts = JSON.stringify({ ...getLatestDispOpts(), annoncesTypeFilter: filter });
+      const _upd = (old: any) => old ? { ...old, displayOptions: newOpts } : old;
+      qc.setQueryData(['/api/dealers/my'], _upd);
+      qc.setQueryData([`/api/dealers/${dealerId}`], _upd);
+      await queueDisplayOptionsPatch(dealerId, () => customFetch(`/api/dealers/${dealerId}`, { method: 'PATCH', body: JSON.stringify({ displayOptions: newOpts }) }));
+      postDisplayOptions(dealerId, newOpts);
     } catch { toast({ title: 'Erreur', variant: 'destructive' }); }
   };
 
@@ -6567,6 +6578,29 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                       </div>
                     )}
                   </div>
+
+                  {/* Type filter — visible uniquement si le module location est activé */}
+                  {(dealer as any)?.hasLocation && (
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2">Types de véhicules à afficher</p>
+                      <div className="flex gap-2 flex-wrap">
+                        {([
+                          { value: 'all',    label: 'Tous' },
+                          { value: 'sale',   label: 'À vendre' },
+                          { value: 'rental', label: 'Location' },
+                        ] as const).map(opt => (
+                          <button key={opt.value}
+                            onClick={() => { setAnnoncesTypeFilter(opt.value); saveAnnoncesTypeFilter(opt.value); }}
+                            className={`px-4 py-2 rounded-xl border-2 text-sm font-medium transition-all focus:outline-none ${
+                              annoncesTypeFilter === opt.value
+                                ? 'border-accent bg-accent/10 text-accent'
+                                : 'border-border bg-card text-muted-foreground hover:border-accent/40'
+                            }`}
+                          >{opt.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {/* Barre de recherche sur la vitrine */}
                   <div>
