@@ -12142,10 +12142,14 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
   const slotInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // ── Book template ──────────────────────────────────────────────────────────
-  const [selectedBookTemplate, setSelectedBookTemplate] = useState<DealerBookTemplate | null>(
-    // In edit mode we skip the picker and default to Libre (existing photos)
-    isEdit ? DEALER_BOOK_TEMPLATES[0] : null,
-  );
+  const [selectedBookTemplate, setSelectedBookTemplate] = useState<DealerBookTemplate | null>(() => {
+    if (isEdit) return DEALER_BOOK_TEMPLATES[0]; // edit mode: skip picker, use Libre
+    try {
+      const saved = localStorage.getItem('automoto_book_template');
+      if (saved) return DEALER_BOOK_TEMPLATES.find(t => t.id === saved) ?? null;
+    } catch { /* private browsing */ }
+    return null;
+  });
   const templateSlots: string[] | null = useMemo(() =>
     selectedBookTemplate?.slots ? [...selectedBookTemplate.slots] : null, [selectedBookTemplate]);
 
@@ -12509,7 +12513,10 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                   <button
                     key={tmpl.id}
                     type="button"
-                    onClick={() => setSelectedBookTemplate(tmpl)}
+                    onClick={() => {
+                      setSelectedBookTemplate(tmpl);
+                      try { localStorage.setItem('automoto_book_template', tmpl.id); } catch {}
+                    }}
                     className="flex flex-col items-center gap-1.5 p-3 rounded-xl border-2 border-border hover:border-accent hover:bg-accent/5 transition-all group text-center"
                   >
                     <span className="text-2xl">{tmpl.emoji}</span>

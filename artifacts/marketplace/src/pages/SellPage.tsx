@@ -1066,7 +1066,13 @@ export default function SellPage() {
   // ── Book publication template ──────────────────────────────────────────────
   const { data: bookEnabledData } = useGetSiteSetting('photo_book_enabled', { query: { retry: false } as any });
   const bookTemplatesEnabled = (bookEnabledData as any)?.value !== 'false';
-  const [selectedBookTemplate, setSelectedBookTemplate] = useState<BookTemplate>(BOOK_TEMPLATES[0]);
+  const [selectedBookTemplate, setSelectedBookTemplate] = useState<BookTemplate>(() => {
+    try {
+      const saved = localStorage.getItem('automoto_book_template');
+      if (saved) return BOOK_TEMPLATES.find(t => t.id === saved) ?? BOOK_TEMPLATES[0];
+    } catch { /* SSR / private browsing */ }
+    return BOOK_TEMPLATES[0];
+  });
   // Resolved slot list from the chosen template (falls back to full PHOTO_SLOTS for Libre)
   const activePhotoSlots: typeof PHOTO_SLOTS = useMemo(() => {
     if (!bookTemplatesEnabled) return PHOTO_SLOTS;
@@ -2136,7 +2142,18 @@ export default function SellPage() {
                         <button
                           key={tmpl.id}
                           type="button"
-                          onClick={() => { setSelectedBookTemplate(tmpl); setWizardSlot(0); setPhotoMode('wizard'); }}
+                          onClick={() => {
+                            setSelectedBookTemplate(tmpl);
+                            setPhotoMode('wizard');
+                            // Jump to first unfilled slot in the new template
+                            const newSlots: typeof PHOTO_SLOTS =
+                              tmpl.kinds === 'all' || (Array.isArray(tmpl.kinds) && tmpl.kinds.length === 0)
+                                ? PHOTO_SLOTS
+                                : (tmpl.kinds as SlotKind[]).map(k => PHOTO_SLOTS.find(s => s.kind === k)).filter((s): s is typeof PHOTO_SLOTS[0] => !!s);
+                            const firstEmpty = newSlots.findIndex((_, i) => !images[i]);
+                            setWizardSlot(firstEmpty === -1 ? newSlots.length : firstEmpty);
+                            try { localStorage.setItem('automoto_book_template', tmpl.id); } catch {}
+                          }}
                           className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border-2 text-center transition-all ${
                             isActive
                               ? 'border-accent bg-accent/10 text-accent'
