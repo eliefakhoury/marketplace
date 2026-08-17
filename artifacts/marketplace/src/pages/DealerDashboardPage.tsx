@@ -12149,6 +12149,8 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
   const templateSlots = useMemo(() =>
     selectedBookTemplate ? resolveSlots(selectedBookTemplate) : null, [selectedBookTemplate]);
 
+  const [formStep, setFormStep] = useState(1); // 1 = details, 2 = photos
+
   const handleSlotFile = async (slotIndex: number, files: FileList | null) => {
     if (!files || files.length === 0) return;
     const file = files[0];
@@ -12275,10 +12277,26 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
           <div>
             <h3 className="font-semibold text-base">{isEdit ? `Modifier : ${listing.title}` : 'Déposer une annonce'}</h3>
             <p className="text-xs text-muted-foreground mt-0.5">{isEdit ? 'Annonce de la concession — modifiée sans quitter l\'espace pro.' : 'Publiée au nom de la concession, sans quitter l\'espace pro.'}</p>
+            <div className="flex items-center gap-1 mt-1.5">
+              {[{ n: 1, label: 'Informations' }, { n: 2, label: 'Photos' }].map(({ n, label }) => (
+                <React.Fragment key={n}>
+                  {n > 1 && <div className="w-6 h-px bg-border" />}
+                  <button
+                    type="button"
+                    onClick={() => n < formStep ? setFormStep(n) : undefined}
+                    className={`flex items-center gap-1 text-[11px] font-medium transition-colors ${formStep === n ? 'text-accent' : n < formStep ? 'text-muted-foreground hover:text-foreground cursor-pointer' : 'text-muted-foreground/50 cursor-default'}`}
+                  >
+                    <span className={`w-4 h-4 rounded-full flex items-center justify-center text-[10px] leading-none font-bold flex-shrink-0 ${formStep === n ? 'bg-accent text-accent-foreground' : n < formStep ? 'bg-muted-foreground/30 text-foreground' : 'bg-muted text-muted-foreground/50'}`}>{n}</span>
+                    {label}
+                  </button>
+                </React.Fragment>
+              ))}
+            </div>
           </div>
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-5 space-y-4">
+          {formStep === 1 && (<>
           {/* ── Stock picker (create mode only) ── */}
           {!isEdit && stockItems.length > 0 && (
             <div className="rounded-xl border border-accent/40 bg-accent/5 p-3 space-y-2">
@@ -12500,6 +12518,9 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
             </div>
           </div>
 
+          </>)}
+
+          {formStep === 2 && (<>
           {/* ── Book template picker ─────────────────────────────────────────── */}
           {!isEdit && selectedBookTemplate === null && (
             <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
@@ -12648,12 +12669,31 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
             <input ref={fileInputRef} type="file" accept="image/*" multiple className="hidden"
               onChange={e => { handleFiles(e.target.files); e.currentTarget.value = ''; }} />
           </div>
+          </>)}
         </div>
-        <div className="flex items-center justify-end gap-2 p-5 border-t border-border flex-shrink-0">
-          <Button variant="outline" onClick={onClose} disabled={submitting}>Annuler</Button>
-          <Button onClick={handleSubmit} disabled={submitting} className="bg-accent text-accent-foreground hover:bg-accent/90">
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Plus className="w-4 h-4 mr-1.5" />}{isEdit ? 'Enregistrer les modifications' : "Publier l'annonce"}
-          </Button>
+        <div className="flex items-center gap-2 p-5 border-t border-border flex-shrink-0">
+          {formStep === 2 && (
+            <button
+              type="button"
+              onClick={() => setFormStep(1)}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors mr-auto focus:outline-none"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
+              Informations
+            </button>
+          )}
+          <div className="flex items-center gap-2 ml-auto">
+            <Button variant="outline" onClick={onClose} disabled={submitting}>Annuler</Button>
+            {formStep === 1 ? (
+              <Button onClick={() => setFormStep(2)} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                Photos →
+              </Button>
+            ) : (
+              <Button onClick={handleSubmit} disabled={submitting} className="bg-accent text-accent-foreground hover:bg-accent/90">
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : <Plus className="w-4 h-4 mr-1.5" />}{isEdit ? 'Enregistrer les modifications' : "Publier l'annonce"}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     </div>
