@@ -123,6 +123,8 @@ export const AdminGrantProAccessBodyRole = {
   general: 'general',
   admin: 'admin',
   forecourt: 'forecourt',
+  demarcheur: 'demarcheur',
+  driver: 'driver',
 } as const;
 
 export interface AdminGrantProAccessBody {
@@ -596,6 +598,8 @@ export interface Dealer {
   status: DealerStatus;
   plan?: DealerPlan;
   isFeatured?: boolean;
+  /** Location (rental) module enabled by admin */
+  hasLocation?: boolean;
   notifyNewListings?: boolean;
   /** @nullable */
   notifyRadiusKm?: number | null;
@@ -758,6 +762,8 @@ export const DealerStaffInputRole = {
   general: 'general',
   admin: 'admin',
   forecourt: 'forecourt',
+  demarcheur: 'demarcheur',
+  driver: 'driver',
 } as const;
 
 export interface DealerStaffInput {
@@ -775,6 +781,8 @@ export const DealerStaffMemberRole = {
   general: 'general',
   admin: 'admin',
   forecourt: 'forecourt',
+  demarcheur: 'demarcheur',
+  driver: 'driver',
 } as const;
 
 export interface DealerStaffMember {
@@ -810,8 +818,12 @@ export type ConversationListItemListing = {
 export type ConversationListItemOtherUser = {
   id?: number;
   name?: string | null;
-  createdAt?: string;
+  createdAt?: string | null;
   avatarUrl?: string | null;
+  /** True when the conversation partner is a dealership identity (name/logo of the dealer, not a personal profile) */
+  isDealer?: boolean;
+  /** Dealer id when isDealer is true */
+  dealerId?: number;
 } | null;
 
 export type ConversationListItemLastMessage = {

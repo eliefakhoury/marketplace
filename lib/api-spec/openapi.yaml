@@ -2679,9 +2679,16 @@ components:
             createdAt:
               type: string
               format: date-time
+              nullable: true
             avatarUrl:
               type: string
               nullable: true
+            isDealer:
+              type: boolean
+              description: True when the conversation partner is a dealership identity (name/logo of the dealer, not a personal profile)
+            dealerId:
+              type: number
+              description: Dealer id when isDealer is true
         lastMessage:
           type: object
           nullable: true

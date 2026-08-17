@@ -244,6 +244,29 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
 });
 
 // GET /conversations/:id/messages
+/**
+ * Dealer-listing conversations are PORTAL-ONLY for the dealership side.
+ * Returns true (and sends a 403) when the requester is the seller of a
+ * conversation whose listing belongs to a dealership — they must use the
+ * dealer portal routes (/dealers/:id/conversations/...) instead.
+ */
+async function rejectDealerSellerSide(
+  conv: { listingId: number; sellerId: number | null; buyerId: number | null },
+  userId: number,
+  res: import("express").Response,
+): Promise<boolean> {
+  if (conv.sellerId !== userId || conv.buyerId === userId) return false;
+  const [l] = await db.select({ dealerId: listingsTable.dealerId })
+    .from(listingsTable).where(eq(listingsTable.id, conv.listingId)).limit(1);
+  if (l?.dealerId == null) return false;
+  res.status(403).json({
+    error: "Cette conversation appartient au portail concession. Répondez depuis Leads et messages.",
+    code: "DEALER_PORTAL_ONLY",
+    dealerId: l.dealerId,
+  });
+  return true;
+}
+
 router.get("/conversations/:id/messages", requireAuth, async (req, res): Promise<void> => {
   const user = (req as AuthenticatedRequest).user;
   const convId = parseInt(String(req.params.id), 10);
@@ -254,6 +277,7 @@ router.get("/conversations/:id/messages", requireAuth, async (req, res): Promise
   if (conv.buyerId !== user.id && conv.sellerId !== user.id) {
     res.status(403).json({ error: "Forbidden" }); return;
   }
+  if (await rejectDealerSellerSide(conv, user.id, res)) return;
 
   const messages = await db
     .select()
@@ -374,6 +398,7 @@ router.post("/conversations/:id/messages", requireAuth, async (req, res): Promis
   if (conv.buyerId !== user.id && conv.sellerId !== user.id) {
     res.status(403).json({ error: "Forbidden" }); return;
   }
+  if (await rejectDealerSellerSide(conv, user.id, res)) return;
 
   // Block check — either direction prevents messaging
   const otherUserId = conv.buyerId === user.id ? conv.sellerId : conv.buyerId;
@@ -480,6 +505,7 @@ router.put("/conversations/:id/read", requireAuth, async (req, res): Promise<voi
   if (conv.buyerId !== user.id && conv.sellerId !== user.id) {
     res.status(403).json({ error: "Forbidden" }); return;
   }
+  if (await rejectDealerSellerSide(conv, user.id, res)) return;
 
   await db.update(messagesTable)
     .set({ readAt: new Date() })
@@ -501,6 +527,7 @@ router.delete("/conversations/:id", requireAuth, async (req, res): Promise<void>
   const [conv] = await db.select().from(conversationsTable).where(eq(conversationsTable.id, convId)).limit(1);
   if (!conv) { res.status(404).json({ error: "Not found" }); return; }
   if (conv.buyerId !== user.id && conv.sellerId !== user.id) { res.status(403).json({ error: "Forbidden" }); return; }
+  if (await rejectDealerSellerSide(conv, user.id, res)) return;
 
   // Mark the conversation as deleted for this participant by updating a deletedAt field if it exists,
   // otherwise do a hard delete only if both participants have deleted it.

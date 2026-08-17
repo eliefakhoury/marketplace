@@ -203,9 +203,13 @@ export default function MessagesPage() {
     if (!activeConv) return;
     const otherId = activeConv.otherUser?.id;
     if (!otherId) return;
+    const isDealer = (activeConv.otherUser as any)?.isDealer;
+    const dealerName = activeConv.otherUser?.name ?? 'cette concession';
     if ((activeConv as any).isBlockedByMe) {
       unblockUser.mutate({ userId: otherId }, { onSuccess: () => refetchList() });
     } else {
+      // Blocking a dealership blocks its owner account too — make that explicit
+      if (isDealer && !window.confirm(`Bloquer ${dealerName} ?\n\nVous ne pourrez plus échanger avec cette concession, ni avec le compte de son propriétaire (y compris ses annonces personnelles).`)) return;
       blockUser.mutate({ userId: otherId }, { onSuccess: () => refetchList() });
     }
   };
@@ -791,7 +795,11 @@ export default function MessagesPage() {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Flag className="w-4 h-4 text-orange-500" />
-            {reportMode === 'dispute' ? 'Signaler un litige' : 'Signaler cet utilisateur'}
+            {reportMode === 'dispute'
+              ? 'Signaler un litige'
+              : (activeConv?.otherUser as any)?.isDealer
+                ? `Signaler la concession ${activeConv?.otherUser?.name ?? ''}`.trim()
+                : 'Signaler cet utilisateur'}
           </DialogTitle>
         </DialogHeader>
         <div className="space-y-3 py-2">
