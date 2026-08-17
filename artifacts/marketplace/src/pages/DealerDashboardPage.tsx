@@ -10641,6 +10641,8 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
       setDealerInfo({ name: dealer.name, city: dealer.city });
       setDealerOpeningHours(dealer.openingHours ?? null);
       try { setDealerDispOpts(dealer.displayOptions ? JSON.parse(dealer.displayOptions) : {}); } catch {}
+      // Store full staff list for driver assignment dropdown
+      setStaffList(Array.isArray(staff) ? staff : []);
       // Find current user's branch assignment
       const me = Array.isArray(staff) ? staff.find((m: any) => m.userId === sellerId) : null;
       const myBranch = me?.branch ?? null; // null = no branch restriction (owner / full access)
@@ -10652,8 +10654,17 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     .finally(() => setLoading(false));
   }, [dealerId]);
 
+  // Staff list (populated from the initial fetch; needed for driver assignment)
+  const [staffList, setStaffList] = React.useState<any[]>([]);
+
   const [confirmNoteId, setConfirmNoteId] = React.useState<number | null>(null);
   const [confirmNote, setConfirmNote] = React.useState('');
+  // Driver assignment modal state (rental-with-driver confirmation flow)
+  const [driverAssignId, setDriverAssignId]       = React.useState<number | null>(null);
+  const [driverStaffPick, setDriverStaffPick]     = React.useState('');
+  const [driverPickupTime, setDriverPickupTime]   = React.useState('');
+  const [driverConfirmNote, setDriverConfirmNote] = React.useState('');
+  const [enRoutingId, setEnRoutingId]             = React.useState<number | null>(null);
   const [rvView, setRvView] = React.useState<'list' | 'calendar'>('list');
   const [calSel, setCalSel] = React.useState<any | null>(null);
   const [noteDraft, setNoteDraft] = React.useState('');
@@ -10685,6 +10696,53 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
       toast({ title: 'Erreur', variant: 'destructive' });
     } finally {
       setUpdating(null);
+    }
+  };
+
+  /** Confirm a rental-with-driver booking: assign driver + pickup time in one PATCH call. */
+  const confirmWithDriver = async (id: number) => {
+    const staffId = driverStaffPick ? Number(driverStaffPick) : undefined;
+    setUpdating(id);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'confirmed',
+          ...(staffId ? { driverStaffId: staffId } : {}),
+          ...(driverPickupTime ? { pickupTime: driverPickupTime } : {}),
+          ...(driverConfirmNote.trim() ? { sellerNote: driverConfirmNote.trim() } : {}),
+        }),
+      });
+      // Optimistically reflect driver info from the selected staff record
+      const pickedStaff = staffList.find(s => s.id === staffId);
+      setBookings(prev => prev.map(b => b.id === id ? {
+        ...b,
+        status: updated.status,
+        driverStaffId: staffId ?? null,
+        pickupTime: driverPickupTime || null,
+        sellerNote: updated.sellerNote,
+        driver: pickedStaff ? { staffId: pickedStaff.id, userId: pickedStaff.userId, name: pickedStaff.user?.name ?? null } : null,
+      } : b));
+      toast({ title: 'Réservation confirmée ✓', description: pickedStaff ? `Chauffeur : ${pickedStaff.user?.name}` : undefined });
+      setDriverAssignId(null); setDriverStaffPick(''); setDriverPickupTime(''); setDriverConfirmNote('');
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  /** Driver marks themselves as en route to the client. */
+  const markEnRoute = async (id: number) => {
+    setEnRoutingId(id);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${id}/driver-en-route`, { method: 'PATCH' });
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, driverStatus: updated.driverStatus } : b));
+      toast({ title: 'Notification envoyée au client 🚗', description: 'Le client a été prévenu que vous êtes en route.' });
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err?.message ?? 'Impossible d\'envoyer la notification.', variant: 'destructive' });
+    } finally {
+      setEnRoutingId(null);
     }
   };
 
@@ -11068,9 +11126,12 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     const buyerPhone = b.buyer?.phone;
     const rentalInfo = parseRentalNote(b.note);
     const isRental = !!rentalInfo;
+    const isWithDriver = isRental && rentalInfo?.modeLine.startsWith('👤');
+    const isDriverAssigning = driverAssignId === b.id;
 
     return (
       <div key={b.id} className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
@@ -11107,9 +11168,16 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             {rentalInfo.priceLine && (
               <p className="text-xs font-semibold text-indigo-900">{rentalInfo.priceLine}</p>
             )}
-            {rentalInfo.isDelivery && rentalInfo.hasDeliveryFee && (
+            {/* Confirmed driver + pickup time row */}
+            {b.status === 'confirmed' && b.driver?.name && (
+              <div className="flex items-center gap-2 border-t border-indigo-100 pt-1.5 mt-1">
+                <span className="text-xs text-indigo-700">🧑‍✈️ Chauffeur : <strong>{b.driver.name}</strong></span>
+                {b.pickupTime && <span className="text-xs text-indigo-700">· ⏰ {b.pickupTime}</span>}
+              </div>
+            )}
+            {rentalInfo.isDelivery && rentalInfo.hasDeliveryFee && b.status === 'pending' && (
               <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                ⚠️ Frais de livraison à confirmer — indiquez-les dans la note de confirmation ci-dessous.
+                ⚠️ Frais de livraison à confirmer — indiquez-les dans la note de confirmation.
               </p>
             )}
             {rentalInfo.msgLine && (
@@ -11118,7 +11186,6 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
           </div>
         ) : (
           <>
-            {/* Regular booking — scheduled date/time */}
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <CalendarCheck className="w-4 h-4 text-primary flex-shrink-0" />
               <span className="capitalize">{dateStr} à {timeStr}</span>
@@ -11129,7 +11196,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
           </>
         )}
 
-        {/* Submission date for rental (replaces the scheduledAt row which is less meaningful) */}
+        {/* Submission date for rental */}
         {isRental && (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
             <CalendarCheck className="w-3.5 h-3.5 flex-shrink-0" />
@@ -11139,8 +11206,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
         {buyerPhone && (
           <div className="flex items-center gap-2">
-            <a href={`tel:${buyerPhone}`}
-              className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+            <a href={`tel:${buyerPhone}`} className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
               <Phone className="w-3 h-3" /> {buyerPhone}
             </a>
           </div>
@@ -11150,16 +11216,77 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             <span className="font-semibold">Note interne :</span> {b.sellerNote}
           </p>
         )}
+
+        {/* ── PENDING actions ── */}
         {b.status === 'pending' && (
           <div className="space-y-2 pt-1">
-            {confirmNoteId === b.id ? (
+            {/* Rental-with-driver: driver assignment step */}
+            {isWithDriver && isDriverAssigning ? (
+              <div className="space-y-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
+                <p className="text-xs font-semibold text-indigo-800">Affecter un chauffeur</p>
+                <div className="space-y-1.5">
+                  <select
+                    value={driverStaffPick}
+                    onChange={e => setDriverStaffPick(e.target.value)}
+                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                  >
+                    <option value="">— Sélectionner un chauffeur —</option>
+                    {staffList.map((s: any) => (
+                      <option key={s.id} value={s.id}>{s.user?.name ?? `Staff #${s.id}`} ({s.role})</option>
+                    ))}
+                  </select>
+                  <input
+                    type="time"
+                    value={driverPickupTime}
+                    onChange={e => setDriverPickupTime(e.target.value)}
+                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                    placeholder="Heure de prise en charge"
+                  />
+                  <textarea {...proseProps}
+                    value={driverConfirmNote}
+                    onChange={e => setDriverConfirmNote(e.target.value)}
+                    onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setDriverConfirmNote(v); }}
+                    placeholder={rentalInfo?.isDelivery ? "Note au client — précisez les frais de livraison si applicable…" : "Note au client (optionnel)…"}
+                    rows={2}
+                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id || !driverStaffPick}
+                    onClick={() => confirmWithDriver(b.id)}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    Confirmer la réservation
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs"
+                    onClick={() => { setDriverAssignId(null); setDriverStaffPick(''); setDriverPickupTime(''); setDriverConfirmNote(''); }}>
+                    Annuler
+                  </Button>
+                </div>
+              </div>
+            ) : isWithDriver ? (
+              /* Rental-with-driver: normal pending buttons — Accepter opens driver assignment */
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                  onClick={() => setDriverAssignId(b.id)}>
+                  <CheckCircle className="w-3 h-3 mr-1" /> Accepter & affecter chauffeur
+                </Button>
+                <Button size="sm" variant="outline"
+                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id}
+                  onClick={() => updateStatus(b.id, 'cancelled')}>
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Refuser
+                </Button>
+              </div>
+            ) : confirmNoteId === b.id ? (
+              /* Regular or non-driver rental: confirmation note step */
               <div className="space-y-2">
                 <textarea {...proseProps}
                   value={confirmNote}
                   onChange={e => setConfirmNote(e.target.value)}
                   onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
                   placeholder={isRental && rentalInfo?.isDelivery
-                    ? "Note de confirmation — précisez les frais de livraison si applicable (ex: Livraison : 5 000 FCFA)…"
+                    ? "Note — précisez les frais de livraison si applicable (ex: Livraison : 5 000 FCFA)…"
                     : "Note de confirmation (optionnel, visible par l'acheteur)…"}
                   rows={2}
                   className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent"
@@ -11170,7 +11297,8 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
                     {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
                     {isRental ? 'Accepter la réservation' : 'Confirmer'}
                   </Button>
-                  <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs"
+                    onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
                 </div>
               </div>
             ) : (
@@ -11190,10 +11318,30 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
             )}
           </div>
         )}
+
+        {/* ── CONFIRMED actions ── */}
         {b.status === 'confirmed' && (
-          <div className="flex gap-2 pt-1">
+          <div className="space-y-2 pt-1">
+            {/* Driver "En route" button — visible for rental-with-driver bookings */}
+            {isWithDriver && b.driverStaffId && (
+              b.driverStatus === 'en_route' ? (
+                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
+                  <span className="text-xs text-emerald-700 font-medium">🚗 Chauffeur en route — client notifié</span>
+                </div>
+              ) : (
+                <Button
+                  size="sm"
+                  className="w-full h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  disabled={enRoutingId === b.id}
+                  onClick={() => markEnRoute(b.id)}
+                >
+                  {enRoutingId === b.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : '🚗 '}
+                  Je pars chercher le client
+                </Button>
+              )
+            )}
             <Button size="sm" variant="outline"
-              className="flex-1 h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+              className="w-full h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
               disabled={updating === b.id}
               onClick={() => updateStatus(b.id, 'cancelled')}>
               {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}

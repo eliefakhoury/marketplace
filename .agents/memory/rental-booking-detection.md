@@ -30,5 +30,17 @@ Lines are joined with `\n` and filtered for falsy values.
 ## Dashboard parseRentalNote helper
 Lives inside `DealerRendezVous` component in `DealerDashboardPage.tsx`. Splits the note on `\n` and finds lines by emoji prefix. Returns `null` for non-rental bookings.
 
+## Driver assignment (rental-with-driver bookings)
+- Detected by `rentalInfo.modeLine.startsWith('👤')` in the dashboard
+- Three new columns added to `bookings` table via raw SQL (no drizzle push — interactive TTY blocker):
+  - `driver_staff_id` integer nullable (FK to dealer_staff.id, unenforced)
+  - `pickup_time` text nullable (e.g. "08:30")
+  - `driver_status` text nullable ('en_route')
+- PATCH /bookings/:id accepts `driverStaffId`, `pickupTime` (seller-only fields alongside existing status/sellerNote)
+- GET /bookings/my now includes a `driver` field: `{ staffId, userId, name }` (secondary join to dealer_staff + users)
+- PATCH /bookings/:id/driver-en-route: driver-only endpoint, sets driverStatus='en_route', sends SMS+in-app to buyer
+- Dashboard: `confirmWithDriver(id)` combines status+driverStaffId+pickupTime+note in one PATCH call
+- Drizzle push cannot be used interactively in this project — use `executeSql` for schema changes instead
+
 ## SMS notification pattern (bookings.ts PATCH)
-Fire-and-forget void IIFE after `res.json(updated)`. Fetches buyer phone from DB, only fires for seller-initiated changes. Includes structured rental detail lines in the SMS body when isRental.
+Fire-and-forget void IIFE after `res.json(updated)`. Fetches buyer phone from DB, only fires for seller-initiated changes. Includes structured rental detail lines + driver name + pickup time in the SMS body. Confirmation SMS includes driver name and pickup time when set.

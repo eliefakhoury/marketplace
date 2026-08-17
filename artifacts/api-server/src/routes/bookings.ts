@@ -221,6 +221,18 @@ router.get("/bookings/my", requireAuth, async (req, res): Promise<void> => {
     sellerBranchMap[`${r.userId}:${r.dealerId}`] = r.branch ?? null;
   }
 
+  // Attach driver info for rental-with-driver bookings
+  const driverStaffIds = [...new Set(rows.map(r => r.booking.driverStaffId).filter(Boolean))] as number[];
+  let driverMap: Record<number, { staffId: number; userId: number; name: string | null }> = {};
+  if (driverStaffIds.length) {
+    const drivers = await db
+      .select({ staffId: dealerStaffTable.id, userId: dealerStaffTable.userId, name: usersTable.name })
+      .from(dealerStaffTable)
+      .leftJoin(usersTable, eq(dealerStaffTable.userId, usersTable.id))
+      .where(or(...driverStaffIds.map(did => eq(dealerStaffTable.id, did))));
+    driverMap = Object.fromEntries(drivers.map(d => [d.staffId, { staffId: d.staffId, userId: d.userId, name: d.name }]));
+  }
+
   const result = rows.map(r => ({
     ...r.booking,
     listing:      r.listing ?? null,
@@ -228,22 +240,28 @@ router.get("/bookings/my", requireAuth, async (req, res): Promise<void> => {
     buyer:        r.buyer,
     seller:       sellerMap[r.booking.sellerId] ?? null,
     sellerBranch: sellerBranchMap[`${r.booking.sellerId}:${r.booking.dealerId}`] ?? null,
+    driver:       r.booking.driverStaffId ? (driverMap[r.booking.driverStaffId] ?? null) : null,
     role:         r.booking.buyerId === user.id ? "buyer" : "seller",
   }));
 
   res.json(result);
 });
 
-// PATCH /bookings/:id — confirm or cancel
+// PATCH /bookings/:id — confirm, cancel, or update driver/pickup-time (seller-only)
 router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   const user    = (req as AuthenticatedRequest).user;
   const id      = Number(req.params.id);
-  const { status, sellerNote } = req.body as { status?: "confirmed" | "cancelled"; sellerNote?: string };
+  const { status, sellerNote, driverStaffId, pickupTime } = req.body as {
+    status?: "confirmed" | "cancelled";
+    sellerNote?: string;
+    driverStaffId?: number | null;
+    pickupTime?: string | null;
+  };
 
   if (status !== undefined && !["confirmed", "cancelled"].includes(status)) {
     res.status(400).json({ error: "status must be confirmed or cancelled" }); return;
   }
-  if (status === undefined && sellerNote === undefined) {
+  if (status === undefined && sellerNote === undefined && driverStaffId === undefined && pickupTime === undefined) {
     res.status(400).json({ error: "Nothing to update" }); return;
   }
 
@@ -260,13 +278,15 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
     res.status(403).json({ error: proposer === booking.buyerId ? "Only the seller can confirm" : "Seul l'acheteur peut confirmer ce rendez-vous" }); return;
   }
 
-  // Internal notes belong to the seller side only
-  if (sellerNote !== undefined && booking.sellerId !== user.id) {
-    res.status(403).json({ error: "Seul le vendeur peut modifier la note interne" }); return;
+  // Seller-only fields
+  if ((sellerNote !== undefined || driverStaffId !== undefined || pickupTime !== undefined) && booking.sellerId !== user.id) {
+    res.status(403).json({ error: "Seul le vendeur peut modifier ces champs" }); return;
   }
   const setData: Record<string, unknown> = {};
   if (status !== undefined) setData.status = status;
   if (typeof sellerNote === 'string') setData.sellerNote = sellerNote.trim().slice(0, 500);
+  if (driverStaffId !== undefined) setData.driverStaffId = driverStaffId ?? null;
+  if (pickupTime !== undefined) setData.pickupTime = typeof pickupTime === 'string' ? pickupTime.trim().slice(0, 10) : null;
 
   const [updated] = await db
     .update(bookingsTable)
@@ -314,11 +334,23 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
         if (parts.length) rentalDetails = '\n' + parts.join('\n');
       }
 
+      // Fetch driver name if one was assigned in this same PATCH
+      let driverLine = '';
+      const effectiveDriverStaffId = (setData.driverStaffId as number | null | undefined) ?? booking.driverStaffId;
+      if (effectiveDriverStaffId) {
+        const driverStaff = await db.query.dealerStaffTable.findFirst({ where: eq(dealerStaffTable.id, effectiveDriverStaffId) });
+        if (driverStaff) {
+          const driverUser = await db.query.usersTable.findFirst({ where: eq(usersTable.id, driverStaff.userId), columns: { name: true } });
+          if (driverUser?.name) driverLine = `\n🧑‍✈️ Chauffeur : ${driverUser.name}`;
+        }
+      }
+      const pickupLine = (setData.pickupTime ?? booking.pickupTime) ? `\n⏰ Heure de prise en charge : ${setData.pickupTime ?? booking.pickupTime}` : '';
+
       if (status === 'confirmed') {
         const subject = isRental ? 'Votre demande de location' : 'Votre rendez-vous';
         await sendSms(
           buyer.phone,
-          `AutoMoto — ${subject} a été confirmé par le vendeur.${rentalDetails}\n\nPour toute question, contactez directement le vendeur.`
+          `AutoMoto — ${subject} a été confirmé.${rentalDetails}${driverLine}${pickupLine}\n\nPour toute question, contactez directement le vendeur.`
         );
       } else if (status === 'cancelled') {
         const subject = isRental ? 'Votre demande de location' : 'Votre rendez-vous';
@@ -328,6 +360,52 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
         );
       }
     } catch { /* non-critical — SMS failure must never affect the API response */ }
+  })();
+
+  res.json(updated);
+});
+
+// PATCH /bookings/:id/driver-en-route — assigned driver signals they're heading to the client
+router.patch("/bookings/:id/driver-en-route", requireAuth, async (req, res): Promise<void> => {
+  const user = (req as AuthenticatedRequest).user;
+  const id   = Number(req.params.id);
+  if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
+
+  const booking = await db.query.bookingsTable.findFirst({ where: eq(bookingsTable.id, id) });
+  if (!booking)             { res.status(404).json({ error: "Booking not found" }); return; }
+  if (!booking.driverStaffId) { res.status(400).json({ error: "No driver assigned to this booking" }); return; }
+  if (booking.status !== "confirmed") { res.status(400).json({ error: "Booking is not confirmed" }); return; }
+
+  // Verify the requester is the assigned driver
+  const driverStaff = await db.query.dealerStaffTable.findFirst({ where: eq(dealerStaffTable.id, booking.driverStaffId) });
+  if (!driverStaff || driverStaff.userId !== user.id) {
+    res.status(403).json({ error: "Vous n'êtes pas le chauffeur assigné à cette réservation" }); return;
+  }
+
+  const [updated] = await db
+    .update(bookingsTable)
+    .set({ driverStatus: "en_route" })
+    .where(eq(bookingsTable.id, id))
+    .returning();
+
+  // Notify buyer — fire-and-forget
+  void (async () => {
+    try {
+      const [buyer, driverUser] = await Promise.all([
+        db.query.usersTable.findFirst({ where: eq(usersTable.id, booking.buyerId), columns: { phone: true } }),
+        db.query.usersTable.findFirst({ where: eq(usersTable.id, driverStaff.userId), columns: { name: true } }),
+      ]);
+      const driverName = driverUser?.name ?? "Votre chauffeur";
+      await createNotification({
+        userId: booking.buyerId,
+        type: "booking_request",
+        title: "Votre chauffeur est en route 🚗",
+        body: `${driverName} est en route pour vous prendre en charge. Préparez-vous !`,
+      });
+      if (buyer?.phone) {
+        await sendSms(buyer.phone, `AutoMoto — ${driverName} est en route pour vous prendre en charge. Préparez-vous !`);
+      }
+    } catch { /* non-critical */ }
   })();
 
   res.json(updated);
