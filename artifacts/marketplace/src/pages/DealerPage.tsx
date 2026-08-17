@@ -132,6 +132,12 @@ const _hexBrightness = (hex: string): number => {
   return 0.299 * r + 0.587 * g + 0.114 * b;
 };
 
+/** Returns '#ffffff' when the band background hex is dark enough to warrant white text, else undefined. */
+const _bandAutoText = (hex?: string): string | undefined => {
+  if (!hex || !hex.startsWith('#')) return undefined;
+  return _hexBrightness(hex) < 140 ? '#ffffff' : undefined;
+};
+
 function parseInfoBlocksForView(content: string | null): InfoBlock[] | null {
   if (!content) return null;
   try {
@@ -4599,7 +4605,7 @@ export default function DealerPage() {
             <div className="max-w-[1320px] mx-auto px-4 sm:px-6">
               <h2 className={`text-xl mb-6 flex items-center gap-2 ${h2JustifyCls} ${h2AlignCls} tracking-wide`} style={(() => {
                 const _wm: Record<string,string> = { xs:'0.75rem', sm:'0.875rem', base:'1.125rem', lg:'1.5rem', xl:'2rem', '2xl':'2.75rem', '3xl':'3.25rem', '4xl':'3.75rem' };
-                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || undefined };
+                return { fontFamily: (disp as any).whySectionFont || (disp as any).globalFontFamily || undefined, fontSize: (disp as any).whySectionSize ? (_wm[(disp as any).whySectionSize] ?? undefined) : (((disp as any).h2Size || (disp as any).globalTitleSize) ? (_wm[((disp as any).h2Size || (disp as any).globalTitleSize) as string] ?? undefined) : undefined), fontWeight: (disp as any).whySectionBold != null ? ((disp as any).whySectionBold ? 700 : 400) : ((disp as any).h2Bold === false ? 400 : 700), fontStyle: ((disp as any).whySectionItalic ?? (disp as any).h2Italic) ? 'italic' : undefined, textTransform: ((disp as any).whySectionCaps != null ? (disp as any).whySectionCaps : (disp as any).h2Caps !== false) ? 'uppercase' : undefined, color: ((disp as any).h2Color || (disp as any).globalTitleColor) || _bandAutoText(_pageBackground2) || undefined };
               })()}>
                 {(disp as any).whySectionIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyleHome}>{renderWhyIcon((disp as any).whySectionIcon as string, icoH2IcnClsHome)}</span> : null}Pourquoi nous choisir ?
               </h2>
@@ -4735,6 +4741,10 @@ export default function DealerPage() {
           ? { cls: '', style: { backgroundColor: _pageBackground2 } as React.CSSProperties | undefined }
           : { cls: 'bg-white', style: undefined as React.CSSProperties | undefined };
         const _sectionBg = (gIdx: number) => gIdx % 2 === 0 ? _whiteBg : _accentBg;
+        // Auto white text when the resolved band hex is dark (brightness < 140).
+        const _accentAutoText = _bandAutoText(_pageBackground);
+        const _whiteBgAutoText = _bandAutoText(_pageBackground2);
+        const _sectionAutoText = (gIdx: number): string | undefined => gIdx % 2 === 0 ? _whiteBgAutoText : _accentAutoText;
 
         // Assign colour indices — dividers consume no slot
         let _nextColorIdx = _colorOffset;
@@ -4766,13 +4776,15 @@ export default function DealerPage() {
               const _effSize   = sectionTitleStyle.size || _gH2size;
               const _effFont   = sectionTitleStyle.font || _gH2font;
               const _effColor  = sectionTitleStyle.color || _gH2color;
+              const _autoText  = _sectionAutoText(colorIdx);
               const _hStyle: React.CSSProperties = {
                 fontFamily: _effFont || undefined,
                 fontSize: _effSize ? (_szMap[_effSize] ?? undefined) : undefined,
                 fontWeight: _effBold ? 700 : 400,
                 fontStyle: _effItalic ? 'italic' : undefined,
                 textTransform: _effCaps ? 'uppercase' : undefined,
-                color: _effColor || undefined,
+                // Prefer dealer-set color; fall back to auto-white on dark bands.
+                color: _effColor || _autoText || undefined,
               };
               // Section H2 header (rendered once above the section's cards).
               // This is the sectionTitle-level header — NOT the cards' own inner
@@ -4780,7 +4792,7 @@ export default function DealerPage() {
               const _secHeader = sectionTitle ? (
                 <div className={`mb-7 ${h2AlignCls}`}>
                   <h2 className={`text-xl tracking-tight flex items-center ${h2JustifyCls} gap-2`} style={_hStyle}>{sectionTitleIcon ? <span className={`shrink-0 ${icoH2Cls}`} style={icoH2InlBoxStyleHome}>{renderWhyIcon(sectionTitleIcon as string, icoH2IcnClsHome)}</span> : null}{sectionTitle}</h2>
-                  {sectionSubtitle && <p className="mt-2 text-base text-foreground/60">{sectionSubtitle}</p>}
+                  {sectionSubtitle && <p className="mt-2 text-base" style={{ color: _autoText ? 'rgba(255,255,255,0.65)' : undefined }}>{sectionSubtitle}</p>}
                 </div>
               ) : null;
               // Split the section's cards into runs so consecutive FAQ cards
@@ -4796,7 +4808,7 @@ export default function DealerPage() {
                 else _runs.push({ type: _t, cards: [_c] } as _Run);
               }
               return (
-                <div key={`section-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={_bg.style}>
+                <div key={`section-${i}`} className={`w-full border-t border-border/40 py-10 ${_bg.cls}`} style={{ ..._bg.style, color: _autoText || undefined }}>
                   {_secHeader && (
                     <div className="max-w-[1320px] mx-auto px-4 sm:px-6">{_secHeader}</div>
                   )}
