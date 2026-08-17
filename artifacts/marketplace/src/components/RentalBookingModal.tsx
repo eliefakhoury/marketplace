@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   X, KeyRound, Car, Loader2,
   ChevronLeft, ChevronRight,
-  User, Building2, Truck, CalendarDays, MapPin,
+  User, Building2, Truck, CalendarDays, MapPin, Clock,
 } from 'lucide-react';
 import { customFetch } from '@workspace/api-client-react';
 import { useToast } from '@/hooks/use-toast';
@@ -63,9 +63,10 @@ export default function RentalBookingModal({
   const [mode,     setMode]     = useState<ModeOpt>('pickup');
   const [addr,     setAddr]     = useState('');
   const [branchId, setBranchId] = useState(branches.length === 1 ? branches[0].id : '');
-  const [start,    setStart]    = useState('');
-  const [days,     setDays]     = useState(minDays);
-  const [calMonth, setCalMonth] = useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [start,     setStart]     = useState('');
+  const [startTime, setStartTime] = useState('08:00');
+  const [days,      setDays]      = useState(minDays);
+  const [calMonth,  setCalMonth]  = useState(() => { const d = new Date(); d.setDate(1); return d; });
   const [note,     setNote]     = useState('');
   const [saving,   setSaving]   = useState(false);
 
@@ -107,7 +108,7 @@ export default function RentalBookingModal({
     if (!canSubmit || saving) return;
     setSaving(true);
     try {
-      const scheduledAt = new Date(`${start}T08:00:00`).toISOString();
+      const scheduledAt = new Date(`${start}T${startTime}:00`).toISOString();
 
       const selectedBranch = branches.find(b => b.id === branchId);
       const lines = [
@@ -120,7 +121,7 @@ export default function RentalBookingModal({
           ? `🏢 Retrait en agence${selectedBranch ? ` — ${selectedBranch.name}${selectedBranch.city ? ` (${selectedBranch.city})` : ''}` : ''}`
           : `🚚 Livraison à domicile — ${addr.trim()}`,
         '',
-        `📅 Début : ${new Date(start + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}`,
+        `📅 Début : ${new Date(start + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })} à ${startTime}`,
         `📅 Fin   : ${new Date(end   + 'T12:00').toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })} (${days} jour${days > 1 ? 's' : ''})`,
         dailyRate > 0 ? `💰 Estimation : ${totalPrice.toLocaleString('fr-FR')} FCFA (${dailyRate.toLocaleString('fr-FR')} × ${days}j)` : '',
         mode === 'delivery' ? '⚠️  Frais de livraison à confirmer par le loueur.' : '',
@@ -374,6 +375,30 @@ export default function RentalBookingModal({
                   </p>
                 )}
               </div>
+            </div>
+
+            {/* ── 3b. Start time ── */}
+            <div className="space-y-1.5">
+              <label className="text-sm font-semibold flex items-center gap-1.5">
+                <Clock className="w-4 h-4" />
+                {driver === 'with'
+                  ? 'Heure de prise en charge souhaitée'
+                  : mode === 'delivery'
+                  ? 'Heure de livraison souhaitée'
+                  : 'Heure de récupération souhaitée'}
+              </label>
+              <input
+                type="time"
+                value={startTime}
+                onChange={e => setStartTime(e.target.value)}
+                className="w-full rounded-xl border border-border bg-background px-3 py-2.5 text-sm focus:outline-none focus:ring-2"
+                style={{ ['--tw-ring-color' as any]: ctaBg + '66' }}
+              />
+              {driver === 'with' && (
+                <p className="text-[11px] text-muted-foreground">
+                  Le chauffeur confirmera l'heure exacte au moment de l'acceptation.
+                </p>
+              )}
             </div>
 
             {/* ── 4. Note ── */}

@@ -33,7 +33,7 @@ import {
   CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, CalendarCheck,
   Search, Link2, Copy, Server, Info, Share2, Newspaper, MessageCircle, Store, AlertCircle, AlertTriangle, ArrowUpDown, HelpCircle,
   Download, FileUp, TrendingUp, Calendar, Minus, KeyRound,
-  Warehouse,
+  Warehouse, Banknote,
 } from 'lucide-react';
 import { DndContext, closestCenter, PointerSensor, TouchSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, useSortable, verticalListSortingStrategy, horizontalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -10532,188 +10532,219 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous: _onGoToRendez
   );
 
   const BookingCard = ({ b }: { b: any }) => {
-    const rentalInfo       = parseRentalNote(b.note);
-    const isWithDriver     = rentalInfo?.modeLine.startsWith('👤');
+    const rentalInfo        = parseRentalNote(b.note);
+    const isWithDriver      = rentalInfo?.modeLine.startsWith('👤');
     const isDriverAssigning = driverAssignId === b.id;
     const lst = listings.find((l: any) => l.id === b.listingId);
+    const vehicleName = lst
+      ? (`${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title || `Annonce #${b.listingId}`)
+      : `Annonce #${b.listingId}`;
 
     return (
-      <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
-        {/* Header */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold shrink-0">🔑 Location</span>
+      <div className="bg-card border border-border rounded-2xl overflow-hidden">
+
+        {/* ── Header band ── */}
+        <div className="flex items-center justify-between gap-3 px-4 py-3 bg-muted/40 border-b border-border">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <KeyRound className="w-4 h-4 text-indigo-500 shrink-0" />
+            <div className="min-w-0">
               {lst ? (
                 <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer"
-                  className="font-semibold text-sm leading-snug hover:underline text-foreground">
-                  {`${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title || `Annonce #${b.listingId}`}
+                  className="font-semibold text-sm hover:underline text-foreground block truncate">
+                  {vehicleName}
                 </a>
               ) : (
-                <p className="font-semibold text-sm leading-snug">Annonce #{b.listingId}</p>
+                <p className="font-semibold text-sm truncate">{vehicleName}</p>
               )}
+              <p className="text-xs text-muted-foreground mt-0.5 truncate">
+                {b.buyer?.name ?? '—'}
+                {b.buyer?.phone && (
+                  <a href={`tel:${b.buyer.phone}`} className="ml-2 hover:underline font-mono">
+                    {b.buyer.phone}
+                  </a>
+                )}
+              </p>
             </div>
-            <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
           </div>
           {statusBadge(b.status)}
         </div>
 
-        {/* Rental details panel */}
-        {rentalInfo && (
-          <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2.5 space-y-1.5">
-            {rentalInfo.modeLine && <p className="text-xs font-medium text-indigo-800">{rentalInfo.modeLine}</p>}
-            <div className="space-y-0.5">
-              {rentalInfo.startLine && <p className="text-xs text-indigo-700">{rentalInfo.startLine}</p>}
-              {rentalInfo.endLine   && <p className="text-xs text-indigo-700">{rentalInfo.endLine}</p>}
+        {/* ── Detail rows ── */}
+        <div className="px-4 py-3.5 space-y-2.5">
+          {rentalInfo?.modeLine && (
+            <div className="flex items-center gap-3 text-sm">
+              {rentalInfo.modeLine.startsWith('👤') && <User className="w-4 h-4 text-muted-foreground shrink-0" />}
+              {rentalInfo.modeLine.startsWith('🏢') && <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />}
+              {rentalInfo.modeLine.startsWith('🚚') && <Truck className="w-4 h-4 text-muted-foreground shrink-0" />}
+              <span className="font-medium">{rentalInfo.modeLine.replace(/^\S+\s*/, '')}</span>
             </div>
-            {rentalInfo.priceLine && <p className="text-xs font-semibold text-indigo-900">{rentalInfo.priceLine}</p>}
-            {b.status === 'confirmed' && b.driver?.name && (
-              <div className="flex items-center gap-2 border-t border-indigo-100 pt-1.5 mt-1">
-                <span className="text-xs text-indigo-700">🧑‍✈️ Chauffeur : <strong>{b.driver.name}</strong></span>
-                {b.pickupTime && <span className="text-xs text-indigo-700">· ⏰ {b.pickupTime}</span>}
-              </div>
-            )}
-            {rentalInfo.isDelivery && rentalInfo.hasDeliveryFee && b.status === 'pending' && (
-              <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                ⚠️ Frais de livraison à confirmer — indiquez-les dans la note de confirmation.
-              </p>
-            )}
-            {rentalInfo.msgLine && (
-              <p className="text-xs text-muted-foreground italic border-t border-indigo-100 pt-1.5 mt-1.5">"{rentalInfo.msgLine}"</p>
-            )}
-          </div>
-        )}
-
-        {/* Received date */}
-        <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <CalendarCheck className="w-3.5 h-3.5 flex-shrink-0" />
-          <span>Demande reçue le {new Date(b.createdAt ?? b.scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          )}
+          {rentalInfo?.startLine && (
+            <div className="flex items-center gap-3 text-sm">
+              <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+              <span>{rentalInfo.startLine.replace(/^\S+\s*/, '')}</span>
+            </div>
+          )}
+          {rentalInfo?.endLine && (
+            <div className="flex items-center gap-3 text-sm text-muted-foreground">
+              <Calendar className="w-4 h-4 shrink-0 opacity-0" />{/* alignment spacer */}
+              <span>{rentalInfo.endLine.replace(/^\S+\s*/, '')}</span>
+            </div>
+          )}
+          {rentalInfo?.priceLine && (
+            <div className="flex items-center gap-3 text-sm">
+              <Banknote className="w-4 h-4 text-muted-foreground shrink-0" />
+              <span className="font-semibold">{rentalInfo.priceLine.replace(/^\S+\s*/, '')}</span>
+            </div>
+          )}
+          {b.status === 'confirmed' && b.driver?.name && (
+            <div className="flex items-center gap-3 text-sm">
+              <User className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>Chauffeur : <strong>{b.driver.name}</strong></span>
+              {b.pickupTime && (
+                <>
+                  <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span className="text-muted-foreground">{b.pickupTime}</span>
+                </>
+              )}
+            </div>
+          )}
+          {rentalInfo?.msgLine && (
+            <div className="flex items-start gap-3 pt-1 border-t border-border/60 text-sm text-muted-foreground italic">
+              <MessageCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>"{rentalInfo.msgLine}"</span>
+            </div>
+          )}
+          {rentalInfo?.isDelivery && rentalInfo?.hasDeliveryFee && b.status === 'pending' && (
+            <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-700">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+              Frais de livraison à confirmer — précisez-les dans la note.
+            </div>
+          )}
+          {b.sellerNote && (
+            <div className="rounded-lg bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-blue-700">
+              <span className="font-semibold">Note interne :</span> {b.sellerNote}
+            </div>
+          )}
         </div>
 
-        {/* Phone */}
-        {b.buyer?.phone && (
-          <a href={`tel:${b.buyer.phone}`} className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
-            <Phone className="w-3 h-3" /> {b.buyer.phone}
-          </a>
-        )}
+        {/* ── Footer ── */}
+        <div className="border-t border-border">
+          {/* Meta */}
+          <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground border-b border-border/50">
+            <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+            Demande reçue le {new Date(b.createdAt ?? b.scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+          </div>
 
-        {b.sellerNote && (
-          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
-            <span className="font-semibold">Note interne :</span> {b.sellerNote}
-          </p>
-        )}
-
-        {/* ── PENDING actions ── */}
-        {b.status === 'pending' && (
-          <div className="space-y-2 pt-1">
-            {isWithDriver && isDriverAssigning ? (
-              <div className="space-y-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
-                <p className="text-xs font-semibold text-indigo-800">Affecter un chauffeur</p>
-                <div className="space-y-1.5">
+          {/* PENDING actions */}
+          {b.status === 'pending' && (
+            <div className="px-4 py-3 space-y-2.5">
+              {isWithDriver && isDriverAssigning ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold">Affecter un chauffeur</p>
                   <select value={driverStaffPick} onChange={e => setDriverStaffPick(e.target.value)}
-                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent">
+                    className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-accent/30">
                     <option value="">— Sélectionner un chauffeur —</option>
                     {staffList.map((s: any) => (
                       <option key={s.id} value={s.id}>{s.user?.name ?? `Staff #${s.id}`} ({s.role})</option>
                     ))}
                   </select>
                   <input type="time" value={driverPickupTime} onChange={e => setDriverPickupTime(e.target.value)}
-                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
-                    placeholder="Heure de prise en charge" />
+                    className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background focus:outline-none focus:ring-2 focus:ring-accent/30" />
                   <textarea {...proseProps}
                     value={driverConfirmNote}
                     onChange={e => setDriverConfirmNote(e.target.value)}
                     onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setDriverConfirmNote(v); }}
                     placeholder={rentalInfo?.isDelivery ? "Note — précisez les frais de livraison…" : "Note au client (optionnel)…"}
                     rows={2}
-                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+                    className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/30" />
+                  <div className="flex gap-2">
+                    <Button size="sm" className="flex-1 text-xs" disabled={updating === b.id || !driverStaffPick}
+                      onClick={() => confirmWithDriver(b.id)}>
+                      {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                      Confirmer la réservation
+                    </Button>
+                    <Button size="sm" variant="outline" className="text-xs"
+                      onClick={() => { setDriverAssignId(null); setDriverStaffPick(''); setDriverPickupTime(''); setDriverConfirmNote(''); }}>
+                      Annuler
+                    </Button>
+                  </div>
                 </div>
+              ) : isWithDriver ? (
                 <div className="flex gap-2">
-                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id || !driverStaffPick}
-                    onClick={() => confirmWithDriver(b.id)}>
-                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-                    Confirmer la réservation
+                  <Button size="sm" className="flex-1 text-xs" disabled={updating === b.id}
+                    onClick={() => setDriverAssignId(b.id)}>
+                    <CheckCircle className="w-3 h-3 mr-1" /> Accepter & affecter chauffeur
                   </Button>
-                  <Button size="sm" variant="outline" className="h-8 text-xs"
-                    onClick={() => { setDriverAssignId(null); setDriverStaffPick(''); setDriverPickupTime(''); setDriverConfirmNote(''); }}>
-                    Annuler
+                  <Button size="sm" variant="outline"
+                    className="flex-1 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                    disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                    Refuser
                   </Button>
                 </div>
-              </div>
-            ) : isWithDriver ? (
-              <div className="flex gap-2">
-                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
-                  onClick={() => setDriverAssignId(b.id)}>
-                  <CheckCircle className="w-3 h-3 mr-1" /> Accepter & affecter chauffeur
-                </Button>
-                <Button size="sm" variant="outline"
-                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
-                  disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
-                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
-                  Refuser
-                </Button>
-              </div>
-            ) : confirmNoteId === b.id ? (
-              <div className="space-y-2">
-                <textarea {...proseProps}
-                  value={confirmNote}
-                  onChange={e => setConfirmNote(e.target.value)}
-                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
-                  placeholder={rentalInfo?.isDelivery ? "Note — précisez les frais de livraison si applicable…" : "Note de confirmation (optionnel)…"}
-                  rows={2}
-                  className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
-                <div className="flex gap-2">
-                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
-                    onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
-                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-                    Accepter la réservation
-                  </Button>
-                  <Button size="sm" variant="outline" className="h-8 text-xs"
-                    onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
-                  onClick={() => setConfirmNoteId(b.id)}>
-                  <CheckCircle className="w-3 h-3 mr-1" /> Accepter
-                </Button>
-                <Button size="sm" variant="outline"
-                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
-                  disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
-                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
-                  Refuser
-                </Button>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── CONFIRMED actions ── */}
-        {b.status === 'confirmed' && (
-          <div className="space-y-2 pt-1">
-            {isWithDriver && b.driverStaffId && (
-              b.driverStatus === 'en_route' ? (
-                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
-                  <span className="text-xs text-emerald-700 font-medium">🚗 Chauffeur en route — client notifié</span>
+              ) : confirmNoteId === b.id ? (
+                <div className="space-y-2">
+                  <textarea {...proseProps}
+                    value={confirmNote}
+                    onChange={e => setConfirmNote(e.target.value)}
+                    onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
+                    placeholder={rentalInfo?.isDelivery ? "Note — précisez les frais de livraison si applicable…" : "Note de confirmation (optionnel)…"}
+                    rows={2}
+                    className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background resize-none focus:outline-none focus:ring-2 focus:ring-accent/30" />
+                  <div className="flex gap-2">
+                    <Button size="sm" className="flex-1 text-xs" disabled={updating === b.id}
+                      onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
+                      {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                      Accepter la réservation
+                    </Button>
+                    <Button size="sm" variant="outline" className="text-xs"
+                      onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
+                  </div>
                 </div>
               ) : (
-                <Button size="sm"
-                  className="w-full h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-                  disabled={enRoutingId === b.id} onClick={() => markEnRoute(b.id)}>
-                  {enRoutingId === b.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : '🚗 '}
-                  Je pars chercher le client
-                </Button>
-              )
-            )}
-            <Button size="sm" variant="outline"
-              className="w-full h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
-              disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
-              {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
-              Marquer rendu
-            </Button>
-          </div>
-        )}
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1 text-xs" disabled={updating === b.id}
+                    onClick={() => setConfirmNoteId(b.id)}>
+                    <CheckCircle className="w-3 h-3 mr-1" /> Accepter
+                  </Button>
+                  <Button size="sm" variant="outline"
+                    className="flex-1 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                    disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                    Refuser
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* CONFIRMED actions */}
+          {b.status === 'confirmed' && (
+            <div className="px-4 py-3 space-y-2">
+              {isWithDriver && b.driverStaffId && (
+                b.driverStatus === 'en_route' ? (
+                  <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-700 font-medium">
+                    <Car className="w-3.5 h-3.5 shrink-0" /> Chauffeur en route — client notifié
+                  </div>
+                ) : (
+                  <Button size="sm"
+                    className="w-full text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                    disabled={enRoutingId === b.id} onClick={() => markEnRoute(b.id)}>
+                    {enRoutingId === b.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : <Car className="w-3.5 h-3.5 mr-1" />}
+                    Je pars chercher le client
+                  </Button>
+                )
+              )}
+              <Button size="sm" variant="outline"
+                className="w-full text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+                disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
+                {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                Marquer rendu
+              </Button>
+            </div>
+          )}
+        </div>
       </div>
     );
   };
@@ -11364,31 +11395,59 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
 
         {/* Rental booking details — structured display */}
         {isRental && rentalInfo ? (
-          <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2.5 space-y-1.5">
+          <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2.5 space-y-2">
             {rentalInfo.modeLine && (
-              <p className="text-xs font-medium text-indigo-800">{rentalInfo.modeLine}</p>
+              <div className="flex items-center gap-2">
+                {rentalInfo.modeLine.startsWith('👤') && <User className="w-3.5 h-3.5 text-indigo-500 shrink-0" />}
+                {rentalInfo.modeLine.startsWith('🏢') && <Building2 className="w-3.5 h-3.5 text-indigo-500 shrink-0" />}
+                {rentalInfo.modeLine.startsWith('🚚') && <Truck className="w-3.5 h-3.5 text-indigo-500 shrink-0" />}
+                <p className="text-xs font-medium text-indigo-800">{rentalInfo.modeLine.replace(/^\S+\s*/, '')}</p>
+              </div>
             )}
-            <div className="space-y-0.5">
-              {rentalInfo.startLine && <p className="text-xs text-indigo-700">{rentalInfo.startLine}</p>}
-              {rentalInfo.endLine   && <p className="text-xs text-indigo-700">{rentalInfo.endLine}</p>}
+            <div className="space-y-1">
+              {rentalInfo.startLine && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <p className="text-xs text-indigo-700">{rentalInfo.startLine.replace(/^\S+\s*/, '')}</p>
+                </div>
+              )}
+              {rentalInfo.endLine && (
+                <div className="flex items-center gap-2">
+                  <Calendar className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                  <p className="text-xs text-indigo-700">{rentalInfo.endLine.replace(/^\S+\s*/, '')}</p>
+                </div>
+              )}
             </div>
             {rentalInfo.priceLine && (
-              <p className="text-xs font-semibold text-indigo-900">{rentalInfo.priceLine}</p>
+              <div className="flex items-center gap-2">
+                <Banknote className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <p className="text-xs font-semibold text-indigo-900">{rentalInfo.priceLine.replace(/^\S+\s*/, '')}</p>
+              </div>
             )}
             {/* Confirmed driver + pickup time row */}
             {b.status === 'confirmed' && b.driver?.name && (
-              <div className="flex items-center gap-2 border-t border-indigo-100 pt-1.5 mt-1">
-                <span className="text-xs text-indigo-700">🧑‍✈️ Chauffeur : <strong>{b.driver.name}</strong></span>
-                {b.pickupTime && <span className="text-xs text-indigo-700">· ⏰ {b.pickupTime}</span>}
+              <div className="flex items-center gap-2 border-t border-indigo-100 pt-1.5 mt-0.5">
+                <User className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
+                <span className="text-xs text-indigo-700">Chauffeur : <strong>{b.driver.name}</strong></span>
+                {b.pickupTime && (
+                  <>
+                    <Clock className="w-3.5 h-3.5 text-indigo-400 shrink-0 ml-1" />
+                    <span className="text-xs text-indigo-700">{b.pickupTime}</span>
+                  </>
+                )}
               </div>
             )}
             {rentalInfo.isDelivery && rentalInfo.hasDeliveryFee && b.status === 'pending' && (
-              <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
-                ⚠️ Frais de livraison à confirmer — indiquez-les dans la note de confirmation.
-              </p>
+              <div className="flex items-start gap-1.5 text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
+                Frais de livraison à confirmer — indiquez-les dans la note de confirmation.
+              </div>
             )}
             {rentalInfo.msgLine && (
-              <p className="text-xs text-muted-foreground italic border-t border-indigo-100 pt-1.5 mt-1.5">"{rentalInfo.msgLine}"</p>
+              <div className="flex items-start gap-2 border-t border-indigo-100 pt-1.5 mt-0.5">
+                <MessageCircle className="w-3.5 h-3.5 text-indigo-300 shrink-0 mt-0.5" />
+                <p className="text-xs text-muted-foreground italic">"{rentalInfo.msgLine}"</p>
+              </div>
             )}
           </div>
         ) : (
