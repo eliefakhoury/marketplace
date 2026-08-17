@@ -360,6 +360,37 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
             <p>Désignez ici les véhicules de votre stock qui seront disponibles à la location. Définissez leur tarif journalier pour les afficher sur votre vitrine et les pré-remplir lors de la création d'une annonce de location.</p>
           </div>
 
+          {/* Rental fleet summary cards */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {(() => {
+              const fleetCount = rentalItems.length;
+              const purchaseValue = rentalItems.reduce((s, i) => s + (i.purchasePrice ?? 0), 0);
+              const dailyPotential = rentalItems.reduce((s, i) => s + (i.dailyRate ?? 0), 0);
+              const monthlyPotential = dailyPotential * 30;
+              return (
+                <>
+                  <div className="bg-card border border-border rounded-xl p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><KeyRound className="w-3 h-3" /> Flotte</p>
+                    <p className="text-lg font-bold mt-0.5">{fleetCount} véhicule{fleetCount !== 1 ? 's' : ''}</p>
+                  </div>
+                  <div className="bg-card border border-border rounded-xl p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Tag className="w-3 h-3" /> Valeur d'achat</p>
+                    <p className="text-lg font-bold mt-0.5">{purchaseValue > 0 ? fmtXof(purchaseValue) : '—'}</p>
+                  </div>
+                  <div className="bg-card border border-border rounded-xl p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Sparkles className="w-3 h-3" /> Potentiel / jour</p>
+                    <p className="text-lg font-bold mt-0.5 text-emerald-600">{dailyPotential > 0 ? fmtXof(dailyPotential) : '—'}</p>
+                  </div>
+                  <div className="bg-card border border-border rounded-xl p-3">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Sparkles className="w-3 h-3" /> Potentiel / mois</p>
+                    <p className="text-lg font-bold mt-0.5 text-emerald-600">{monthlyPotential > 0 ? fmtXof(monthlyPotential) : '—'}</p>
+                    {monthlyPotential > 0 && <p className="text-[10px] text-muted-foreground">si 100 % d'occupation</p>}
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+
           {/* Panel 1 — Rental fleet (vehicles with a daily rate) */}
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
@@ -430,7 +461,7 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                         </td>
                         <td className="px-2 py-2.5 text-right whitespace-nowrap">
                           {i.status === 'in_stock' && (
-                            <Link href={`/sell?stock=${i.id}&stockDealer=${dealerId}&listingType=rental`}
+                            <Link href={`/sell/formulaire?stock=${i.id}&stockDealer=${dealerId}&listingType=rental`}
                               className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline mr-3">
                               <ExternalLink className="w-3.5 h-3.5" /> Créer l'annonce
                             </Link>

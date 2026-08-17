@@ -1008,12 +1008,14 @@ export default function SellPage() {
   const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
   const token = localStorage.getItem('automoto_token') ?? '';
 
-  // ── Prefill from the dealer stock ledger (?stock=<id>&stockDealer=<dealerId>) ──
+  // ── Prefill from the dealer stock ledger (?stock=<id>&stockDealer=<dealerId>&listingType=rental?) ──
   const [stockSource, setStockSource] = useState<{ dealerId: number; stockId: number } | null>(null);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const sid = Number(params.get('stock'));
     const did = Number(params.get('stockDealer'));
+    // listingType=rental can be passed directly from the Location tab's "Créer l'annonce" button
+    const urlListingType = params.get('listingType') as 'sale' | 'rental' | 'both' | null;
     if (!Number.isInteger(sid) || sid <= 0 || !Number.isInteger(did) || did <= 0 || !token) return;
     (async () => {
       try {
@@ -1021,6 +1023,9 @@ export default function SellPage() {
         if (!res.ok) return;
         const item = await res.json();
         setStockSource({ dealerId: did, stockId: sid });
+        // A vehicle is treated as rental if the URL says so, if its purpose is rental,
+        // or if a daily rate has already been defined on it in the Location tab.
+        const isRental = urlListingType === 'rental' || item.purpose === 'rental' || item.dailyRate != null;
         setFormData(f => ({
           ...f,
           make: item.make ?? f.make,
@@ -1030,9 +1035,11 @@ export default function SellPage() {
           mileage: item.mileage != null ? String(item.mileage) : f.mileage,
           condition: item.condition ?? f.condition,
           vin: item.vin ?? f.vin,
-          listingType: item.purpose === 'rental' ? 'rental' : f.listingType,
-          price: item.purpose !== 'rental' && item.price != null ? String(item.price) : f.price,
-          dailyRate: item.purpose === 'rental' && item.dailyRate != null ? String(item.dailyRate) : f.dailyRate,
+          listingType: isRental ? 'rental' : f.listingType,
+          // Pre-fill sale price when it's a sale vehicle
+          price: !isRental && item.price != null ? String(item.price) : f.price,
+          // Pre-fill daily rate whenever one is set on the stock item
+          dailyRate: item.dailyRate != null ? String(item.dailyRate) : f.dailyRate,
         }));
         if (item.make) setExtraMakes(prev => prev.includes(item.make) ? prev : [...prev, item.make]);
         if (item.make && item.model) setExtraModels(prev => ({ ...prev, [item.make]: [...new Set([...(prev[item.make] ?? []), item.model])] }));
