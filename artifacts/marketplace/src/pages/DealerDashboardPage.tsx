@@ -4130,14 +4130,15 @@ const ROW_OPTIONS: { value: ListingsRows; label: string }[] = [
   { value: '2',   label: '2 lignes' },
 ];
 
-const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean }[] = [
-  { label: 'Home',          tab: 'annonces',  desc: 'Page d\'accueil de votre vitrine.',                  editSection: null, inlineEdit: true },
-  { label: 'Nos véhicules', tab: 'vehicules', desc: 'Catalogue complet avec filtres par marque et budget.', editSection: null, inlineEdit: true },
-  { label: 'À propos',      tab: 'apropos',   desc: 'Présentation de votre concession.',                  editSection: null, inlineEdit: true },
-  { label: 'Contact',  tab: 'contact',  desc: 'Coordonnées et formulaire de contact.',     editSection: null, inlineEdit: true },
-  { label: 'Avis',     tab: 'avis',     desc: 'Avis clients laissés sur votre vitrine.',   editSection: null, inlineEdit: true },
-  { label: 'Blog',     tab: 'blog',     desc: 'Articles publiés sur votre vitrine.',          editSection: null, inlineEdit: true },
-  { label: 'Guide',    tab: 'guide',    desc: 'Guides et conseils pour vos acheteurs.',       editSection: null, inlineEdit: true },
+const SYSTEM_PAGES: { label: string; tab: string; desc: string; editSection: Section | null; inlineEdit?: boolean; rentalOnly?: boolean }[] = [
+  { label: 'Home',               tab: 'annonces',  desc: 'Page d\'accueil de votre vitrine.',                              editSection: null, inlineEdit: true },
+  { label: 'Nos véhicules',      tab: 'vehicules', desc: 'Catalogue complet avec filtres par marque et budget.',           editSection: null, inlineEdit: true },
+  { label: 'Véhicules à louer',  tab: 'location',  desc: 'Catalogue de vos véhicules disponibles à la location.',         editSection: null, inlineEdit: true, rentalOnly: true },
+  { label: 'À propos',           tab: 'apropos',   desc: 'Présentation de votre concession.',                             editSection: null, inlineEdit: true },
+  { label: 'Contact',            tab: 'contact',   desc: 'Coordonnées et formulaire de contact.',                         editSection: null, inlineEdit: true },
+  { label: 'Avis',               tab: 'avis',      desc: 'Avis clients laissés sur votre vitrine.',                       editSection: null, inlineEdit: true },
+  { label: 'Blog',               tab: 'blog',      desc: 'Articles publiés sur votre vitrine.',                           editSection: null, inlineEdit: true },
+  { label: 'Guide',              tab: 'guide',     desc: 'Guides et conseils pour vos acheteurs.',                        editSection: null, inlineEdit: true },
 ];
 
 function slugify(s: string) {
@@ -6203,22 +6204,38 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
 
   // ── Page ordering ──────────────────────────────────────────────────────────
   const getDispOpts = () => { try { return dealer?.displayOptions ? JSON.parse(dealer.displayOptions) : {}; } catch { return {}; } };
+  const hasLocation = !!(dealer as any)?.hasLocation;
+  const effectiveSystemPages = SYSTEM_PAGES.filter(p => !p.rentalOnly || hasLocation);
   const savedSysOrder: string[] = (() => {
     try {
       const s = getDispOpts().systemPageOrder;
       if (Array.isArray(s) && s.length > 0) {
-        const knownTabs = SYSTEM_PAGES.map(p => p.tab);
+        const knownTabs = effectiveSystemPages.map(p => p.tab);
         const filtered  = s.filter((t: string) => knownTabs.includes(t));
         const missing   = knownTabs.filter(t => !filtered.includes(t));
         return [...filtered, ...missing];
       }
-      return SYSTEM_PAGES.map(p => p.tab);
-    } catch { return SYSTEM_PAGES.map(p => p.tab); }
+      return effectiveSystemPages.map(p => p.tab);
+    } catch { return effectiveSystemPages.map(p => p.tab); }
   })();
   const [sysOrder, setSysOrder] = useState<string[]>(savedSysOrder);
+
+  // When dealer data loads with hasLocation=true, ensure 'location' is in the order list
+  useEffect(() => {
+    if (hasLocation && !sysOrder.includes('location')) {
+      setSysOrder(prev => {
+        // Insert after 'vehicules' if possible, else append
+        const vIdx = prev.indexOf('vehicules');
+        const next = [...prev];
+        next.splice(vIdx >= 0 ? vIdx + 1 : next.length, 0, 'location');
+        return next;
+      });
+    }
+  }, [hasLocation]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const orderedSystemPages = (onlyTab
-    ? SYSTEM_PAGES.filter(p => p.tab === onlyTab)
-    : sysOrder.map(tab => SYSTEM_PAGES.find(p => p.tab === tab)!).filter(Boolean));
+    ? effectiveSystemPages.filter(p => p.tab === onlyTab)
+    : sysOrder.map(tab => effectiveSystemPages.find(p => p.tab === tab)!).filter(Boolean));
 
   const [customOrder, setCustomOrder] = useState<number[]>([]);
   useEffect(() => {
@@ -6463,6 +6480,19 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                       <Loader2 className="w-3 h-3 animate-spin" />Enregistrement…
                     </p>
                   )}
+                </div>
+              )}
+
+              {/* Véhicules à louer inline editor */}
+              {p.tab === 'location' && editingSystem === 'location' && (
+                <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
+                  <p className="text-sm font-medium">Mise en page — Véhicules à louer</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    Cet onglet affiche uniquement vos annonces de type <strong>Location</strong>.
+                    La mise en page (colonnes, lignes) est partagée avec <strong>Nos véhicules</strong> — modifiez-la depuis cet onglet.
+                    Les réglages H2, couleurs de section et blocs complémentaires ci-dessous s'appliquent spécifiquement à cet onglet.
+                  </p>
+                  <PageBottomSectionsEditor dealerId={dealerId} pageKey="location" displayOptions={dealer?.displayOptions} />
                 </div>
               )}
 
