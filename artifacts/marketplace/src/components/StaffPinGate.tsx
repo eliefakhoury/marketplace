@@ -235,6 +235,12 @@ function PinLockScreen({ dealerId, userName, onUnlock, onReset }: { dealerId: nu
       });
       onUnlock();
     } catch (err: any) {
+      if (err?.status === 404) {
+        // PIN was cleared server-side (e.g. admin reset) while this lock screen
+        // was open — switch to the setup screen instead of showing "wrong PIN".
+        onReset();
+        return;
+      }
       if (typeof err?.status === 'number' && err.status >= 400 && err.status < 500) {
         // Wrong PIN
         const newAttempts = attempts + 1;
