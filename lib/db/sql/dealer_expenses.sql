@@ -233,6 +233,9 @@ ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_amenities text;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_deposit integer;
 ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_min_days integer;
 
+-- Rental vehicle photos stored directly on the stock item (pre-fill listing images)
+ALTER TABLE dealer_stock ADD COLUMN IF NOT EXISTS rental_images text;
+
 -- Rental conditions on listings (mirrors stock fields, captured at listing creation)
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS with_driver text;
 ALTER TABLE listings ADD COLUMN IF NOT EXISTS rental_amenities text;

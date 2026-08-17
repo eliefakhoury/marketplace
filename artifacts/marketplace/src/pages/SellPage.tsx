@@ -1050,6 +1050,22 @@ export default function SellPage() {
           rentalDeposit: item.rentalDeposit != null ? String(item.rentalDeposit) : '',
           rentalMinDays: item.rentalMinDays != null ? String(item.rentalMinDays) : '',
         }));
+        // Pre-fill vehicle photos from stock's rental images
+        if (isRental) {
+          try {
+            const urls: string[] = item.rentalImages ? JSON.parse(item.rentalImages) : [];
+            if (urls.length > 0) {
+              setImages(urls.map((url: string, idx: number) => ({
+                id: `stock-${idx}`,
+                file: null as any,
+                previewUrl: url,
+                objectPath: url.replace('/api/storage/objects', ''),
+                status: 'done' as const,
+                progress: 100,
+              })));
+            }
+          } catch { /* prefill best-effort */ }
+        }
         if (item.make) setExtraMakes(prev => prev.includes(item.make) ? prev : [...prev, item.make]);
         if (item.make && item.model) setExtraModels(prev => ({ ...prev, [item.make]: [...new Set([...(prev[item.make] ?? []), item.model])] }));
         toast({ title: 'Formulaire pré-rempli depuis votre stock', description: [item.make, item.model, item.plate].filter(Boolean).join(' · ') });

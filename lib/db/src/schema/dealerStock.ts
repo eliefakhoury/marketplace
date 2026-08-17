@@ -34,6 +34,8 @@ export const dealerStockTable = pgTable("dealer_stock", {
   rentalDeposit: integer("rental_deposit"),
   /** Minimum rental duration in days */
   rentalMinDays: integer("rental_min_days"),
+  /** JSON-encoded string[] of vehicle photo URLs for the rental fleet */
+  rentalImages: text("rental_images"),
   note:      text("note"),
   /** dealer | client — 'client' = dépôt-vente (vehicle held on behalf of a client) */
   ownership: text("ownership").notNull().default("dealer"),

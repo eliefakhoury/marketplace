@@ -4823,6 +4823,14 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
       out.rentalMinDays = rmd;
     }
   }
+  if (body.rentalImages !== undefined) {
+    if (body.rentalImages === null || (Array.isArray(body.rentalImages) && (body.rentalImages as unknown[]).length === 0)) {
+      out.rentalImages = null;
+    } else if (Array.isArray(body.rentalImages)) {
+      const clean = (body.rentalImages as unknown[]).filter((u): u is string => typeof u === "string" && u.startsWith("/api/storage/")).slice(0, 20);
+      out.rentalImages = clean.length ? JSON.stringify(clean) : null;
+    }
+  }
   return out;
 }
 
