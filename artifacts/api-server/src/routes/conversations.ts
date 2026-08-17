@@ -195,6 +195,15 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
       : Promise.resolve([] as { blockerId: number }[]),
   ]);
 
+  // Dealership identities for dealer-listing conversations — the buyer chats
+  // with the DEALERSHIP (name + logo), never the owner's personal profile.
+  const dealerIds = [...new Set(listingRows.map(l => l.dealerId).filter((d): d is number => d != null))];
+  const dealerRows = dealerIds.length
+    ? await db.select({ id: dealersTable.id, name: dealersTable.name, logoUrl: dealersTable.logoUrl })
+        .from(dealersTable).where(inArray(dealersTable.id, dealerIds))
+    : [];
+  const dealerMap = new Map(dealerRows.map(d => [d.id, d]));
+
   // Build O(1) lookup maps
   const listingMap  = new Map(listingRows.map(l => [l.id, l]));
   const userMap     = new Map(userRows.map(u => [u.id, u]));
@@ -207,18 +216,28 @@ router.get("/conversations", requireAuth, async (req, res): Promise<void> => {
   const blockedByMeSet   = new Set(blocksByMe.map(b => b.blockedId));
   const blockedAgainstSet = new Set(blocksAgainstMe.map(b => b.blockerId));
 
-  // Assemble in O(N) — no further DB calls
-  const enriched = convs.map(conv => {
+  // Assemble in O(N) — no further DB calls.
+  // Segregation rule: conversations about DEALER listings belong to the dealer
+  // portal on the seller side — they are excluded from the seller's personal
+  // inbox entirely. Buyers keep them, but chat with the dealership identity.
+  const enriched = convs.flatMap(conv => {
+    const listing = listingMap.get(conv.listingId) ?? null;
+    const isDealerConv = listing?.dealerId != null;
+    if (isDealerConv && conv.sellerId === user.id) return []; // portal-only for the dealership side
     const otherUserId = conv.buyerId === user.id ? conv.sellerId : conv.buyerId;
-    return {
+    const dealer = isDealerConv ? dealerMap.get(listing!.dealerId!) ?? null : null;
+    const otherUser = (isDealerConv && conv.buyerId === user.id && dealer)
+      ? { id: otherUserId, name: dealer.name, avatarUrl: dealer.logoUrl, createdAt: null, isDealer: true, dealerId: dealer.id }
+      : (otherUserId != null ? (userMap.get(otherUserId) ?? null) : null);
+    return [{
       ...conv,
-      listing:         listingMap.get(conv.listingId) ?? null,
-      otherUser:       otherUserId != null ? (userMap.get(otherUserId) ?? null) : null,
+      listing,
+      otherUser,
       lastMessage:     lastMsgMap.get(conv.id) ?? null,
       unreadCount:     unreadMap.get(conv.id) ?? 0,
       isBlockedByMe:   otherUserId != null && blockedByMeSet.has(otherUserId),
       isBlockedByThem: otherUserId != null && blockedAgainstSet.has(otherUserId),
-    };
+    }];
   });
 
   res.json(enriched);

@@ -94,8 +94,11 @@ export default function Navbar() {
   const isDealer = !!(myDealer as any)?.id && (myDealer as any)?.status === 'approved';
   const { data: adminStats } = useAdminGetStats({ query: { enabled: user?.role === 'admin', refetchInterval: 60000 } as any });
   const adminPendingCount: number = (adminStats as any)?.pendingListings ?? 0;
-  // Only personal conversations (no dealerId on the listing) count toward the badge and Messages section
-  const personalConvs = (conversations as any[]).filter((c: any) => !c.listing?.dealerId);
+  // Dealer conversations are excluded from the badge only for the SELLER side
+  // (the dealer portal has its own badge). Buyers' dealer messages must count.
+  const personalConvs = (conversations as any[]).filter(
+    (c: any) => !(c.listing?.dealerId && c.sellerId === user?.id),
+  );
   const unreadCount = personalConvs.reduce((sum: number, c: any) => sum + (c.unreadCount ?? 0), 0);
   const unreadNotifCount = (notifications as any[]).filter((n: any) => !n.read).length;
 
