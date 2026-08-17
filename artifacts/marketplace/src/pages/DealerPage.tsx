@@ -1964,7 +1964,7 @@ export default function DealerPage() {
   );
   const _sysTabs: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
     { id: 'annonces',  label: t('Home'),                  icon: Car,        count: liveCount },
-    { id: 'vehicules', label: t('Nos véhicules'),          icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
+    { id: 'vehicules', label: t('Véhicules à vendre'),      icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
     ...(d?.hasLocation
       ? [{ id: 'location', label: louerTitle, icon: KeyRound,   count: _rentalListings.length > 0 ? _rentalListings.length : undefined }]
       : []),
@@ -2359,7 +2359,7 @@ export default function DealerPage() {
   const _tabSeo  = _pageSeo[tab] ?? {};
   const _tabFallbacks: Record<string, string> = {
     annonces:  `${d.name}${d.city ? ` — Concessionnaire automobile à ${d.city}` : ' — Concessionnaire automobile'}`,
-    vehicules: `Nos véhicules — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
+    vehicules: `Véhicules à vendre — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
     apropos:   `À propos — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
     contact:   `Contact — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
     avis:      `Avis clients — ${d.name}${d.city ? ` à ${d.city}` : ''}`,
@@ -3630,11 +3630,11 @@ export default function DealerPage() {
           </>
         )}
 
-        {/* Nos véhicules — full catalogue with filters */}
+        {/* Véhicules à vendre — sale listings only, always */}
         {tab === 'vehicules' && (
           <DealerVehiclesTab
             d={d} dealerId={dealerId} listings={listings} listingsLoading={listingsLoading} listingsError={listingsError}
-            vehiculeShowBy={vehiculeShowBy} vehiculeShowTag={vehiculeShowTag} vehiculeTypeFilter={vehiculeTypeFilter}
+            vehiculeShowBy={vehiculeShowBy} vehiculeShowTag={vehiculeShowTag} vehiculeTypeFilter="sale"
             vehSearch={vehSearch} vehMake={vehMake} vehType={vehType} vehEngine={vehEngine}
             vehGearbox={vehGearbox} vehCondition={vehCondition} vehYear={vehYear}
             vehMinPrice={vehMinPrice} vehMaxPrice={vehMaxPrice} vehMaxKm={vehMaxKm}
