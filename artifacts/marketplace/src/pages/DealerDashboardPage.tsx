@@ -12080,6 +12080,32 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
     listingType: listing?.listingType ?? 'sale', dailyRate: listing?.dailyRate != null ? String(listing.dailyRate) : '',
   });
   const set = (k: string, v: string) => setForm(f => ({ ...f, [k]: v }));
+
+  // ── Stock picker (create mode only) ──────────────────────────────────────
+  const [linkedStockId, setLinkedStockId] = useState<number | null>(null);
+  const { data: stockItems = [] } = useQuery<any[]>({
+    queryKey: ['deposit-stock-available', dealerId],
+    queryFn: async () => customFetch(`/api/dealers/${dealerId}/stock?status=in_stock`) as Promise<any[]>,
+    enabled: !isEdit,
+    staleTime: 30_000,
+  });
+  const applyStock = (item: any) => {
+    setLinkedStockId(item.id);
+    const make  = item.make  ?? '';
+    const model = item.model ?? '';
+    const year  = item.year  != null ? String(item.year)  : '';
+    setForm(f => ({
+      ...f, make, model, year,
+      mileage:   item.mileage   != null ? String(item.mileage)   : f.mileage,
+      price:     item.price     != null ? String(item.price)      : f.price,
+      color:     item.color     || f.color,
+      condition: item.condition || f.condition,
+      vin:       item.vin       || f.vin,
+      // Auto-generate title only when the field is still empty
+      title: f.title || [make, model, year].filter(Boolean).join(' '),
+    }));
+  };
+
   const [features, setFeatures] = useState<string[]>(listing?.features ?? []);
   const [paymentMethods, setPaymentMethods] = useState<string[]>(listing ? (listing.paymentMethods ?? []) : ['cash']);
   const [storefrontTag, setStorefrontTag] = useState(listing?.storefrontTag ?? '');
@@ -12141,7 +12167,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
     }
     setSubmitting(true);
     try {
-      await customFetch(isEdit ? `/api/dealers/${dealerId}/listings/${listing.id}` : `/api/dealers/${dealerId}/listings`, {
+      const saved: any = await customFetch(isEdit ? `/api/dealers/${dealerId}/listings/${listing.id}` : `/api/dealers/${dealerId}/listings`, {
         method: isEdit ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -12166,6 +12192,16 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
           } : {}),
         }),
       });
+      // Auto-link the stock row to the new listing so it appears as "En annonce"
+      if (!isEdit && linkedStockId && saved?.id) {
+        try {
+          await customFetch(`/api/dealers/${dealerId}/stock/${linkedStockId}/link`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ listingId: saved.id }),
+          });
+        } catch { /* non-blocking */ }
+      }
       toast(isEdit
         ? { title: 'Annonce mise à jour ✓' }
         : saleMode === 'auction'
@@ -12192,6 +12228,31 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
           <button onClick={onClose} className="text-muted-foreground hover:text-foreground transition-colors"><X className="w-5 h-5" /></button>
         </div>
         <div className="p-5 space-y-4">
+          {/* ── Stock picker (create mode only) ── */}
+          {!isEdit && stockItems.length > 0 && (
+            <div className="rounded-xl border border-accent/40 bg-accent/5 p-3 space-y-2">
+              <p className="text-xs font-semibold text-accent">Pré-remplir depuis votre stock</p>
+              <select
+                className="w-full text-sm px-3 py-2 rounded-lg border border-border bg-background focus:outline-none focus:ring-2 focus:ring-accent/40"
+                value={linkedStockId ?? ''}
+                onChange={e => {
+                  const id = parseInt(e.target.value, 10);
+                  const item = stockItems.find((s: any) => s.id === id);
+                  if (item) applyStock(item);
+                  else setLinkedStockId(null);
+                }}
+              >
+                <option value="">— Sélectionner un véhicule du stock —</option>
+                {stockItems.map((s: any) => (
+                  <option key={s.id} value={s.id}>
+                    {[s.make, s.model, s.year].filter(Boolean).join(' ')}{s.plate ? ` · ${s.plate}` : ''}
+                    {s.mileage != null ? ` · ${s.mileage.toLocaleString('fr-FR')} km` : ''}
+                  </option>
+                ))}
+              </select>
+              {linkedStockId && <p className="text-[11px] text-muted-foreground">Informations pré-remplies — modifiez si besoin avant de publier.</p>}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="sm:col-span-2">
               <label className="text-xs font-medium text-muted-foreground">Titre *</label>
