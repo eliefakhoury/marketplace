@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, or, desc, and } from "drizzle-orm";
+import { eq, or, desc, and, ne } from "drizzle-orm";
 import { db, bookingsTable, listingsTable, usersTable, dealersTable, dealerStaffTable, dealerBlockedSlotsTable } from "@workspace/db";
 import { requireAuth, AuthenticatedRequest } from "../middlewares/auth";
 import { createNotification } from "../lib/notifications";
@@ -454,6 +454,30 @@ router.get("/bookings/:id/ics", requireAuth, async (req, res): Promise<void> => 
   res.setHeader("Content-Type", "text/calendar; charset=utf-8");
   res.setHeader("Content-Disposition", `attachment; filename="rendez-vous-${booking.id}.ics"`);
   res.send(ics);
+});
+
+// GET /bookings/rental-unavailable?listingId=X — public; returns blocked date ranges from confirmed/pending rental bookings
+router.get("/bookings/rental-unavailable", async (req, res): Promise<void> => {
+  const listingId = Number(req.query.listingId);
+  if (!listingId) { res.status(400).json({ error: "listingId required" }); return; }
+
+  const rows = await db
+    .select({ scheduledAt: bookingsTable.scheduledAt, note: bookingsTable.note })
+    .from(bookingsTable)
+    .where(and(eq(bookingsTable.listingId, listingId), ne(bookingsTable.status, "cancelled")));
+
+  const ranges = rows
+    .filter(r => r.note?.startsWith("📋 Demande de location"))
+    .map(r => {
+      const start = r.scheduledAt.toISOString().slice(0, 10);
+      const match = r.note?.match(/\((\d+) jour/);
+      const days  = match ? parseInt(match[1]) : 1;
+      const endDt = new Date(start + "T12:00:00");
+      endDt.setDate(endDt.getDate() + days);
+      return { start, end: endDt.toISOString().slice(0, 10) };
+    });
+
+  res.json(ranges);
 });
 
 export default router;

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X, KeyRound, Car, Loader2,
   ChevronLeft, ChevronRight,
@@ -63,10 +63,29 @@ export default function RentalBookingModal({
   const [mode,     setMode]     = useState<ModeOpt>('pickup');
   const [addr,     setAddr]     = useState('');
   const [branchId, setBranchId] = useState(branches.length === 1 ? branches[0].id : '');
-  const [start,     setStart]     = useState('');
-  const [startTime, setStartTime] = useState('08:00');
-  const [days,      setDays]      = useState(minDays);
-  const [calMonth,  setCalMonth]  = useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [start,        setStart]        = useState('');
+  const [startTime,    setStartTime]    = useState('08:00');
+  const [days,         setDays]         = useState(minDays);
+  const [calMonth,     setCalMonth]     = useState(() => { const d = new Date(); d.setDate(1); return d; });
+  const [unavailDates, setUnavailDates] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!listing.id) return;
+    customFetch(`/api/bookings/rental-unavailable?listingId=${listing.id}`)
+      .then((ranges: any) => {
+        const blocked = new Set<string>();
+        for (const { start: s, end: e } of ranges as { start: string; end: string }[]) {
+          const cur = new Date(s + 'T12:00:00');
+          const endD = new Date(e + 'T12:00:00');
+          while (cur <= endD) {
+            blocked.add(cur.toISOString().slice(0, 10));
+            cur.setDate(cur.getDate() + 1);
+          }
+        }
+        setUnavailDates(blocked);
+      })
+      .catch(() => { /* silent — no availability data means all dates selectable */ });
+  }, [listing.id]);
   const [note,     setNote]     = useState('');
   const [saving,   setSaving]   = useState(false);
 
@@ -306,17 +325,22 @@ export default function RentalBookingModal({
                   {Array.from({ length: dim }).map((_, i) => {
                     const n = i + 1;
                     const ds = `${yr}-${String(mo + 1).padStart(2, '0')}-${String(n).padStart(2, '0')}`;
-                    const past   = ds < today;
-                    const sel    = ds === start;
-                    const inRng  = start && end && ds > start && ds < end;
+                    const past    = ds < today;
+                    const booked  = unavailDates.has(ds);
+                    const blocked = past || booked;
+                    const sel     = ds === start;
+                    const inRng   = start && end && ds > start && ds < end;
                     return (
-                      <button key={n} type="button" disabled={past}
+                      <button key={n} type="button" disabled={blocked}
                         onClick={() => setStart(ds)}
+                        title={booked ? 'Véhicule déjà réservé ce jour' : undefined}
                         className={[
-                          'w-full aspect-square rounded-lg text-xs flex items-center justify-center transition-colors',
-                          past  ? 'text-muted-foreground/30 cursor-not-allowed' : 'hover:bg-muted cursor-pointer',
-                          sel   ? 'font-bold text-white'   : '',
-                          inRng ? 'bg-muted/60' : '',
+                          'w-full aspect-square rounded-lg text-xs flex items-center justify-center transition-colors relative',
+                          blocked ? 'cursor-not-allowed' : 'hover:bg-muted cursor-pointer',
+                          past    ? 'text-muted-foreground/30' : '',
+                          booked  ? 'text-muted-foreground/40 line-through' : '',
+                          sel     ? 'font-bold text-white' : '',
+                          inRng   ? 'bg-muted/60' : '',
                         ].join(' ')}
                         style={sel ? { backgroundColor: ctaBg } : {}}>
                         {n}

@@ -28,9 +28,10 @@ import {
   ChevronDown, ChevronUp, CheckCheck, Ban, MessageSquare, FileText, Shield, ShieldCheck, ScanFace, CreditCard, Upload,
   Newspaper, BookOpen, LayoutDashboard, Bell, MessageCircle, Share2, PhoneCall, FolderPlus, Folder, FolderOpen, ArrowUp,
   Gift, Copy, Users, Pause, CheckSquare, Square, Check,
+  KeyRound, Calendar, Banknote, Truck, Phone,
 } from 'lucide-react';
 
-type Tab = 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
+type Tab = 'annonces' | 'encheres' | 'favoris' | 'offres' | 'parametres' | 'documentation' | 'rendez-vous' | 'locations' | 'paiements' | 'conciergerie' | 'alertes' | 'notifications' | 'messages';
 
 // ── MesPaiements ─────────────────────────────────────────────────────────────
 function MesPaiements() {
@@ -3934,13 +3935,15 @@ function MesRendezVous() {
     }
   };
 
+  const regularBookings = bookings.filter((b: any) => !b.note?.startsWith('📋 Demande de location'));
+
   if (loading) return (
     <div className="flex justify-center py-12">
       <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
     </div>
   );
 
-  if (!bookings.length) return (
+  if (!regularBookings.length) return (
     <div className="py-16 text-center space-y-3">
       <CalendarCheck className="w-10 h-10 mx-auto text-muted-foreground/40" />
       <p className="font-semibold text-foreground">Aucun rendez-vous</p>
@@ -3956,8 +3959,8 @@ function MesRendezVous() {
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground mb-2">{bookings.length} rendez-vous</p>
-      {bookings.map((b: any) => {
+      <p className="text-sm text-muted-foreground mb-2">{regularBookings.length} rendez-vous</p>
+      {regularBookings.map((b: any) => {
         const isSeller = b.role === 'seller';
         const dt = new Date(b.scheduledAt);
         const dateStr = dt.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -4055,6 +4058,180 @@ function MesRendezVous() {
   );
 }
 
+
+// ── Tab: Mes Locations ────────────────────────────────────────────────────────
+function parseRentalNoteClient(note?: string) {
+  if (!note?.startsWith('📋 Demande de location')) return null;
+  const lines    = note.split('\n');
+  const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+  const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
+  const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
+  const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
+  const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
+  return { modeLine, startLine, endLine, priceLine, msgLine };
+}
+
+function MesLocations() {
+  const { toast }                                        = useToast();
+  const [bookings, setBookings]                          = React.useState<any[]>([]);
+  const [loading, setLoading]                            = React.useState(true);
+  const [updating, setUpdating]                          = React.useState<number | null>(null);
+
+  React.useEffect(() => {
+    customFetch('/api/bookings/my')
+      .then((data: any) =>
+        setBookings((data as any[]).filter((b: any) => b.note?.startsWith('📋 Demande de location')))
+      )
+      .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les locations.', variant: 'destructive' }))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const cancelBooking = async (id: number) => {
+    setUpdating(id);
+    try {
+      await customFetch(`/api/bookings/${id}`, { method: 'PATCH', body: JSON.stringify({ status: 'cancelled' }) });
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: 'cancelled' } : b));
+      toast({ title: 'Demande annulée' });
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally {
+      setUpdating(null);
+    }
+  };
+
+  const statusBadge = (status: string) => {
+    if (status === 'confirmed') return <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmée</span>;
+    if (status === 'cancelled') return <span className="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">Annulée</span>;
+    return <span className="text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
+  };
+
+  if (loading) return (
+    <div className="flex justify-center py-12">
+      <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+
+  if (!bookings.length) return (
+    <div className="py-16 text-center space-y-3">
+      <KeyRound className="w-10 h-10 mx-auto text-muted-foreground/40" />
+      <p className="font-semibold text-foreground">Aucune réservation de location</p>
+      <p className="text-sm text-muted-foreground">Vos demandes de location en ligne apparaîtront ici.</p>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">{bookings.length} réservation{bookings.length > 1 ? 's' : ''}</p>
+      {bookings.map((b: any) => {
+        const info = parseRentalNoteClient(b.note);
+        const vehicleName = b.listing?.title ?? `Annonce #${b.listingId}`;
+        return (
+          <div key={b.id} className="bg-card border border-border rounded-2xl overflow-hidden">
+
+            {/* Header band */}
+            <div className="flex items-center justify-between gap-3 px-4 py-3 bg-muted/40 border-b border-border">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <KeyRound className="w-4 h-4 text-indigo-500 shrink-0" />
+                <div className="min-w-0">
+                  <p className="font-semibold text-sm truncate">{vehicleName}</p>
+                  {b.seller?.name && (
+                    <p className="text-xs text-muted-foreground mt-0.5">Loueur : {b.seller.name}</p>
+                  )}
+                </div>
+              </div>
+              {statusBadge(b.status)}
+            </div>
+
+            {/* Detail rows */}
+            <div className="px-4 py-3.5 space-y-2.5">
+              {info?.modeLine && (
+                <div className="flex items-center gap-3 text-sm">
+                  {info.modeLine.startsWith('👤') && <User className="w-4 h-4 text-muted-foreground shrink-0" />}
+                  {info.modeLine.startsWith('🏢') && <Building2 className="w-4 h-4 text-muted-foreground shrink-0" />}
+                  {info.modeLine.startsWith('🚚') && <Truck className="w-4 h-4 text-muted-foreground shrink-0" />}
+                  <span className="font-medium">{info.modeLine.replace(/^\S+\s*/, '')}</span>
+                </div>
+              )}
+              {info?.startLine && (
+                <div className="flex items-center gap-3 text-sm">
+                  <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span>{info.startLine.replace(/^\S+\s*/, '')}</span>
+                </div>
+              )}
+              {info?.endLine && (
+                <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                  <Calendar className="w-4 h-4 shrink-0 opacity-0" />
+                  <span>{info.endLine.replace(/^\S+\s*/, '')}</span>
+                </div>
+              )}
+              {info?.priceLine && (
+                <div className="flex items-center gap-3 text-sm">
+                  <Banknote className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span className="font-semibold">{info.priceLine.replace(/^\S+\s*/, '')}</span>
+                </div>
+              )}
+              {b.status === 'confirmed' && b.driver?.name && (
+                <div className="flex items-center gap-3 text-sm">
+                  <User className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <span>Chauffeur : <strong>{b.driver.name}</strong></span>
+                  {b.pickupTime && (
+                    <>
+                      <Clock className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span className="text-muted-foreground">{b.pickupTime}</span>
+                    </>
+                  )}
+                </div>
+              )}
+              {b.status === 'confirmed' && b.seller?.phone && (
+                <a href={`tel:${b.seller.phone}`} className="flex items-center gap-3 text-sm text-primary hover:underline">
+                  <Phone className="w-4 h-4 shrink-0" />
+                  {b.seller.phone}
+                </a>
+              )}
+              {info?.msgLine && (
+                <div className="flex items-start gap-3 pt-1 border-t border-border/60 text-sm text-muted-foreground italic">
+                  <MessageCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>"{info.msgLine}"</span>
+                </div>
+              )}
+              {b.sellerNote && (
+                <div className="rounded-lg bg-blue-50 border border-blue-100 px-3 py-2 text-xs text-blue-700">
+                  <span className="font-semibold">Note du loueur :</span> {b.sellerNote}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-border">
+              <div className="flex items-center gap-2 px-4 py-2 text-xs text-muted-foreground border-b border-border/50">
+                <CalendarCheck className="w-3.5 h-3.5 shrink-0" />
+                Demande envoyée le {new Date(b.createdAt ?? b.scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}
+              </div>
+              {b.status === 'pending' && (
+                <div className="px-4 py-3">
+                  <Button size="sm" variant="outline"
+                    className="w-full text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                    disabled={updating === b.id}
+                    onClick={() => cancelBooking(b.id)}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                    Annuler la demande
+                  </Button>
+                </div>
+              )}
+              {b.status === 'confirmed' && (
+                <div className="px-4 py-3">
+                  <p className="rounded-lg bg-emerald-50 border border-emerald-100 px-3 py-2 text-xs text-emerald-700 font-medium text-center">
+                    ✓ Réservation confirmée — le loueur vous contactera pour les détails.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 // ── MesConciergerie ──────────────────────────────────────────────────────────
 function MesConciergerie() {
@@ -4592,6 +4769,7 @@ export default function AccountPage() {
     { key: 'paiements',     label: 'Paiements',               icon: CreditCard },
     { key: 'documentation', label: 'Documentation',           icon: FileText },
     { key: 'rendez-vous',   label: 'Rendez-vous',             icon: CalendarCheck },
+    { key: 'locations',     label: 'Mes locations',           icon: KeyRound },
     { key: 'conciergerie',  label: 'Conciergerie',            icon: Shield },
     { key: 'alertes',       label: 'Mes alertes',             icon: Bell },
     { key: 'notifications', label: 'Notifications',            icon: Bell },
@@ -4677,6 +4855,7 @@ export default function AccountPage() {
           {activeTab === 'parametres'    && <Parametres />}
           {activeTab === 'documentation' && <Documentation />}
           {activeTab === 'rendez-vous'   && <MesRendezVous />}
+          {activeTab === 'locations'     && <MesLocations />}
           {activeTab === 'conciergerie'  && <MesConciergerie />}
           {activeTab === 'alertes'       && <MesAlertes />}
           {activeTab === 'notifications' && <MesNotifications />}
