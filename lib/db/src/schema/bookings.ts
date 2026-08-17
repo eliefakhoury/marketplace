@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp, index } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, text, timestamp, date, index } from "drizzle-orm/pg-core";
 import { listingsTable } from "./listings";
 import { usersTable } from "./users";
 import { dealersTable } from "./dealers";
@@ -17,6 +17,10 @@ export const bookingsTable = pgTable("bookings", {
   driverStaffId: integer("driver_staff_id"), // dealer_staff.id of the assigned driver (rental-with-driver only)
   pickupTime:    text("pickup_time"),         // e.g. "08:30" — pickup time confirmed by dealer
   driverStatus:  text("driver_status"),       // null | 'en_route'
+  bookingKind:   text("booking_kind").notNull().default("visit"), // 'visit' | 'rental'
+  rentalDays:    integer("rental_days"),      // rental only — number of days requested
+  rentalMode:    text("rental_mode"),         // rental only — 'driver' | 'pickup' | 'delivery'
+  rentalEndDate: date("rental_end_date"),     // rental only — scheduled_at date + rental_days
   createdAt:     timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   index("idx_bookings_buyer_id").on(t.buyerId),

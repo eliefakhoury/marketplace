@@ -3935,7 +3935,7 @@ function MesRendezVous() {
     }
   };
 
-  const regularBookings = bookings.filter((b: any) => !b.note?.startsWith('📋 Demande de location'));
+  const regularBookings = bookings.filter((b: any) => b.bookingKind !== 'rental' && !b.note?.startsWith('📋 Demande de location'));
 
   if (loading) return (
     <div className="flex justify-center py-12">
@@ -4060,15 +4060,29 @@ function MesRendezVous() {
 
 
 // ── Tab: Mes Locations ────────────────────────────────────────────────────────
-function parseRentalNoteClient(note?: string) {
-  if (!note?.startsWith('📋 Demande de location')) return null;
-  const lines    = note.split('\n');
-  const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
-  const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
-  const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
-  const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
-  const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
-  return { modeLine, startLine, endLine, priceLine, msgLine };
+function parseRentalNoteClient(b: any) {
+  const note: string | undefined = b?.note;
+  if (note?.startsWith('📋 Demande de location')) {
+    const lines    = note.split('\n');
+    const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+    const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
+    const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
+    const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
+    const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
+    return { modeLine, startLine, endLine, priceLine, msgLine };
+  }
+  if (b?.bookingKind === 'rental') {
+    const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+    const modeLine = b.rentalMode === 'driver' ? '👤 Avec chauffeur'
+      : b.rentalMode === 'delivery' ? '🚚 Livraison'
+      : '🏢 Retrait sur place';
+    const startLine = b.scheduledAt ? `📅 Début : ${fmt(new Date(b.scheduledAt))}` : '';
+    const endLine = b.rentalEndDate
+      ? `📅 Fin : ${fmt(new Date(b.rentalEndDate + 'T12:00'))}${b.rentalDays ? ` (${b.rentalDays} jour${b.rentalDays > 1 ? 's' : ''})` : ''}`
+      : '';
+    return { modeLine, startLine, endLine, priceLine: '', msgLine: '' };
+  }
+  return null;
 }
 
 function MesLocations() {
@@ -4080,7 +4094,7 @@ function MesLocations() {
   React.useEffect(() => {
     customFetch('/api/bookings/my')
       .then((data: any) =>
-        setBookings((data as any[]).filter((b: any) => b.note?.startsWith('📋 Demande de location')))
+        setBookings((data as any[]).filter((b: any) => b.bookingKind === 'rental' || b.note?.startsWith('📋 Demande de location')))
       )
       .catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les locations.', variant: 'destructive' }))
       .finally(() => setLoading(false));
@@ -4123,7 +4137,7 @@ function MesLocations() {
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">{bookings.length} réservation{bookings.length > 1 ? 's' : ''}</p>
       {bookings.map((b: any) => {
-        const info = parseRentalNoteClient(b.note);
+        const info = parseRentalNoteClient(b);
         const vehicleName = b.listing?.title ?? `Annonce #${b.listingId}`;
         return (
           <div key={b.id} className="bg-card border border-border rounded-2xl overflow-hidden">

@@ -26,15 +26,37 @@ function isWithinOpeningHours(openingHoursJson: string | null | undefined, dt: D
 // POST /bookings — buyer creates a booking (either listing-level or dealer-level)
 router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
   const buyer = (req as AuthenticatedRequest).user;
-  const { listingId, dealerId, scheduledAt, note } = req.body as {
+  const { listingId, dealerId, scheduledAt, note, bookingKind, rentalDays, rentalMode, rentalEndDate: clientEndDate } = req.body as {
     listingId?: number;
     dealerId?: number;
     scheduledAt: string;
     note?: string;
+    bookingKind?: string;   // 'visit' (default) | 'rental'
+    rentalDays?: number;    // rental only
+    rentalMode?: string;    // rental only — 'driver' | 'pickup' | 'delivery'
+    rentalEndDate?: string; // rental only — client-local calendar date YYYY-MM-DD
   };
 
   if (!scheduledAt) { res.status(400).json({ error: "scheduledAt is required" }); return; }
   if (!listingId && !dealerId) { res.status(400).json({ error: "listingId or dealerId is required" }); return; }
+  if (bookingKind !== undefined && bookingKind !== 'visit' && bookingKind !== 'rental') {
+    res.status(400).json({ error: "bookingKind must be 'visit' or 'rental'" }); return;
+  }
+  if (bookingKind !== 'rental' && (rentalDays !== undefined || rentalMode !== undefined || clientEndDate !== undefined)) {
+    res.status(400).json({ error: "rentalDays/rentalMode/rentalEndDate are only valid with bookingKind 'rental'" }); return;
+  }
+  if (bookingKind === 'rental') {
+    if (!Number.isInteger(rentalDays) || rentalDays! < 1 || rentalDays! > 365) {
+      res.status(400).json({ error: "rentalDays must be an integer between 1 and 365" }); return;
+    }
+    if (!rentalMode || !['driver', 'pickup', 'delivery'].includes(rentalMode)) {
+      res.status(400).json({ error: "rentalMode must be 'driver', 'pickup' or 'delivery'" }); return;
+    }
+    if (clientEndDate !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(clientEndDate)) {
+      res.status(400).json({ error: "rentalEndDate must be YYYY-MM-DD" }); return;
+    }
+    if (!listingId) { res.status(400).json({ error: "listingId is required for rental bookings" }); return; }
+  }
 
   let sellerId: number;
 
@@ -42,6 +64,9 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
     const listing = await db.query.listingsTable.findFirst({ where: eq(listingsTable.id, listingId) });
     if (!listing) { res.status(404).json({ error: "Listing not found" }); return; }
     if (listing.userId === buyer.id) { res.status(400).json({ error: "Cannot book your own listing" }); return; }
+    if (bookingKind === 'rental' && listing.listingType !== 'rental' && listing.listingType !== 'both') {
+      res.status(400).json({ error: "This listing is not available for rental" }); return;
+    }
     sellerId = listing.userId;
   } else {
     const dealer = await db.query.dealersTable.findFirst({ where: eq(dealersTable.id, dealerId!) });
@@ -133,6 +158,27 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
     }
   }
 
+  // Structured rental fields (legacy clients only send the note — fall back to its prefix)
+  const isRentalBooking = bookingKind === 'rental' || (note?.startsWith('📋 Demande de location') ?? false);
+  const safeRentalDays = isRentalBooking && Number.isInteger(rentalDays) && rentalDays! > 0 && rentalDays! <= 365
+    ? rentalDays! : null;
+  const safeRentalMode = isRentalBooking && rentalMode && ['driver', 'pickup', 'delivery'].includes(rentalMode)
+    ? rentalMode : null;
+  let rentalEndDate: string | null = null;
+  if (safeRentalDays) {
+    // Prefer the client's calendar end date (avoids UTC day-boundary drift for users east/west of UTC),
+    // as long as it is plausible: within ±1 day of scheduledAt + rentalDays computed in UTC.
+    const utcEnd = new Date(scheduledAt);
+    utcEnd.setUTCDate(utcEnd.getUTCDate() + safeRentalDays);
+    if (clientEndDate) {
+      const deltaDays = Math.abs((new Date(clientEndDate + 'T00:00:00Z').getTime() - Date.UTC(utcEnd.getUTCFullYear(), utcEnd.getUTCMonth(), utcEnd.getUTCDate())) / 86400000);
+      if (deltaDays > 1) { res.status(400).json({ error: "rentalEndDate does not match scheduledAt + rentalDays" }); return; }
+      rentalEndDate = clientEndDate;
+    } else {
+      rentalEndDate = utcEnd.toISOString().slice(0, 10);
+    }
+  }
+
   const [booking] = await db.insert(bookingsTable).values({
     listingId: listingId ?? null,
     dealerId:  dealerId ?? null,
@@ -141,10 +187,13 @@ router.post("/bookings", requireAuth, async (req, res): Promise<void> => {
     scheduledAt: new Date(scheduledAt),
     note: note ?? null,
     status: "pending",
+    bookingKind: isRentalBooking ? 'rental' : 'visit',
+    rentalDays: safeRentalDays,
+    rentalMode: safeRentalMode,
+    rentalEndDate,
   }).returning();
 
   // Notify seller of the new booking request
-  const isRentalBooking = note?.startsWith('📋 Demande de location') ?? false;
   const scheduledDate = new Date(scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   createNotification({
     userId: sellerId,
@@ -302,7 +351,7 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
   // Notify buyer when seller confirms; notify seller when buyer cancels; notify buyer when seller cancels
   try {
     if (status === undefined) throw new Error("note-only update — no notification");
-    const isRental = booking.note?.startsWith('📋 Demande de location') ?? false;
+    const isRental = booking.bookingKind === 'rental' || (booking.note?.startsWith('📋 Demande de location') ?? false);
     const buyerTab  = isRental ? `/account?tab=locations`     : `/account?tab=rendez-vous`;
     const sellerTab = isRental ? `/dealer/dashboard?tab=location` : `/account?tab=rendez-vous`;
     if (status === "confirmed" && booking.buyerId !== user.id) {
@@ -352,7 +401,7 @@ router.patch("/bookings/:id", requireAuth, async (req, res): Promise<void> => {
       if (!buyer?.phone) return;
 
       // Detect rental booking from structured note prefix
-      const isRental = booking.note?.startsWith('📋 Demande de location') ?? false;
+      const isRental = booking.bookingKind === 'rental' || (booking.note?.startsWith('📋 Demande de location') ?? false);
 
       // Extract useful lines from rental note for the SMS
       let rentalDetails = '';
@@ -494,14 +543,22 @@ router.get("/bookings/rental-unavailable", async (req, res): Promise<void> => {
   if (!listingId) { res.status(400).json({ error: "listingId required" }); return; }
 
   const rows = await db
-    .select({ scheduledAt: bookingsTable.scheduledAt, note: bookingsTable.note })
+    .select({
+      scheduledAt:   bookingsTable.scheduledAt,
+      note:          bookingsTable.note,
+      bookingKind:   bookingsTable.bookingKind,
+      rentalDays:    bookingsTable.rentalDays,
+      rentalEndDate: bookingsTable.rentalEndDate,
+    })
     .from(bookingsTable)
     .where(and(eq(bookingsTable.listingId, listingId), ne(bookingsTable.status, "cancelled")));
 
   const ranges = rows
-    .filter(r => r.note?.startsWith("📋 Demande de location"))
+    .filter(r => r.bookingKind === "rental" || r.note?.startsWith("📋 Demande de location"))
     .map(r => {
       const start = r.scheduledAt.toISOString().slice(0, 10);
+      if (r.rentalEndDate) return { start, end: r.rentalEndDate };
+      // Legacy rows without structured fields — parse the note
       const match = r.note?.match(/\((\d+) jour/);
       const days  = match ? parseInt(match[1]) : 1;
       const endDt = new Date(start + "T12:00:00");

@@ -10424,7 +10424,7 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous: _onGoToRendez
       const rentalIds = new Set(items.map((l: any) => l.id));
       // Only show bookings that came from the online rental form (note prefix) for rental listings
       const rentalBooks: any[] = (Array.isArray(bookData) ? bookData : [])
-        .filter((b: any) => b.role === 'seller' && b.note?.startsWith('📋 Demande de location') && rentalIds.has(b.listingId));
+        .filter((b: any) => b.role === 'seller' && (b.bookingKind === 'rental' || b.note?.startsWith('📋 Demande de location')) && rentalIds.has(b.listingId));
       setBookings(rentalBooks);
     }).catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les données Location.', variant: 'destructive' }))
       .finally(() => setLoading(false));
@@ -10488,17 +10488,32 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous: _onGoToRendez
     } finally { setEnRoutingId(null); }
   };
 
-  const parseRentalNote = (note?: string | null) => {
-    if (!note?.startsWith('📋 Demande de location')) return null;
-    const lines = note.split('\n');
-    const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
-    const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
-    const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
-    const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
-    const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
-    const isDelivery     = modeLine.startsWith('🚚');
-    const hasDeliveryFee = lines.some(l => l.startsWith('⚠️'));
-    return { modeLine, startLine, endLine, priceLine, msgLine, isDelivery, hasDeliveryFee };
+  const parseRentalNote = (b: any) => {
+    const note: string | null | undefined = b?.note;
+    if (note?.startsWith('📋 Demande de location')) {
+      const lines = note.split('\n');
+      const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+      const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
+      const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
+      const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
+      const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
+      const isDelivery     = modeLine.startsWith('🚚');
+      const hasDeliveryFee = lines.some(l => l.startsWith('⚠️'));
+      return { modeLine, startLine, endLine, priceLine, msgLine, isDelivery, hasDeliveryFee };
+    }
+    // Structured rental without the legacy note format — synthesize display fields
+    if (b?.bookingKind === 'rental') {
+      const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const modeLine = b.rentalMode === 'driver' ? '👤 Avec chauffeur'
+        : b.rentalMode === 'delivery' ? '🚚 Livraison'
+        : '🏢 Retrait sur place';
+      const startLine = b.scheduledAt ? `📅 Début : ${fmt(new Date(b.scheduledAt))}` : '';
+      const endLine = b.rentalEndDate
+        ? `📅 Fin : ${fmt(new Date(b.rentalEndDate + 'T12:00'))}${b.rentalDays ? ` (${b.rentalDays} jour${b.rentalDays > 1 ? 's' : ''})` : ''}`
+        : '';
+      return { modeLine, startLine, endLine, priceLine: '', msgLine: '', isDelivery: b.rentalMode === 'delivery', hasDeliveryFee: false };
+    }
+    return null;
   };
 
   const statusBadge = (status: string) => {
@@ -10532,7 +10547,7 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous: _onGoToRendez
   );
 
   const BookingCard = ({ b }: { b: any }) => {
-    const rentalInfo        = parseRentalNote(b.note);
+    const rentalInfo        = parseRentalNote(b);
     const isWithDriver      = rentalInfo?.modeLine.startsWith('👤');
     const isDriverAssigning = driverAssignId === b.id;
     const lst = listings.find((l: any) => l.id === b.listingId);
@@ -10986,7 +11001,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const allSellerBookings = bookings
     .filter((b: any) => b.role === 'seller')
     // Rental bookings (online reservations) belong in the Location section, not here
-    .filter((b: any) => !b.note?.startsWith('📋 Demande de location'))
+    .filter((b: any) => b.bookingKind !== 'rental' && !b.note?.startsWith('📋 Demande de location'))
     .filter((b: any) => !branchFilter || (branchFilter === MAIN_BRANCH_ID ? !b.sellerBranch : (b.sellerBranch ?? null) === branchFilter))
     .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
   const sellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() >= now || b.status === 'pending');
@@ -11342,18 +11357,32 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
   };
 
-  /** Parse a rental booking note produced by RentalBookingModal into structured fields. Returns null for regular bookings. */
-  const parseRentalNote = (note?: string | null) => {
-    if (!note?.startsWith('📋 Demande de location')) return null;
-    const lines = note.split('\n');
-    const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
-    const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
-    const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
-    const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
-    const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
-    const isDelivery = modeLine.startsWith('🚚');
-    const hasDeliveryFee = lines.some(l => l.startsWith('⚠️'));
-    return { modeLine, startLine, endLine, priceLine, msgLine, isDelivery, hasDeliveryFee };
+  /** Parse a rental booking into display fields — structured columns first, legacy note fallback. Returns null for regular bookings. */
+  const parseRentalNote = (b: any) => {
+    const note: string | null | undefined = b?.note;
+    if (note?.startsWith('📋 Demande de location')) {
+      const lines = note.split('\n');
+      const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+      const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
+      const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
+      const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
+      const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
+      const isDelivery = modeLine.startsWith('🚚');
+      const hasDeliveryFee = lines.some(l => l.startsWith('⚠️'));
+      return { modeLine, startLine, endLine, priceLine, msgLine, isDelivery, hasDeliveryFee };
+    }
+    if (b?.bookingKind === 'rental') {
+      const fmt = (d: Date) => d.toLocaleDateString('fr-FR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+      const modeLine = b.rentalMode === 'driver' ? '👤 Avec chauffeur'
+        : b.rentalMode === 'delivery' ? '🚚 Livraison'
+        : '🏢 Retrait sur place';
+      const startLine = b.scheduledAt ? `📅 Début : ${fmt(new Date(b.scheduledAt))}` : '';
+      const endLine = b.rentalEndDate
+        ? `📅 Fin : ${fmt(new Date(b.rentalEndDate + 'T12:00'))}${b.rentalDays ? ` (${b.rentalDays} jour${b.rentalDays > 1 ? 's' : ''})` : ''}`
+        : '';
+      return { modeLine, startLine, endLine, priceLine: '', msgLine: '', isDelivery: b.rentalMode === 'delivery', hasDeliveryFee: false };
+    }
+    return null;
   };
 
   const BookingCard = ({ b }: { b: any }) => {
@@ -11362,7 +11391,7 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
     const timeStr = dt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
     const subject = b.dealer ? `Visite concessionnaire` : (b.listing?.title ?? `Annonce #${b.listingId}`);
     const buyerPhone = b.buyer?.phone;
-    const rentalInfo = parseRentalNote(b.note);
+    const rentalInfo = parseRentalNote(b);
     const isRental = !!rentalInfo;
     const isWithDriver = isRental && rentalInfo?.modeLine.startsWith('👤');
     const isDriverAssigning = driverAssignId === b.id;

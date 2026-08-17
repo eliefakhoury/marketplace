@@ -152,6 +152,10 @@ export default function RentalBookingModal({
         note: lines,
         listingId: listing.id,
         dealerId,
+        bookingKind: 'rental',
+        rentalDays: days,
+        rentalMode: driver === 'with' ? 'driver' : mode,
+        rentalEndDate: end, // client-local calendar date (YYYY-MM-DD)
       };
       if (driver === 'without' && mode === 'pickup' && branchId) body.branchId = branchId;
 
