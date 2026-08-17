@@ -12063,11 +12063,9 @@ export function StaffManager({ dealerId, onChangePinClick }: { dealerId: number;
 
 
 // ── Book publication templates (dealer version — no SlotKind dependency) ─────
-const DEALER_BOOK_TEMPLATES = [
-  { id: 'standard',  name: 'Standard',     emoji: '✨', desc: '10 photos guidées, ext. + int.',                 slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', '3/4 arrière gauche', 'Profil gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle'] as string[] },
-  { id: 'premium',   name: 'Premium 360°', emoji: '🏆', desc: 'Book pro complet — 14 photos + vidéo.',          slots: ['3/4 avant droit', 'Profil droit', '3/4 arrière droit', 'Vue arrière', 'Coffre', '3/4 arrière gauche', 'Profil gauche', '3/4 avant gauche', 'Vue de face', 'Moteur', 'Tableau de bord', 'Habitacle', 'Intérieur avant', 'Intérieur arrière'] as string[] },
-] as const;
-type DealerBookTemplate = typeof DEALER_BOOK_TEMPLATES[number];
+import { PHOTO_SLOTS, BOOK_TEMPLATES, type BookTemplate, resolveSlots } from '@/lib/photoTemplates';
+// Dealer picker only shows the two guided templates (no Libre / Essentiel)
+const DEALER_TEMPLATES = BOOK_TEMPLATES.filter(t => t.id === 'standard' || t.id === 'premium');
 
 // ── Internal deposit dialog — create a dealership listing without leaving the pro space ──
 function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerId: number; listing?: any; onClose: () => void; onCreated: () => void }) {
@@ -12140,16 +12138,16 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
   const slotInputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   // ── Book template ──────────────────────────────────────────────────────────
-  const [selectedBookTemplate, setSelectedBookTemplate] = useState<DealerBookTemplate | null>(() => {
-    if (isEdit) return DEALER_BOOK_TEMPLATES[0]; // edit mode: skip picker, use Standard
+  const [selectedBookTemplate, setSelectedBookTemplate] = useState<BookTemplate | null>(() => {
+    if (isEdit) return DEALER_TEMPLATES[0]; // edit mode: skip picker, default to Standard
     try {
       const saved = localStorage.getItem('automoto_book_template');
-      if (saved) return DEALER_BOOK_TEMPLATES.find(t => t.id === saved) ?? null;
+      if (saved) return DEALER_TEMPLATES.find(t => t.id === saved) ?? null;
     } catch { /* private browsing */ }
     return null;
   });
-  const templateSlots: string[] | null = useMemo(() =>
-    selectedBookTemplate?.slots ? [...selectedBookTemplate.slots] : null, [selectedBookTemplate]);
+  const templateSlots = useMemo(() =>
+    selectedBookTemplate ? resolveSlots(selectedBookTemplate) : null, [selectedBookTemplate]);
 
   const handleSlotFile = async (slotIndex: number, files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -12507,7 +12505,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
             <div className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">📚 Template de book photos</p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {DEALER_BOOK_TEMPLATES.map(tmpl => (
+                {DEALER_TEMPLATES.map(tmpl => (
                   <button
                     key={tmpl.id}
                     type="button"
@@ -12519,7 +12517,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                   >
                     <span className="text-2xl">{tmpl.emoji}</span>
                     <p className="text-xs font-bold group-hover:text-accent transition-colors">{tmpl.name}</p>
-                    <p className="text-[10px] text-muted-foreground leading-snug">{tmpl.slots ? `${tmpl.slots.length} photos` : 'Libre'}</p>
+                    <p className="text-[10px] text-muted-foreground leading-snug">{resolveSlots(tmpl).length} photos</p>
                   </button>
                 ))}
               </div>
@@ -12543,7 +12541,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
             {templateSlots ? (
               <div className="space-y-3">
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-                  {templateSlots.map((slotLabel, i) => {
+                  {templateSlots.map((slot, i) => {
                     const p = photos[i];
                     return (
                       <div key={i} className="relative">
@@ -12554,6 +12552,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                         />
                         <button
                           type="button"
+                          title={slot.hint}
                           onClick={() => slotInputRefs.current[i]?.click()}
                           className={`w-full aspect-square rounded-lg border-2 border-dashed flex flex-col items-center justify-center gap-0.5 transition-colors overflow-hidden relative group ${
                             p ? (p.status === 'error' ? 'border-red-300 bg-red-50' : 'border-accent/40 bg-accent/5') : 'border-border hover:border-accent hover:bg-muted'
@@ -12574,7 +12573,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                             </>
                           )}
                         </button>
-                        <p className="text-[9px] text-center text-muted-foreground mt-0.5 leading-tight truncate px-0.5">{slotLabel}</p>
+                        <p className="text-[9px] text-center text-muted-foreground mt-0.5 leading-tight truncate px-0.5">{slot.label}</p>
                         {p && (
                           <button
                             type="button"
@@ -12595,7 +12594,7 @@ function DealerDepositPanel({ dealerId, listing, onClose, onCreated }: { dealerI
                     <p className="text-[10px] text-muted-foreground mb-1.5">Photos supplémentaires</p>
                     <div className="flex flex-wrap gap-2">
                       {photos.slice(templateSlots.length).map((p, ei) => {
-                        const realIdx = templateSlots.length + ei;
+                        const realIdx = (templateSlots?.length ?? 0) + ei;
                         return (
                           <div key={realIdx} className="relative w-16 h-16 rounded-lg overflow-hidden border border-border">
                             <img src={p.previewUrl} className={`w-full h-full object-cover ${p.status === 'error' ? 'opacity-30' : ''}`} />
