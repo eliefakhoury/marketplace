@@ -16263,6 +16263,10 @@ export default function DealerDashboardPage() {
                     { value: '#ebebeb', label: 'Gris 2', color: '#ebebeb' },
                     { value: '#e0e0e0', label: 'Gris 3', color: '#e0e0e0' },
                     { value: '#d4d4d4', label: 'Gris 4', color: '#d4d4d4' },
+                    { value: '#b8b8b8', label: 'Gris 5', color: '#b8b8b8' },
+                    { value: '#9a9a9a', label: 'Gris 6', color: '#9a9a9a' },
+                    { value: '#6b7280', label: 'Gris ardoise', color: '#6b7280' },
+                    { value: '#4b5563', label: 'Anthracite', color: '#4b5563' },
                   ];
                   const BG2_OPTIONS: { value: string; label: string; color: string }[] = [
                     { value: '',        label: 'Blanc (défaut)', color: '#ffffff' },
@@ -16271,6 +16275,9 @@ export default function DealerDashboardPage() {
                     { value: '#f5f5f5', label: 'Gris 1', color: '#f5f5f5' },
                     { value: '#f7f6f4', label: 'Crème',  color: '#f7f6f4' },
                     { value: '#f0f4f8', label: 'Bleuté', color: '#f0f4f8' },
+                    { value: '#ebebeb', label: 'Gris 2', color: '#ebebeb' },
+                    { value: '#e0e0e0', label: 'Gris 3', color: '#e0e0e0' },
+                    { value: '#d4d4d4', label: 'Gris 4', color: '#d4d4d4' },
                   ];
                   const renderRow = (
                     title: string, hint: string,
@@ -16300,13 +16307,13 @@ export default function DealerDashboardPage() {
                         <span className="text-xs text-muted-foreground ml-1">
                           {opts.find(o => o.value === cur)?.label ?? (cur && !opts.find(o => o.value === cur) ? 'Personnalisée' : opts[0].label)}
                         </span>
-                        <div className="flex items-center gap-1.5 ml-auto">
+                        <label className="flex items-center gap-2 ml-auto cursor-pointer rounded-xl border-2 border-dashed border-border hover:border-accent/50 px-3 py-1.5 transition-all">
                           <input type="color" value={(cur && cur !== 'auto' ? cur : fallback)}
                             onChange={e => savePageBackground(e.target.value, key)}
-                            className="w-7 h-7 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent"
-                            title="Couleur personnalisée" />
-                          <span className="text-xs text-muted-foreground">Perso</span>
-                        </div>
+                            className="w-8 h-8 rounded-lg border border-border cursor-pointer p-0.5 bg-transparent"
+                            title="Choisir une couleur personnalisée" />
+                          <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">Couleur perso</span>
+                        </label>
                       </div>
                     </div>
                   );
