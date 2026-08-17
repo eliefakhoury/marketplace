@@ -4780,6 +4780,34 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
       out.features = clean.length ? JSON.stringify(clean) : null;
     }
   }
+  // ── Rental-specific fields ────────────────────────────────────────────────
+  if (body.withDriver !== undefined) {
+    out.withDriver = body.withDriver === true || body.withDriver === "true" ? "true" : "false";
+  }
+  if (body.rentalAmenities !== undefined) {
+    if (body.rentalAmenities === null || (Array.isArray(body.rentalAmenities) && (body.rentalAmenities as unknown[]).length === 0)) {
+      out.rentalAmenities = null;
+    } else if (Array.isArray(body.rentalAmenities)) {
+      const clean = (body.rentalAmenities as unknown[]).filter((f): f is string => typeof f === "string" && f.length <= 40).slice(0, 20);
+      out.rentalAmenities = clean.length ? JSON.stringify(clean) : null;
+    }
+  }
+  if (body.rentalDeposit !== undefined) {
+    if (body.rentalDeposit === null || body.rentalDeposit === "") { out.rentalDeposit = null; }
+    else {
+      const rd = Number(body.rentalDeposit);
+      if (!Number.isFinite(rd) || rd < 0 || rd > 100_000_000) return fail("rentalDeposit invalide");
+      out.rentalDeposit = Math.round(rd);
+    }
+  }
+  if (body.rentalMinDays !== undefined) {
+    if (body.rentalMinDays === null || body.rentalMinDays === "") { out.rentalMinDays = null; }
+    else {
+      const rmd = Number(body.rentalMinDays);
+      if (!Number.isFinite(rmd) || !Number.isInteger(rmd) || rmd < 1 || rmd > 365) return fail("rentalMinDays invalide (1–365)");
+      out.rentalMinDays = rmd;
+    }
+  }
   return out;
 }
 

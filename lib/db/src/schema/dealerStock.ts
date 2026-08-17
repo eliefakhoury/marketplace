@@ -26,6 +26,14 @@ export const dealerStockTable = pgTable("dealer_stock", {
   price:     integer("price"),
   /** Daily rate in XOF (rental) */
   dailyRate: integer("daily_rate"),
+  /** True when rental includes a driver */
+  withDriver: text("with_driver").notNull().default("false"),
+  /** JSON-encoded string[] of rental amenity keys (e.g. ["gps","baby_seat","ac"]) */
+  rentalAmenities: text("rental_amenities"),
+  /** Security deposit amount in XOF */
+  rentalDeposit: integer("rental_deposit"),
+  /** Minimum rental duration in days */
+  rentalMinDays: integer("rental_min_days"),
   note:      text("note"),
   /** dealer | client — 'client' = dépôt-vente (vehicle held on behalf of a client) */
   ownership: text("ownership").notNull().default("dealer"),

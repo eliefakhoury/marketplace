@@ -24,7 +24,32 @@ interface StockItem {
   branchId?: string | null;
   /** Acquisition cost in XOF */
   purchasePrice?: number | null;
+  // ── Rental-specific ──────────────────────────────────────────────────────
+  /** "true" | "false" — stored as text in DB */
+  withDriver?: string | null;
+  /** JSON-encoded string[] of rental amenity keys */
+  rentalAmenities?: string | null;
+  /** Security deposit in XOF */
+  rentalDeposit?: number | null;
+  /** Minimum rental duration in days */
+  rentalMinDays?: number | null;
 }
+
+/** Rental amenities the dealer can offer (separate from vehicle equipment options) */
+const RENTAL_AMENITIES = [
+  { key: 'ac',           label: 'Climatisation' },
+  { key: 'gps',          label: 'GPS / Navigation' },
+  { key: 'driver',       label: 'Conducteur inclus' },
+  { key: 'baby_seat',    label: 'Siège bébé' },
+  { key: 'wifi',         label: 'Wi-Fi / Internet' },
+  { key: 'bluetooth',    label: 'Bluetooth audio' },
+  { key: 'insurance',    label: 'Assurance incluse' },
+  { key: 'fuel',         label: 'Carburant inclus' },
+  { key: 'unlimited_km', label: 'Kilométrage illimité' },
+  { key: 'roadside',     label: 'Assistance routière' },
+  { key: 'dash_cam',     label: 'Dashcam' },
+  { key: 'roof_rack',    label: 'Galerie / porte-bagages' },
+] as const;
 
 const STATUS_LABELS: Record<StockItem['status'], string> = { in_stock: 'En stock', listed: 'En annonce', sold: 'Vendu' };
 const STATUS_STYLES: Record<StockItem['status'], string> = {
@@ -124,12 +149,65 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
 
   const [branchFilter, setBranchFilter] = useState<string>('all');
 
-  // Location tab — inline daily-rate editing
+  // Location tab — inline daily-rate editing (quick rate toggle in "Add from stock" panel)
   const [editingRateId, setEditingRateId] = useState<number | null>(null);
   const [rateInput, setRateInput] = useState('');
   const [rateSaving, setRateSaving] = useState(false);
   const [rentalOnly, setRentalOnly] = useState(false);
   const [rentalStockSearch, setRentalStockSearch] = useState('');
+
+  // Location tab — full rental details editor (for vehicles already in the fleet)
+  const [editingRentalDetailsId, setEditingRentalDetailsId] = useState<number | null>(null);
+  const [rentalDetailsForm, setRentalDetailsForm] = useState({
+    dailyRate: '',
+    withDriver: false,
+    rentalAmenities: [] as string[],
+    rentalDeposit: '',
+    rentalMinDays: '',
+  });
+  const [rentalDetailsSaving, setRentalDetailsSaving] = useState(false);
+
+  const startEditRentalDetails = (i: StockItem) => {
+    setEditingRentalDetailsId(i.id);
+    setRentalDetailsForm({
+      dailyRate: i.dailyRate != null ? String(i.dailyRate) : '',
+      withDriver: i.withDriver === 'true',
+      rentalAmenities: (() => { try { return i.rentalAmenities ? JSON.parse(i.rentalAmenities) : []; } catch { return []; } })(),
+      rentalDeposit: i.rentalDeposit != null ? String(i.rentalDeposit) : '',
+      rentalMinDays: i.rentalMinDays != null ? String(i.rentalMinDays) : '',
+    });
+  };
+
+  const saveRentalDetails = async () => {
+    if (editingRentalDetailsId == null) return;
+    setRentalDetailsSaving(true);
+    try {
+      const rate = rentalDetailsForm.dailyRate.trim() === '' ? null : Number(rentalDetailsForm.dailyRate);
+      if (rate !== null && isNaN(rate)) { toast({ title: 'Tarif journalier invalide', variant: 'destructive' }); setRentalDetailsSaving(false); return; }
+      await customFetch(`/api/dealers/${dealerId}/stock/${editingRentalDetailsId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          dailyRate: rate,
+          withDriver: rentalDetailsForm.withDriver,
+          rentalAmenities: rentalDetailsForm.rentalAmenities,
+          rentalDeposit: rentalDetailsForm.rentalDeposit.trim() === '' ? null : Number(rentalDetailsForm.rentalDeposit),
+          rentalMinDays: rentalDetailsForm.rentalMinDays.trim() === '' ? null : Number(rentalDetailsForm.rentalMinDays),
+        }),
+      });
+      setEditingRentalDetailsId(null);
+      refresh();
+      toast({ title: 'Détails de location enregistrés ✓' });
+    } catch { toast({ title: 'Échec de l\'enregistrement', variant: 'destructive' }); }
+    setRentalDetailsSaving(false);
+  };
+
+  const toggleRentalAmenity = (key: string) =>
+    setRentalDetailsForm(f => ({
+      ...f,
+      rentalAmenities: f.rentalAmenities.includes(key)
+        ? f.rentalAmenities.filter(k => k !== key)
+        : [...f.rentalAmenities, key],
+    }));
 
   const saveRate = async (id: number, forcedRate?: number | null) => {
     setRateSaving(true);
@@ -364,8 +442,8 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {(() => {
               const fleetCount = rentalItems.length;
-              const purchaseValue = rentalItems.reduce((s, i) => s + (i.purchasePrice ?? 0), 0);
-              const dailyPotential = rentalItems.reduce((s, i) => s + (i.dailyRate ?? 0), 0);
+              const available  = rentalItems.filter(i => i.status === 'in_stock').length;
+              const dailyPotential  = rentalItems.reduce((s, i) => s + (i.dailyRate ?? 0), 0);
               const monthlyPotential = dailyPotential * 30;
               return (
                 <>
@@ -374,8 +452,9 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                     <p className="text-lg font-bold mt-0.5">{fleetCount} véhicule{fleetCount !== 1 ? 's' : ''}</p>
                   </div>
                   <div className="bg-card border border-border rounded-xl p-3">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Tag className="w-3 h-3" /> Valeur d'achat</p>
-                    <p className="text-lg font-bold mt-0.5">{purchaseValue > 0 ? fmtXof(purchaseValue) : '—'}</p>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Tag className="w-3 h-3" /> Disponibles</p>
+                    <p className="text-lg font-bold mt-0.5">{available} <span className="text-sm font-normal text-muted-foreground">/ {fleetCount}</span></p>
+                    <p className="text-[10px] text-muted-foreground">pas encore en annonce</p>
                   </div>
                   <div className="bg-card border border-border rounded-xl p-3">
                     <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold flex items-center gap-1"><Sparkles className="w-3 h-3" /> Potentiel / jour</p>
@@ -414,65 +493,147 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
               </div>
             ) : (
               <div className="bg-card border border-border rounded-xl overflow-x-auto">
-                <table className="w-full text-sm min-w-[620px]">
+                <table className="w-full text-sm min-w-[700px]">
                   <thead>
                     <tr className="text-left text-[11px] uppercase tracking-wide text-muted-foreground border-b border-border">
                       <th className="px-4 py-2.5 font-semibold">Plaque</th>
                       <th className="px-4 py-2.5 font-semibold">Véhicule</th>
                       <th className="px-4 py-2.5 font-semibold text-right">Km</th>
                       <th className="px-4 py-2.5 font-semibold text-right">Tarif / jour</th>
+                      <th className="px-4 py-2.5 font-semibold">Options</th>
                       <th className="px-4 py-2.5 font-semibold">Statut</th>
                       <th className="px-2 py-2.5" />
                     </tr>
                   </thead>
                   <tbody>
-                    {rentalItems.map(i => (
-                      <tr key={i.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
-                        <td className="px-4 py-2.5 font-mono font-semibold whitespace-nowrap">{i.plate ?? '—'}</td>
-                        <td className="px-4 py-2.5">
-                          <span className="font-medium">{[i.make, i.model].filter(Boolean).join(' ') || '—'}{i.year ? ` (${i.year})` : ''}</span>
-                          {i.color && <span className="block text-xs text-muted-foreground">{i.color}</span>}
-                        </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap text-muted-foreground">
-                          {i.mileage != null ? new Intl.NumberFormat('fr-FR').format(i.mileage) : '—'}
-                        </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                          {editingRateId === i.id ? (
-                            <div className="flex items-center justify-end gap-1">
-                              <input type="number" min={0} autoFocus value={rateInput}
-                                onChange={e => setRateInput(e.target.value)}
-                                onKeyDown={e => { if (e.key === 'Enter') saveRate(i.id); if (e.key === 'Escape') setEditingRateId(null); }}
-                                className="w-28 h-7 px-2 text-sm text-right rounded border border-blue-300 bg-background focus:outline-none focus:ring-1 focus:ring-blue-400" />
-                              <button type="button" onClick={() => saveRate(i.id)} disabled={rateSaving} className="text-blue-600 hover:text-blue-800 p-0.5">
-                                {rateSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                    {rentalItems.map(i => {
+                      const isEditing = editingRentalDetailsId === i.id;
+                      const amenities: string[] = (() => { try { return i.rentalAmenities ? JSON.parse(i.rentalAmenities) : []; } catch { return []; } })();
+                      return (
+                        <React.Fragment key={i.id}>
+                          {/* ── Summary row ── */}
+                          <tr className={`border-b border-border/60 ${isEditing ? 'bg-blue-50/50' : 'hover:bg-muted/40'}`}>
+                            <td className="px-4 py-2.5 font-mono font-semibold whitespace-nowrap">{i.plate ?? '—'}</td>
+                            <td className="px-4 py-2.5">
+                              <span className="font-medium">{[i.make, i.model].filter(Boolean).join(' ') || '—'}{i.year ? ` (${i.year})` : ''}</span>
+                              {i.color && <span className="block text-xs text-muted-foreground">{i.color}</span>}
+                            </td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap text-muted-foreground">
+                              {i.mileage != null ? new Intl.NumberFormat('fr-FR').format(i.mileage) : '—'}
+                            </td>
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap font-semibold text-blue-700">
+                              {i.dailyRate != null ? fmtXof(i.dailyRate) : '—'}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <div className="flex flex-wrap gap-1">
+                                {i.withDriver === 'true' && <span className="text-[10px] bg-violet-100 text-violet-700 rounded px-1.5 py-0.5 font-medium">Avec chauffeur</span>}
+                                {amenities.slice(0, 3).map(k => {
+                                  const am = RENTAL_AMENITIES.find(a => a.key === k);
+                                  return am ? <span key={k} className="text-[10px] bg-blue-50 text-blue-700 rounded px-1.5 py-0.5">{am.label}</span> : null;
+                                })}
+                                {amenities.length > 3 && <span className="text-[10px] text-muted-foreground">+{amenities.length - 3}</span>}
+                                {i.withDriver !== 'true' && amenities.length === 0 && <span className="text-[10px] text-muted-foreground/50 italic">Aucune option</span>}
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>
+                            </td>
+                            <td className="px-2 py-2.5 text-right whitespace-nowrap">
+                              <button type="button"
+                                onClick={() => isEditing ? setEditingRentalDetailsId(null) : startEditRentalDetails(i)}
+                                className={`p-1 rounded mr-1 ${isEditing ? 'text-blue-600 bg-blue-100' : 'text-muted-foreground hover:text-blue-600 hover:bg-blue-50'}`}
+                                title="Modifier les détails de location">
+                                <Pencil className="w-4 h-4" />
                               </button>
-                              <button type="button" onClick={() => setEditingRateId(null)} className="text-muted-foreground p-0.5"><X className="w-4 h-4" /></button>
-                            </div>
-                          ) : (
-                            <button type="button"
-                              onClick={() => { setEditingRateId(i.id); setRateInput(i.dailyRate != null ? String(i.dailyRate) : ''); }}
-                              className="font-semibold text-blue-700 hover:underline inline-flex items-center gap-1">
-                              {fmtXof(i.dailyRate!)} <Pencil className="w-3 h-3 text-blue-400" />
-                            </button>
+                              {i.status === 'in_stock' && (
+                                <Link href={`/sell/formulaire?stock=${i.id}&stockDealer=${dealerId}&listingType=rental`}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline mr-2">
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </Link>
+                              )}
+                              <button type="button" onClick={() => saveRate(i.id, null)}
+                                className="text-xs text-red-400 hover:text-red-600 p-1" title="Retirer de la flotte">
+                                <X className="w-4 h-4" />
+                              </button>
+                            </td>
+                          </tr>
+
+                          {/* ── Expanded details editor ── */}
+                          {isEditing && (
+                            <tr className="border-b border-blue-200/60 bg-blue-50/30">
+                              <td colSpan={7} className="px-4 py-4">
+                                <div className="space-y-4 max-w-2xl">
+                                  <p className="text-xs font-semibold text-blue-700 uppercase tracking-wide">Détails de location — {[i.make, i.model].filter(Boolean).join(' ') || i.plate}</p>
+
+                                  {/* Row 1: tarif + dépôt + durée min */}
+                                  <div className="grid grid-cols-3 gap-3">
+                                    <div>
+                                      <label className="text-[11px] font-semibold text-muted-foreground">Tarif journalier (FCFA)</label>
+                                      <Input type="number" min={0} value={rentalDetailsForm.dailyRate}
+                                        onChange={e => setRentalDetailsForm(f => ({ ...f, dailyRate: e.target.value }))}
+                                        placeholder="Ex : 35 000" className="mt-1 h-8 text-sm" />
+                                    </div>
+                                    <div>
+                                      <label className="text-[11px] font-semibold text-muted-foreground">Caution / dépôt (FCFA)</label>
+                                      <Input type="number" min={0} value={rentalDetailsForm.rentalDeposit}
+                                        onChange={e => setRentalDetailsForm(f => ({ ...f, rentalDeposit: e.target.value }))}
+                                        placeholder="Ex : 150 000" className="mt-1 h-8 text-sm" />
+                                    </div>
+                                    <div>
+                                      <label className="text-[11px] font-semibold text-muted-foreground">Durée minimum (jours)</label>
+                                      <Input type="number" min={1} max={365} value={rentalDetailsForm.rentalMinDays}
+                                        onChange={e => setRentalDetailsForm(f => ({ ...f, rentalMinDays: e.target.value }))}
+                                        placeholder="Ex : 1" className="mt-1 h-8 text-sm" />
+                                    </div>
+                                  </div>
+
+                                  {/* Row 2: with driver toggle */}
+                                  <div>
+                                    <label className="text-[11px] font-semibold text-muted-foreground block mb-1.5">Formule</label>
+                                    <div className="flex gap-2">
+                                      {([['false', 'Auto-conduite', '🚗'], ['true', 'Avec chauffeur', '👤']] as const).map(([val, lbl, ico]) => (
+                                        <button key={val} type="button"
+                                          onClick={() => setRentalDetailsForm(f => ({ ...f, withDriver: val === 'true' }))}
+                                          className={`flex items-center gap-2 px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${(rentalDetailsForm.withDriver ? 'true' : 'false') === val ? 'border-blue-400 bg-blue-50 text-blue-700' : 'border-border text-muted-foreground hover:border-blue-300'}`}>
+                                          <span>{ico}</span> {lbl}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Row 3: amenities */}
+                                  <div>
+                                    <label className="text-[11px] font-semibold text-muted-foreground block mb-1.5">Options incluses</label>
+                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5">
+                                      {RENTAL_AMENITIES.map(am => (
+                                        <label key={am.key} className="flex items-center gap-2 text-sm cursor-pointer select-none">
+                                          <input type="checkbox"
+                                            checked={rentalDetailsForm.rentalAmenities.includes(am.key)}
+                                            onChange={() => toggleRentalAmenity(am.key)}
+                                            className="rounded border-border text-blue-600 focus:ring-blue-400/40" />
+                                          <span className={rentalDetailsForm.rentalAmenities.includes(am.key) ? 'text-foreground font-medium' : 'text-muted-foreground'}>
+                                            {am.label}
+                                          </span>
+                                        </label>
+                                      ))}
+                                    </div>
+                                  </div>
+
+                                  {/* Actions */}
+                                  <div className="flex gap-2 pt-1">
+                                    <Button size="sm" onClick={saveRentalDetails} disabled={rentalDetailsSaving}>
+                                      {rentalDetailsSaving ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" />}
+                                      Enregistrer
+                                    </Button>
+                                    <Button size="sm" variant="outline" onClick={() => setEditingRentalDetailsId(null)}>Annuler</Button>
+                                  </div>
+                                </div>
+                              </td>
+                            </tr>
                           )}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>
-                        </td>
-                        <td className="px-2 py-2.5 text-right whitespace-nowrap">
-                          {i.status === 'in_stock' && (
-                            <Link href={`/sell/formulaire?stock=${i.id}&stockDealer=${dealerId}&listingType=rental`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline mr-3">
-                              <ExternalLink className="w-3.5 h-3.5" /> Créer l'annonce
-                            </Link>
-                          )}
-                          <button type="button" onClick={() => saveRate(i.id, null)}
-                            className="text-xs text-red-500 hover:text-red-700 hover:underline font-medium">
-                            Retirer
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                        </React.Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
