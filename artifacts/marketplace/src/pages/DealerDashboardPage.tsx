@@ -10389,28 +10389,42 @@ const AMENITY_LABEL: Record<string, string> = {
   bluetooth: 'Bluetooth', roadside: 'Assistance', dash_cam: 'Dashcam', roof_rack: 'Galerie',
 };
 
-export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId: number; onGoToRendezVous?: () => void }) {
+export function DealerRentalActivity({ dealerId, onGoToRendezVous: _onGoToRendezVous }: { dealerId: number; onGoToRendezVous?: () => void }) {
   const { toast } = useToast();
   const [listings,  setListings]  = React.useState<any[]>([]);
   const [bookings,  setBookings]  = React.useState<any[]>([]);
+  const [staffList, setStaffList] = React.useState<any[]>([]);
   const [loading,   setLoading]   = React.useState(true);
   const [updating,  setUpdating]  = React.useState<number | null>(null);
+  const [enRoutingId, setEnRoutingId] = React.useState<number | null>(null);
+  // Confirmation note state
+  const [confirmNoteId, setConfirmNoteId] = React.useState<number | null>(null);
+  const [confirmNote,   setConfirmNote]   = React.useState('');
+  // Driver assignment state
+  const [driverAssignId,    setDriverAssignId]    = React.useState<number | null>(null);
+  const [driverStaffPick,   setDriverStaffPick]   = React.useState('');
+  const [driverPickupTime,  setDriverPickupTime]  = React.useState('');
+  const [driverConfirmNote, setDriverConfirmNote] = React.useState('');
 
   const loadData = React.useCallback(() => {
+    setLoading(true);
     Promise.all([
       customFetch(`/api/listings?dealerId=${dealerId}&listingType=rental&limit=50&page=1`),
       customFetch(`/api/listings?dealerId=${dealerId}&listingType=both&limit=50&page=1`),
       customFetch('/api/bookings/my'),
-    ]).then(([rentalData, bothData, bookData]: any[]) => {
+      customFetch(`/api/dealers/${dealerId}/staff`).catch(() => []),
+    ]).then(([rentalData, bothData, bookData, staffData]: any[]) => {
       const rentalItems: any[] = rentalData?.items ?? rentalData ?? [];
-      const bothItems: any[] = bothData?.items ?? bothData ?? [];
+      const bothItems:   any[] = bothData?.items   ?? bothData   ?? [];
       const allIds = new Set<number>();
-      const items: any[] = [];
+      const items:  any[] = [];
       for (const l of [...rentalItems, ...bothItems]) { if (!allIds.has(l.id)) { allIds.add(l.id); items.push(l); } }
       setListings(items);
+      setStaffList(Array.isArray(staffData) ? staffData : []);
       const rentalIds = new Set(items.map((l: any) => l.id));
+      // Only show bookings that came from the online rental form (note prefix) for rental listings
       const rentalBooks: any[] = (Array.isArray(bookData) ? bookData : [])
-        .filter((b: any) => b.role === 'seller' && rentalIds.has(b.listingId));
+        .filter((b: any) => b.role === 'seller' && b.note?.startsWith('📋 Demande de location') && rentalIds.has(b.listingId));
       setBookings(rentalBooks);
     }).catch(() => toast({ title: 'Erreur', description: 'Impossible de charger les données Location.', variant: 'destructive' }))
       .finally(() => setLoading(false));
@@ -10418,27 +10432,88 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
 
   React.useEffect(() => { loadData(); }, [loadData]);
 
-  // ── Accept / decline a booking ────────────────────────────────────────────
-  const handleBookingStatus = async (bookingId: number, status: 'confirmed' | 'cancelled') => {
-    setUpdating(bookingId);
+  // ── Status helpers ─────────────────────────────────────────────────────────
+  const updateStatus = async (id: number, status: 'confirmed' | 'cancelled', sellerNote?: string) => {
+    setUpdating(id);
     try {
-      await customFetch(`/api/bookings/${bookingId}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) });
-      setBookings(prev => prev.map(b => b.id === bookingId ? { ...b, status } : b));
-      toast({ title: status === 'confirmed' ? 'Rendez-vous confirmé ✓' : 'Rendez-vous refusé', description: status === 'confirmed' ? 'Le client a été notifié.' : 'Le client a été notifié du refus.' });
+      const updated: any = await customFetch(`/api/bookings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, ...(sellerNote ? { sellerNote } : {}) }),
+      });
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, status: updated.status, sellerNote: updated.sellerNote } : b));
+      toast({ title: status === 'confirmed' ? 'Réservation confirmée ✓' : 'Réservation annulée' });
+      setConfirmNoteId(null); setConfirmNote('');
     } catch {
-      toast({ title: 'Erreur', description: 'Impossible de mettre à jour le rendez-vous.', variant: 'destructive' });
+      toast({ title: 'Erreur', variant: 'destructive' });
     } finally { setUpdating(null); }
+  };
+
+  const confirmWithDriver = async (id: number) => {
+    const staffId = driverStaffPick ? Number(driverStaffPick) : undefined;
+    setUpdating(id);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: 'confirmed',
+          ...(staffId ? { driverStaffId: staffId } : {}),
+          ...(driverPickupTime ? { pickupTime: driverPickupTime } : {}),
+          ...(driverConfirmNote.trim() ? { sellerNote: driverConfirmNote.trim() } : {}),
+        }),
+      });
+      const pickedStaff = staffList.find(s => s.id === staffId);
+      setBookings(prev => prev.map(b => b.id === id ? {
+        ...b,
+        status: updated.status,
+        driverStaffId: staffId ?? null,
+        pickupTime: driverPickupTime || null,
+        sellerNote: updated.sellerNote,
+        driver: pickedStaff ? { staffId: pickedStaff.id, userId: pickedStaff.userId, name: pickedStaff.user?.name ?? null } : null,
+      } : b));
+      toast({ title: 'Réservation confirmée ✓', description: pickedStaff ? `Chauffeur : ${pickedStaff.user?.name}` : undefined });
+      setDriverAssignId(null); setDriverStaffPick(''); setDriverPickupTime(''); setDriverConfirmNote('');
+    } catch {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally { setUpdating(null); }
+  };
+
+  const markEnRoute = async (id: number) => {
+    setEnRoutingId(id);
+    try {
+      const updated: any = await customFetch(`/api/bookings/${id}/driver-en-route`, { method: 'PATCH' });
+      setBookings(prev => prev.map(b => b.id === id ? { ...b, driverStatus: updated.driverStatus } : b));
+      toast({ title: 'Notification envoyée au client 🚗', description: 'Le client a été prévenu que vous êtes en route.' });
+    } catch (err: any) {
+      toast({ title: 'Erreur', description: err?.message ?? 'Impossible d\'envoyer la notification.', variant: 'destructive' });
+    } finally { setEnRoutingId(null); }
+  };
+
+  const parseRentalNote = (note?: string | null) => {
+    if (!note?.startsWith('📋 Demande de location')) return null;
+    const lines = note.split('\n');
+    const modeLine  = lines.find(l => l.startsWith('👤') || l.startsWith('🏢') || l.startsWith('🚚')) ?? '';
+    const startLine = lines.find(l => l.startsWith('📅 Début')) ?? '';
+    const endLine   = lines.find(l => l.startsWith('📅 Fin'))   ?? '';
+    const priceLine = lines.find(l => l.startsWith('💰'))        ?? '';
+    const msgLine   = lines.find(l => l.startsWith('💬'))?.replace(/^💬\s*/, '') ?? '';
+    const isDelivery     = modeLine.startsWith('🚚');
+    const hasDeliveryFee = lines.some(l => l.startsWith('⚠️'));
+    return { modeLine, startLine, endLine, priceLine, msgLine, isDelivery, hasDeliveryFee };
+  };
+
+  const statusBadge = (status: string) => {
+    if (status === 'confirmed') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Confirmé</span>;
+    if (status === 'cancelled') return <span className="text-xs px-2.5 py-0.5 rounded-full bg-red-100 text-red-600 font-medium">Annulé</span>;
+    return <span className="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-700 font-medium">En attente</span>;
   };
 
   const now = new Date();
   const thisMonth = now.getMonth();
   const thisYear  = now.getFullYear();
-  const liveListings = listings.filter((l: any) => l.status === 'live' || l.status === 'published');
-  const pendingBooks = bookings.filter((b: any) => b.status === 'pending');
-  const upcomingBooks = bookings
-    .filter((b: any) => b.status === 'confirmed' && new Date(b.scheduledAt) >= now)
-    .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
-  const monthBooks = bookings.filter((b: any) => {
+  const liveListings  = listings.filter((l: any) => l.status === 'live' || l.status === 'published');
+  const pendingBooks  = bookings.filter((b: any) => b.status === 'pending');
+  const activeBooks   = bookings.filter((b: any) => b.status !== 'cancelled');
+  const monthBooks    = bookings.filter((b: any) => {
     const d = new Date(b.scheduledAt);
     return d.getMonth() === thisMonth && d.getFullYear() === thisYear;
   });
@@ -10456,97 +10531,227 @@ export function DealerRentalActivity({ dealerId, onGoToRendezVous }: { dealerId:
     </div>
   );
 
+  const BookingCard = ({ b }: { b: any }) => {
+    const rentalInfo       = parseRentalNote(b.note);
+    const isWithDriver     = rentalInfo?.modeLine.startsWith('👤');
+    const isDriverAssigning = driverAssignId === b.id;
+    const lst = listings.find((l: any) => l.id === b.listingId);
+
+    return (
+      <div className="bg-card border border-border rounded-2xl p-5 space-y-3">
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 font-semibold shrink-0">🔑 Location</span>
+              {lst ? (
+                <a href={`/listings/${b.listingId}`} target="_blank" rel="noopener noreferrer"
+                  className="font-semibold text-sm leading-snug hover:underline text-foreground">
+                  {`${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title || `Annonce #${b.listingId}`}
+                </a>
+              ) : (
+                <p className="font-semibold text-sm leading-snug">Annonce #{b.listingId}</p>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">Client : {b.buyer?.name ?? '—'}</p>
+          </div>
+          {statusBadge(b.status)}
+        </div>
+
+        {/* Rental details panel */}
+        {rentalInfo && (
+          <div className="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2.5 space-y-1.5">
+            {rentalInfo.modeLine && <p className="text-xs font-medium text-indigo-800">{rentalInfo.modeLine}</p>}
+            <div className="space-y-0.5">
+              {rentalInfo.startLine && <p className="text-xs text-indigo-700">{rentalInfo.startLine}</p>}
+              {rentalInfo.endLine   && <p className="text-xs text-indigo-700">{rentalInfo.endLine}</p>}
+            </div>
+            {rentalInfo.priceLine && <p className="text-xs font-semibold text-indigo-900">{rentalInfo.priceLine}</p>}
+            {b.status === 'confirmed' && b.driver?.name && (
+              <div className="flex items-center gap-2 border-t border-indigo-100 pt-1.5 mt-1">
+                <span className="text-xs text-indigo-700">🧑‍✈️ Chauffeur : <strong>{b.driver.name}</strong></span>
+                {b.pickupTime && <span className="text-xs text-indigo-700">· ⏰ {b.pickupTime}</span>}
+              </div>
+            )}
+            {rentalInfo.isDelivery && rentalInfo.hasDeliveryFee && b.status === 'pending' && (
+              <p className="text-[10px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1">
+                ⚠️ Frais de livraison à confirmer — indiquez-les dans la note de confirmation.
+              </p>
+            )}
+            {rentalInfo.msgLine && (
+              <p className="text-xs text-muted-foreground italic border-t border-indigo-100 pt-1.5 mt-1.5">"{rentalInfo.msgLine}"</p>
+            )}
+          </div>
+        )}
+
+        {/* Received date */}
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
+          <CalendarCheck className="w-3.5 h-3.5 flex-shrink-0" />
+          <span>Demande reçue le {new Date(b.createdAt ?? b.scheduledAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+        </div>
+
+        {/* Phone */}
+        {b.buyer?.phone && (
+          <a href={`tel:${b.buyer.phone}`} className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted transition-colors">
+            <Phone className="w-3 h-3" /> {b.buyer.phone}
+          </a>
+        )}
+
+        {b.sellerNote && (
+          <p className="text-xs text-blue-700 bg-blue-50 border border-blue-100 rounded-lg px-3 py-2">
+            <span className="font-semibold">Note interne :</span> {b.sellerNote}
+          </p>
+        )}
+
+        {/* ── PENDING actions ── */}
+        {b.status === 'pending' && (
+          <div className="space-y-2 pt-1">
+            {isWithDriver && isDriverAssigning ? (
+              <div className="space-y-2.5 rounded-xl border border-indigo-200 bg-indigo-50/60 p-3">
+                <p className="text-xs font-semibold text-indigo-800">Affecter un chauffeur</p>
+                <div className="space-y-1.5">
+                  <select value={driverStaffPick} onChange={e => setDriverStaffPick(e.target.value)}
+                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent">
+                    <option value="">— Sélectionner un chauffeur —</option>
+                    {staffList.map((s: any) => (
+                      <option key={s.id} value={s.id}>{s.user?.name ?? `Staff #${s.id}`} ({s.role})</option>
+                    ))}
+                  </select>
+                  <input type="time" value={driverPickupTime} onChange={e => setDriverPickupTime(e.target.value)}
+                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background focus:outline-none focus:ring-1 focus:ring-accent"
+                    placeholder="Heure de prise en charge" />
+                  <textarea {...proseProps}
+                    value={driverConfirmNote}
+                    onChange={e => setDriverConfirmNote(e.target.value)}
+                    onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setDriverConfirmNote(v); }}
+                    placeholder={rentalInfo?.isDelivery ? "Note — précisez les frais de livraison…" : "Note au client (optionnel)…"}
+                    rows={2}
+                    className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+                </div>
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id || !driverStaffPick}
+                    onClick={() => confirmWithDriver(b.id)}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    Confirmer la réservation
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs"
+                    onClick={() => { setDriverAssignId(null); setDriverStaffPick(''); setDriverPickupTime(''); setDriverConfirmNote(''); }}>
+                    Annuler
+                  </Button>
+                </div>
+              </div>
+            ) : isWithDriver ? (
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                  onClick={() => setDriverAssignId(b.id)}>
+                  <CheckCircle className="w-3 h-3 mr-1" /> Accepter & affecter chauffeur
+                </Button>
+                <Button size="sm" variant="outline"
+                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Refuser
+                </Button>
+              </div>
+            ) : confirmNoteId === b.id ? (
+              <div className="space-y-2">
+                <textarea {...proseProps}
+                  value={confirmNote}
+                  onChange={e => setConfirmNote(e.target.value)}
+                  onBlur={e => { const v = capSentences(e.target.value); if (v !== e.target.value) setConfirmNote(v); }}
+                  placeholder={rentalInfo?.isDelivery ? "Note — précisez les frais de livraison si applicable…" : "Note de confirmation (optionnel)…"}
+                  rows={2}
+                  className="w-full text-xs border border-border rounded-lg px-2 py-1.5 bg-background resize-none focus:outline-none focus:ring-1 focus:ring-accent" />
+                <div className="flex gap-2">
+                  <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                    onClick={() => updateStatus(b.id, 'confirmed', confirmNote)}>
+                    {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+                    Accepter la réservation
+                  </Button>
+                  <Button size="sm" variant="outline" className="h-8 text-xs"
+                    onClick={() => { setConfirmNoteId(null); setConfirmNote(''); }}>Annuler</Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button size="sm" className="flex-1 h-8 text-xs" disabled={updating === b.id}
+                  onClick={() => setConfirmNoteId(b.id)}>
+                  <CheckCircle className="w-3 h-3 mr-1" /> Accepter
+                </Button>
+                <Button size="sm" variant="outline"
+                  className="flex-1 h-8 text-xs text-destructive border-destructive/30 hover:bg-destructive/5"
+                  disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
+                  {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <XCircle className="w-3 h-3 mr-1" />}
+                  Refuser
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ── CONFIRMED actions ── */}
+        {b.status === 'confirmed' && (
+          <div className="space-y-2 pt-1">
+            {isWithDriver && b.driverStaffId && (
+              b.driverStatus === 'en_route' ? (
+                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-2">
+                  <span className="text-xs text-emerald-700 font-medium">🚗 Chauffeur en route — client notifié</span>
+                </div>
+              ) : (
+                <Button size="sm"
+                  className="w-full h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  disabled={enRoutingId === b.id} onClick={() => markEnRoute(b.id)}>
+                  {enRoutingId === b.id ? <Loader2 className="w-3 h-3 animate-spin mr-1" /> : '🚗 '}
+                  Je pars chercher le client
+                </Button>
+              )
+            )}
+            <Button size="sm" variant="outline"
+              className="w-full h-8 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+              disabled={updating === b.id} onClick={() => updateStatus(b.id, 'cancelled')}>
+              {updating === b.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3 mr-1" />}
+              Marquer rendu
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-lg font-bold flex items-center gap-2"><KeyRound className="w-5 h-5 text-accent" />Activité Location</h2>
-        <p className="text-sm text-muted-foreground mt-0.5">Annonces de location actives et rendez-vous associés.</p>
+        <p className="text-sm text-muted-foreground mt-0.5">Réservations en ligne et annonces de location actives.</p>
       </div>
 
       {/* Stats row */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {statCard(<Car className="w-3.5 h-3.5" />, 'Annonces location', listings.length)}
         {statCard(<CheckCircle className="w-3.5 h-3.5" />, 'En ligne', liveListings.length, true)}
-        {statCard(<CalendarCheck className="w-3.5 h-3.5" />, 'RDV ce mois', monthBooks.length)}
+        {statCard(<CalendarCheck className="w-3.5 h-3.5" />, 'Ce mois', monthBooks.length)}
         {statCard(<Clock className="w-3.5 h-3.5" />, 'En attente', pendingBooks.length, pendingBooks.length > 0)}
       </div>
 
-      {/* ── Pending bookings — with accept / decline ── */}
-      {pendingBooks.length > 0 && (
-        <div className="bg-card border border-amber-200 rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-amber-100 bg-amber-50/60">
-            <h3 className="text-sm font-semibold flex items-center gap-2 text-amber-800">
-              <Clock className="w-4 h-4" />{pendingBooks.length} demande{pendingBooks.length > 1 ? 's' : ''} en attente
-            </h3>
-          </div>
-          <div className="divide-y divide-border">
-            {pendingBooks.map((b: any) => {
-              const lst = listings.find((l: any) => l.id === b.listingId);
-              const date = new Date(b.scheduledAt);
-              const isUpdating = updating === b.id;
-              return (
-                <div key={b.id} className="flex items-center gap-3 px-5 py-3.5">
-                  <div className="w-2 h-2 rounded-full bg-amber-400 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{lst ? `${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title : 'Véhicule'}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {b.buyerName ?? b.buyer?.firstName ?? 'Client'} · {date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} {date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                    {b.note && <p className="text-xs text-muted-foreground italic mt-0.5 truncate">"{b.note}"</p>}
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <button
-                      disabled={isUpdating}
-                      onClick={() => handleBookingStatus(b.id, 'confirmed')}
-                      className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white disabled:opacity-50 transition-colors"
-                    >
-                      {isUpdating ? <Loader2 className="w-3 h-3 animate-spin" /> : <CheckCircle className="w-3 h-3" />}Confirmer
-                    </button>
-                    <button
-                      disabled={isUpdating}
-                      onClick={() => handleBookingStatus(b.id, 'cancelled')}
-                      className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-muted hover:bg-red-100 hover:text-red-700 text-muted-foreground disabled:opacity-50 transition-colors"
-                    >
-                      <X className="w-3 h-3" />Refuser
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* ── Upcoming confirmed bookings ── */}
-      {upcomingBooks.length > 0 && (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-border">
-            <h3 className="text-sm font-semibold flex items-center gap-2"><CalendarCheck className="w-4 h-4 text-accent" />Prochains rendez-vous confirmés</h3>
-            {onGoToRendezVous && (
-              <button onClick={onGoToRendezVous} className="text-xs text-accent hover:underline">Voir tous →</button>
+      {/* ── Booking cards ── */}
+      {activeBooks.length > 0 ? (
+        <div className="space-y-3">
+          <h3 className="text-sm font-semibold flex items-center gap-2">
+            <CalendarCheck className="w-4 h-4 text-accent" />
+            Réservations
+            {pendingBooks.length > 0 && (
+              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700">
+                {pendingBooks.length} en attente
+              </span>
             )}
-          </div>
-          <div className="divide-y divide-border">
-            {upcomingBooks.slice(0, 6).map((b: any) => {
-              const lst = listings.find((l: any) => l.id === b.listingId);
-              const date = new Date(b.scheduledAt);
-              return (
-                <div key={b.id} className="flex items-center gap-3 px-5 py-3">
-                  <div className="w-2 h-2 rounded-full bg-emerald-400 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{lst ? `${lst.make ?? ''} ${lst.model ?? ''}`.trim() || lst.title : 'Véhicule'}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {b.buyerName ?? b.buyer?.firstName ?? 'Client'} · {date.toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })} {date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}
-                    </p>
-                  </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 flex-shrink-0">Confirmé</span>
-                </div>
-              );
-            })}
-          </div>
+          </h3>
+          {activeBooks.map((b: any) => <BookingCard key={b.id} b={b} />)}
+        </div>
+      ) : (
+        <div className="rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground text-sm">
+          Aucune réservation pour le moment. Les réservations effectuées en ligne apparaîtront ici.
         </div>
       )}
-
 
       {/* ── Rental listings grid ── */}
       <div>
@@ -10749,6 +10954,8 @@ export function DealerRendezVous({ dealerId, sellerId, onPendingCount }: { deale
   const now = Date.now();
   const allSellerBookings = bookings
     .filter((b: any) => b.role === 'seller')
+    // Rental bookings (online reservations) belong in the Location section, not here
+    .filter((b: any) => !b.note?.startsWith('📋 Demande de location'))
     .filter((b: any) => !branchFilter || (branchFilter === MAIN_BRANCH_ID ? !b.sellerBranch : (b.sellerBranch ?? null) === branchFilter))
     .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime());
   const sellerBookings = allSellerBookings.filter((b: any) => new Date(b.scheduledAt).getTime() >= now || b.status === 'pending');
