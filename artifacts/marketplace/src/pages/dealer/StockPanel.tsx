@@ -5,7 +5,7 @@ import { customFetch } from '@workspace/api-client-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound, Sparkles } from 'lucide-react';
+import { Plus, Trash2, Pencil, Loader2, Search, Upload, Download, Car, KeyRound, Warehouse, Tag, CheckCircle2, ExternalLink, UserRound, Sparkles, X } from 'lucide-react';
 import { fmtXof, downloadCsv } from './DealerFinanceShared';
 import { MAKES, modelsForMake } from '@/data/vehicleData';
 import { VEHICLE_OPTIONS } from '@/data/vehicleOptions';
@@ -124,9 +124,37 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
 
   const [branchFilter, setBranchFilter] = useState<string>('all');
 
+  // Location tab — inline daily-rate editing
+  const [editingRateId, setEditingRateId] = useState<number | null>(null);
+  const [rateInput, setRateInput] = useState('');
+  const [rateSaving, setRateSaving] = useState(false);
+  const [rentalOnly, setRentalOnly] = useState(false);
+
+  const saveRate = async (id: number) => {
+    setRateSaving(true);
+    try {
+      const rate = rateInput.trim() === '' ? null : Number(rateInput);
+      if (rate !== null && isNaN(rate)) { toast({ title: 'Tarif invalide', variant: 'destructive' }); setRateSaving(false); return; }
+      await customFetch(`/api/dealers/${dealerId}/stock/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ dailyRate: rate }),
+      });
+      setEditingRateId(null);
+      refresh();
+      toast({ title: rate == null ? 'Tarif de location retiré' : 'Tarif enregistré ✓' });
+    } catch { toast({ title: 'Échec de l\'enregistrement', variant: 'destructive' }); }
+    setRateSaving(false);
+  };
+
+  // Location tab: fetch ALL stock (no purpose filter) so dealers can assign daily
+  // rates to existing vehicles rather than having to add them a second time.
   const { data: items = [], isLoading } = useQuery<StockItem[]>({
     queryKey: ['dealer-stock', dealerId, purpose],
-    queryFn: () => customFetch(`/api/dealers/${dealerId}/stock?purpose=${purpose}`),
+    queryFn: () => customFetch(
+      purpose === 'rental'
+        ? `/api/dealers/${dealerId}/stock`
+        : `/api/dealers/${dealerId}/stock?purpose=sale`,
+    ),
   });
 
   const refresh = () => qc.invalidateQueries({ queryKey: ['dealer-stock', dealerId] });
@@ -163,10 +191,11 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
         if (branchFilter === '__main__') { if (ibranch !== null && ibranch !== '__main__') return false; }
         else { if (ibranch !== branchFilter) return false; }
       }
+      if (purpose === 'rental' && rentalOnly && i.dailyRate == null) return false;
       if (!q) return true;
       return [i.plate, i.vin, i.make, i.model, i.color, i.note, i.clientName, i.clientPhone].some(v => v && v.toLowerCase().includes(q));
     });
-  }, [items, search, statusFilter, ownershipFilter, branchFilter]);
+  }, [items, search, statusFilter, ownershipFilter, branchFilter, purpose, rentalOnly]);
 
   const counts = useMemo(() => ({
     total: items.length,
@@ -298,13 +327,21 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
         {([['sale', 'À vendre', Car], ['rental', 'Location', KeyRound]] as const).map(([id, label, Icon]) => {
           if (id === 'rental' && !hasLocation) return null;
           return (
-            <button key={id} type="button" onClick={() => { setPurpose(id); resetForm(); setImportErrors([]); }}
+            <button key={id} type="button" onClick={() => { setPurpose(id as 'sale' | 'rental'); resetForm(); setImportErrors([]); setEditingRateId(null); setRentalOnly(false); }}
               className={`px-4 py-1.5 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${purpose === id ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:text-foreground'}`}>
               <Icon className="w-3.5 h-3.5" /> {label}
             </button>
           );
         })}
       </div>
+
+      {/* Location tab info banner */}
+      {purpose === 'rental' && (
+        <div className="flex items-start gap-3 bg-blue-50 border border-blue-200 rounded-xl p-3 text-sm text-blue-800">
+          <KeyRound className="w-4 h-4 flex-shrink-0 mt-0.5 text-blue-500" />
+          <p>Les véhicules à louer viennent de votre <strong>stock principal</strong>. Définissez un tarif journalier sur n'importe quel véhicule ci-dessous pour le rendre disponible à la location sur votre vitrine. Pas besoin d'ajouter le véhicule une deuxième fois.</p>
+        </div>
+      )}
 
       {/* Summary cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -356,9 +393,20 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
         <Button size="sm" variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
           <Download className="w-3.5 h-3.5 mr-1.5" /> CSV
         </Button>
-        <Button size="sm" onClick={() => { if (showForm) resetForm(); else { setForm({ ...emptyForm(), branchId: myBranchId ?? '' }); setStockFeatures([]); setShowForm(true); } }}>
-          <Plus className="w-4 h-4 mr-1" /> Ajouter
-        </Button>
+        {purpose === 'rental' ? (
+          <button
+            type="button"
+            onClick={() => setRentalOnly(v => !v)}
+            className={`h-9 px-3 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 ${rentalOnly ? 'bg-blue-50 border-blue-300 text-blue-700' : 'border-border text-muted-foreground hover:border-blue-300 hover:text-blue-700'}`}
+          >
+            <KeyRound className="w-3.5 h-3.5" />
+            {rentalOnly ? 'Avec tarif uniquement' : 'Tous les véhicules'}
+          </button>
+        ) : (
+          <Button size="sm" onClick={() => { if (showForm) resetForm(); else { setForm({ ...emptyForm(), branchId: myBranchId ?? '' }); setStockFeatures([]); setShowForm(true); } }}>
+            <Plus className="w-4 h-4 mr-1" /> Ajouter
+          </Button>
+        )}
       </div>
 
       {importErrors.length > 0 && (
@@ -594,7 +642,7 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
               <th className="px-4 py-2.5 font-semibold">Couleur</th>
               <th className="px-4 py-2.5 font-semibold">État</th>
               <th className="px-4 py-2.5 font-semibold text-right">Km</th>
-              <th className="px-4 py-2.5 font-semibold text-right">{purpose === 'rental' ? 'Tarif/jour' : 'Prix'}</th>
+              <th className="px-4 py-2.5 font-semibold text-right">{purpose === 'rental' ? 'Tarif/jour (FCFA)' : 'Prix'}</th>
               <th className="px-4 py-2.5 font-semibold text-right">Coût total</th>
               <th className="px-4 py-2.5 font-semibold">Statut</th>
               <th className="px-2 py-2.5" />
@@ -605,7 +653,11 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
               <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin inline" /></td></tr>
             ) : filtered.length === 0 ? (
               <tr><td colSpan={9} className="px-4 py-8 text-center text-muted-foreground text-sm">
-                Aucun véhicule {purpose === 'rental' ? 'de location' : 'à vendre'} dans le stock. Importez un fichier Excel ou ajoutez-en un manuellement.
+                {purpose === 'rental'
+                  ? rentalOnly
+                    ? 'Aucun véhicule avec un tarif de location. Cliquez sur le crayon dans la colonne Tarif/jour pour en définir un.'
+                    : 'Aucun véhicule dans le stock. Ajoutez-en depuis l\'onglet « À vendre ».'
+                  : 'Aucun véhicule à vendre dans le stock. Importez un fichier Excel ou ajoutez-en un manuellement.'}
               </td></tr>
             ) : filtered.map(i => (
               <tr key={i.id} className="border-b border-border/60 last:border-0 hover:bg-muted/40">
@@ -663,7 +715,43 @@ export default function StockPanel({ dealerId, hasLocation, onNavigateToCompta }
                 <td className="px-4 py-2.5">{i.condition === 'new' ? 'Neuf' : i.condition === 'used' ? 'Occasion' : '—'}</td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">{i.mileage != null ? new Intl.NumberFormat('fr-FR').format(i.mileage) : '—'}</td>
                 <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap">
-                  {purpose === 'rental' ? (i.dailyRate != null ? fmtXof(i.dailyRate) : '—') : (i.price != null ? fmtXof(i.price) : '—')}
+                  {purpose === 'rental' ? (
+                    editingRateId === i.id ? (
+                      <div className="flex items-center justify-end gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          autoFocus
+                          value={rateInput}
+                          onChange={e => setRateInput(e.target.value)}
+                          onKeyDown={e => { if (e.key === 'Enter') saveRate(i.id); if (e.key === 'Escape') setEditingRateId(null); }}
+                          placeholder="0"
+                          className="w-28 h-7 px-2 text-sm text-right rounded border border-blue-300 bg-background focus:outline-none focus:ring-1 focus:ring-blue-400"
+                        />
+                        <button type="button" onClick={() => saveRate(i.id)} disabled={rateSaving}
+                          className="text-blue-600 hover:text-blue-800 p-0.5" title="Enregistrer">
+                          {rateSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                        </button>
+                        <button type="button" onClick={() => setEditingRateId(null)}
+                          className="text-muted-foreground hover:text-foreground p-0.5" title="Annuler">
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => { setEditingRateId(i.id); setRateInput(i.dailyRate != null ? String(i.dailyRate) : ''); }}
+                        className={`group inline-flex items-center gap-1.5 ${i.dailyRate != null ? 'text-blue-700' : 'text-muted-foreground hover:text-blue-600'}`}
+                        title="Cliquer pour modifier le tarif journalier"
+                      >
+                        {i.dailyRate != null ? (
+                          <><span className="font-semibold">{new Intl.NumberFormat('fr-FR').format(i.dailyRate)}</span><KeyRound className="w-3 h-3 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" /></>
+                        ) : (
+                          <><span className="text-sm">— Définir</span><Pencil className="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity" /></>
+                        )}
+                      </button>
+                    )
+                  ) : (i.price != null ? fmtXof(i.price) : '—')}
                 </td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
                   {(() => {
