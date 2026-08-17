@@ -19,7 +19,7 @@ import {
   FileText, Car, Info, Clock, ChevronLeft, ChevronRight, Star, Send, Loader2, ExternalLink,
   ShieldCheck, CreditCard, Headphones, Truck, Wrench, Award, ThumbsUp, Users, Heart, Zap, CalendarCheck, CalendarDays, Play, BookOpen,
   LayoutGrid, SlidersHorizontal, X, MessageCircle, Globe, Eye, Link2, Check, Building2, Share2, List, Download, QrCode, Settings, Bell, BellOff,
-  PhoneCall, ChevronDown,
+  PhoneCall, ChevronDown, KeyRound,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { proseProps, nameProps, plainProps, capSentences } from '@/lib/textAssist';
@@ -1957,12 +1957,18 @@ export default function DealerPage() {
   const _cardRadStyle: React.CSSProperties = { borderRadius: `${_cardRad}px` };
 
   // Build tab list, honouring the drag order saved in the dashboard
+  const _rentalListings = (listings?.items ?? []).filter(
+    (l: any) => l.listingType === 'rental' || l.listingType === 'both',
+  );
   const _sysTabs: { id: string; label: string; icon: React.ElementType; count?: number }[] = [
-    { id: 'annonces',  label: t('Home'),          icon: Car,        count: liveCount },
-    { id: 'vehicules', label: t('Nos véhicules'), icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
-    { id: 'apropos',   label: t('À propos'),      icon: Info },
-    { id: 'contact',   label: t('Contact'),       icon: Phone },
-    { id: 'avis',      label: t('Avis'),          icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
+    { id: 'annonces',  label: t('Home'),                  icon: Car,        count: liveCount },
+    { id: 'vehicules', label: t('Nos véhicules'),          icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
+    ...(d?.hasLocation
+      ? [{ id: 'location', label: t('Véhicules à louer'), icon: KeyRound,   count: _rentalListings.length > 0 ? _rentalListings.length : undefined }]
+      : []),
+    { id: 'apropos',   label: t('À propos'),              icon: Info },
+    { id: 'contact',   label: t('Contact'),               icon: Phone },
+    { id: 'avis',      label: t('Avis'),                  icon: Star,       count: reviewCount > 0 ? reviewCount : undefined },
   ];
   const _savedSysOrder: string[] = (() => {
     try {
@@ -3622,6 +3628,81 @@ export default function DealerPage() {
             setTab={setTab} setLocation={setLocation}
             t={t}
           />
+        )}
+
+        {/* Véhicules à louer */}
+        {tab === 'location' && d?.hasLocation && (
+          <div className="space-y-6">
+            <div>
+              <h2 className="text-xl font-bold flex items-center gap-2" style={h2InlineStyle}>
+                <KeyRound className="w-5 h-5" style={{ color: brandCta ?? undefined }} />
+                {t('Véhicules à louer')}
+              </h2>
+              <p className="text-sm text-muted-foreground mt-1">
+                {t('Tarifs à la journée — contactez-nous pour disponibilités et réservation.')}
+              </p>
+            </div>
+            {_rentalListings.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-dashed border-border bg-muted/20">
+                <KeyRound className="w-10 h-10 text-muted-foreground/40 mb-3" />
+                <p className="font-medium text-muted-foreground">{t('Aucun véhicule de location disponible pour le moment.')}</p>
+                <p className="text-sm text-muted-foreground/70 mt-1">{t('Revenez bientôt ou contactez-nous directement.')}</p>
+              </div>
+            ) : (
+              <div className={vehiculesGridClass}>
+                {_rentalListings.map((l: any) => (
+                  <div key={l.id} style={_cardRadStyle} className="bg-card border border-border overflow-hidden shadow-sm hover:shadow-md transition-shadow group">
+                    {/* Photo */}
+                    <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+                      {l.images?.[0] ? (
+                        <img src={l.images[0]} alt={l.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <Car className="w-10 h-10 text-muted-foreground/30" />
+                        </div>
+                      )}
+                      <div className="absolute top-2 left-2 flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full text-white" style={{ backgroundColor: brandCta ?? '#2563eb' }}>
+                        <KeyRound className="w-3 h-3" /> {t('Location')}
+                      </div>
+                    </div>
+                    {/* Info */}
+                    <div className="p-4 space-y-2">
+                      <p className="font-semibold text-sm leading-snug line-clamp-2">{l.title}</p>
+                      {(l.make || l.year) && (
+                        <p className="text-xs text-muted-foreground">{[l.make, l.model, l.year].filter(Boolean).join(' · ')}</p>
+                      )}
+                      <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        {l.fuelType && <span className="capitalize">{l.fuelType}</span>}
+                        {l.transmission && <span className="capitalize">{l.transmission}</span>}
+                        {l.mileage != null && <span>{l.mileage.toLocaleString('fr-FR')} km</span>}
+                      </div>
+                      <div className="flex items-end justify-between gap-2 pt-1">
+                        <div>
+                          {l.dailyRate != null ? (
+                            <>
+                              <p className="text-lg font-bold" style={{ color: brandCta ?? '#2563eb' }}>
+                                {l.dailyRate.toLocaleString('fr-FR')} <span className="text-sm font-semibold">FCFA</span>
+                              </p>
+                              <p className="text-xs text-muted-foreground">{t('par jour')}</p>
+                            </>
+                          ) : l.price != null ? (
+                            <p className="text-base font-bold">{l.price.toLocaleString('fr-FR')} FCFA</p>
+                          ) : null}
+                        </div>
+                        <a
+                          href={safeHref(`/listings/${l.id}`)}
+                          className="text-xs font-medium flex items-center gap-0.5 hover:underline"
+                          style={{ color: brandCta ?? '#2563eb' }}
+                        >
+                          {t('Voir')} <ChevronRight className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* À propos */}
