@@ -4435,6 +4435,7 @@ const STOCK_HEADER_MAP: Record<string, string> = {
   "commission %": "commissionPercent", "commission%": "commissionPercent", "commission (%)": "commissionPercent", "marge %": "commissionPercent", "marge (%)": "commissionPercent", "commission percent": "commissionPercent",
   "frais de parc": "forecourtFeeWeekly", "frais de parc/sem": "forecourtFeeWeekly", "frais de parc hebdo": "forecourtFeeWeekly", "frais parc": "forecourtFeeWeekly", "forecourt fee": "forecourtFeeWeekly",
   "options": "features", "équipements": "features", "equipements": "features", "options & équipements": "features", "options & equipements": "features", "features": "features",
+  "prix d'achat": "purchasePrice", "achat": "purchasePrice", "coût d'achat": "purchasePrice", "cout d'achat": "purchasePrice", "purchase price": "purchasePrice", "prix achat": "purchasePrice", "acquisition": "purchasePrice",
 };
 
 function normOwnership(v: unknown): "dealer" | "client" | null {
@@ -4446,7 +4447,7 @@ function normOwnership(v: unknown): "dealer" | "client" | null {
   return null;
 }
 
-type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null; forecourtFeeWeekly: number | null; features: string[] | null };
+type StockRowInput = { plate: string | null; vin: string | null; make: string | null; model: string | null; year: number | null; color: string | null; condition: "new" | "used" | null; mileage: number | null; price: number | null; dailyRate: number | null; note: string | null; ownership: "dealer" | "client" | null; ownershipRaw: string | null; clientName: string | null; clientPhone: string | null; commissionPercent: number | null; commissionPercentRaw: string | null; forecourtFeeWeekly: number | null; features: string[] | null; purchasePrice: number | null; purchasePriceSeen: boolean };
 
 /** Flat label→key and key→key lookup built from VEHICLE_OPTIONS equivalent */
 const STOCK_OPTION_LOOKUP: Record<string, string> = {
@@ -4524,6 +4525,8 @@ function parseStockRow(raw: Record<string, unknown>): StockRowInput {
       const keys = parts.map((p: string) => STOCK_OPTION_LOOKUP[p.toLowerCase()] ?? null).filter(Boolean) as string[];
       return keys.length ? [...new Set(keys)] : null;
     })(),
+    purchasePrice: normInt(mapped.purchasePrice, 0, 10_000_000_000),
+    purchasePriceSeen: mapped.purchasePrice !== undefined,
   };
 }
 
@@ -4634,11 +4637,11 @@ router.get("/dealers/:dealerId/stock/template", requireAuth, async (req, res): P
   if (!dealer) return;
   const purpose = stockPurposeParam(req) ?? "sale";
   const headers = purpose === "rental"
-    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note", "Options"]
-    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note", "Options"];
+    ? ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Tarif journalier", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note", "Prix d'achat", "Options"]
+    : ["Immatriculation", "VIN", "Marque", "Modèle", "Année", "Couleur", "État", "Kilométrage", "Prix", "Propriétaire", "Client", "Téléphone client", "Commission %", "Frais de parc/sem", "Note", "Prix d'achat", "Options"];
   const example = purpose === "rental"
-    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", "", "", "", "Climatisation, GPS / Navigation, ABS"]
-    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", "", "", "", "Climatisation, Bluetooth, ABS, Airbags"];
+    ? ["1234AB01", "VF1RFB00X12345678", "Toyota", "Corolla", 2021, "Blanc", "Occasion", 45000, 35000, "Concession", "", "", "", "", "", 0, "Climatisation, GPS / Navigation, ABS"]
+    : ["5678CD01", "JTDBT923771234567", "Toyota", "Yaris", 2019, "Gris", "Occasion", 82000, 6500000, "Concession", "", "", "", "", "", 5000000, "Climatisation, Bluetooth, ABS, Airbags"];
   const ws = XLSX.utils.aoa_to_sheet([headers, example]);
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, purpose === "rental" ? "Stock location" : "Stock vente");
@@ -5073,6 +5076,8 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
               forecourtFeeWeekly: parsed.ownership === "client" ? parsed.forecourtFeeWeekly : null,
               commissionPercent: parsed.ownership === "client" ? parsed.commissionPercent : null }
           : {}),
+        // Only touch purchasePrice when the column is present in the file
+        ...(parsed.purchasePriceSeen ? { purchasePrice: parsed.purchasePrice } : {}),
       };
       if (parsed.ownershipRaw != null && parsed.ownership == null) {
         errors.push(`Ligne ${line} : propriétaire « ${parsed.ownershipRaw} » non reconnu (Concession ou Client)`);
@@ -5098,9 +5103,44 @@ router.post("/dealers/:dealerId/stock/import", requireAuth, async (req, res): Pr
         // Re-importing a sold plate = the vehicle was re-acquired: back in stock, unlinked
         const restock = existing.status === "sold" ? { status: "in_stock" as const, listingId: null } : {};
         await tx.update(dealerStockTable).set({ ...fields, ...restock, updatedAt: new Date() }).where(eq(dealerStockTable.id, existing.id));
+        // Sync the __purchase__ expense when purchase price column is present
+        if (parsed.purchasePriceSeen) {
+          const newPp = parsed.purchasePrice;
+          const [existingExp] = await tx.select({ id: dealerExpensesTable.id })
+            .from(dealerExpensesTable)
+            .where(and(eq(dealerExpensesTable.dealerId, dealer.id), eq(dealerExpensesTable.stockId, existing.id), eq(dealerExpensesTable.note, "__purchase__")))
+            .limit(1);
+          if (existingExp) {
+            if (newPp == null || newPp === 0) {
+              await tx.delete(dealerExpensesTable).where(eq(dealerExpensesTable.id, existingExp.id));
+            } else {
+              await tx.update(dealerExpensesTable).set({ amount: newPp }).where(eq(dealerExpensesTable.id, existingExp.id));
+            }
+          } else if (newPp != null && newPp > 0) {
+            const vLabel = [parsed.make, parsed.model, parsed.plate].filter(Boolean).join(' ');
+            await tx.insert(dealerExpensesTable).values({
+              dealerId: dealer.id, category: "vehicles",
+              label: `Achat ${vLabel}`.slice(0, 200),
+              amount: newPp, date: new Date().toISOString().slice(0, 10),
+              note: "__purchase__", stockId: existing.id, createdBy: user.id,
+            });
+          }
+        }
         updated++;
       } else {
-        await tx.insert(dealerStockTable).values({ dealerId: dealer.id, plate: parsed.plate, createdBy: user.id, ...fields });
+        const [inserted_row] = await tx.insert(dealerStockTable)
+          .values({ dealerId: dealer.id, plate: parsed.plate, createdBy: user.id, ...fields })
+          .returning({ id: dealerStockTable.id });
+        // Auto-book acquisition expense when purchase price is provided
+        if (parsed.purchasePriceSeen && parsed.purchasePrice != null && parsed.purchasePrice > 0) {
+          const vLabel = [parsed.make, parsed.model, parsed.plate].filter(Boolean).join(' ');
+          await tx.insert(dealerExpensesTable).values({
+            dealerId: dealer.id, category: "vehicles",
+            label: `Achat ${vLabel}`.slice(0, 200),
+            amount: parsed.purchasePrice, date: new Date().toISOString().slice(0, 10),
+            note: "__purchase__", stockId: inserted_row.id, createdBy: user.id,
+          });
+        }
         inserted++;
       }
     }

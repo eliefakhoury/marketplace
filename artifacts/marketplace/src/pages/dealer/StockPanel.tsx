@@ -532,7 +532,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               <th className="px-4 py-2.5 font-semibold">État</th>
               <th className="px-4 py-2.5 font-semibold text-right">Km</th>
               <th className="px-4 py-2.5 font-semibold text-right">{purpose === 'rental' ? 'Tarif/jour' : 'Prix'}</th>
-              <th className="px-4 py-2.5 font-semibold text-right">Dépenses</th>
+              <th className="px-4 py-2.5 font-semibold text-right">Coût total</th>
               <th className="px-4 py-2.5 font-semibold">Statut</th>
               <th className="px-2 py-2.5" />
             </tr>
@@ -603,11 +603,24 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                   {purpose === 'rental' ? (i.dailyRate != null ? fmtXof(i.dailyRate) : '—') : (i.price != null ? fmtXof(i.price) : '—')}
                 </td>
                 <td className="px-4 py-2.5 text-right whitespace-nowrap">
-                  {i.expensesTotal > 0 ? (
-                    <span className="text-amber-700 font-semibold" title={`${i.expensesCount} dépense${i.expensesCount > 1 ? 's' : ''} attribuée${i.expensesCount > 1 ? 's' : ''} à ce véhicule`}>
-                      {fmtXof(i.expensesTotal)}
-                    </span>
-                  ) : <span className="text-muted-foreground">—</span>}
+                  {(() => {
+                    const totalCost = (i.purchasePrice ?? 0) + (i.expensesTotal ?? 0);
+                    const salePrice = purpose === 'rental' ? i.dailyRate : i.price;
+                    const margin = salePrice != null && salePrice > 0 && totalCost > 0 ? salePrice - totalCost : null;
+                    const marginPct = margin != null && salePrice ? Math.round(margin / salePrice * 100) : null;
+                    return totalCost > 0 ? (
+                      <div>
+                        <span className="font-semibold" title={`Achat : ${fmtXof(i.purchasePrice ?? 0)} · Dépenses : ${fmtXof(i.expensesTotal ?? 0)}`}>
+                          {fmtXof(totalCost)}
+                        </span>
+                        {margin != null && (
+                          <div className={`text-[11px] font-medium ${margin >= 0 ? 'text-emerald-600' : 'text-red-500'}`}>
+                            {margin >= 0 ? '+' : ''}{fmtXof(margin)}{marginPct != null ? ` · ${marginPct}%` : ''}
+                          </div>
+                        )}
+                      </div>
+                    ) : <span className="text-muted-foreground">—</span>;
+                  })()}
                 </td>
                 <td className="px-4 py-2.5">
                   <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${STATUS_STYLES[i.status]}`}>{STATUS_LABELS[i.status]}</span>
