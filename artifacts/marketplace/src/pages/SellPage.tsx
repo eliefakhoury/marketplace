@@ -1066,10 +1066,10 @@ export default function SellPage() {
   // ── Book publication template ──────────────────────────────────────────────
   const { data: bookEnabledData } = useGetSiteSetting('photo_book_enabled', { query: { retry: false } as any });
   const bookTemplatesEnabled = (bookEnabledData as any)?.value !== 'false';
-  const [selectedBookTemplate, setSelectedBookTemplate] = useState<BookTemplate | null>(null);
-  // Resolved slot list from the chosen template (falls back to full PHOTO_SLOTS)
+  const [selectedBookTemplate, setSelectedBookTemplate] = useState<BookTemplate>(BOOK_TEMPLATES[0]);
+  // Resolved slot list from the chosen template (falls back to full PHOTO_SLOTS for Libre)
   const activePhotoSlots: typeof PHOTO_SLOTS = useMemo(() => {
-    if (!bookTemplatesEnabled || !selectedBookTemplate) return PHOTO_SLOTS;
+    if (!bookTemplatesEnabled) return PHOTO_SLOTS;
     const { kinds } = selectedBookTemplate;
     if (kinds === 'all' || (Array.isArray(kinds) && kinds.length === 0)) return PHOTO_SLOTS;
     return (kinds as SlotKind[]).map(k => PHOTO_SLOTS.find(s => s.kind === k)).filter((s): s is typeof PHOTO_SLOTS[0] => !!s);
@@ -2123,42 +2123,38 @@ export default function SellPage() {
         {/* ══ STEP 2 — PHOTOS & OPTIONS ════════════════════════════════ */}
         {step === 2 && (
           <>
-            {/* ── Book template picker (shown once per session, when feature is on) ── */}
-            {bookTemplatesEnabled && selectedBookTemplate === null && (
-              <SectionCard title="📚 Book de publication" subtitle="Choisissez le type de book qui correspond à votre annonce.">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  {BOOK_TEMPLATES.map(tmpl => {
-                    const slotCount = tmpl.kinds === 'all' ? PHOTO_SLOTS.length : (tmpl.kinds as SlotKind[]).length;
-                    return (
-                      <button
-                        key={tmpl.id}
-                        type="button"
-                        onClick={() => { setSelectedBookTemplate(tmpl); setWizardSlot(0); setPhotoMode('wizard'); }}
-                        className="flex flex-col items-center gap-2.5 p-4 rounded-2xl border-2 border-border hover:border-accent hover:bg-accent/5 transition-all group text-center"
-                      >
-                        <span className="text-3xl">{tmpl.emoji}</span>
-                        <div>
-                          <p className="text-sm font-bold group-hover:text-accent transition-colors">{tmpl.name}</p>
-                          <p className="text-[10px] text-muted-foreground mt-0.5">
-                            {tmpl.kinds.length === 0 ? 'Libre' : `${slotCount} photos`}{tmpl.includeVideo ? ' + vidéo' : ''}
-                          </p>
-                        </div>
-                        <p className="text-[10px] text-muted-foreground leading-snug">{tmpl.desc}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedBookTemplate(BOOK_TEMPLATES[0])}
-                  className="mt-4 text-xs text-muted-foreground hover:text-foreground underline transition-colors"
-                >
-                  Continuer sans template
-                </button>
-              </SectionCard>
-            )}
-
             <SectionCard title="Photos & Vidéo" subtitle="Suivez le guide pour présenter votre véhicule sous son meilleur jour.">
+              {/* ── Book template strip ── */}
+              {bookTemplatesEnabled && (
+                <div className="mb-4">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-2">📚 Book de publication</p>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {BOOK_TEMPLATES.map(tmpl => {
+                      const isActive = selectedBookTemplate.id === tmpl.id;
+                      const slotCount = tmpl.kinds === 'all' ? PHOTO_SLOTS.length : Array.isArray(tmpl.kinds) ? (tmpl.kinds as SlotKind[]).length : 0;
+                      return (
+                        <button
+                          key={tmpl.id}
+                          type="button"
+                          onClick={() => { setSelectedBookTemplate(tmpl); setWizardSlot(0); setPhotoMode('wizard'); }}
+                          className={`flex flex-col items-center gap-1.5 py-3 px-2 rounded-xl border-2 text-center transition-all ${
+                            isActive
+                              ? 'border-accent bg-accent/10 text-accent'
+                              : 'border-border text-muted-foreground hover:border-accent/50 hover:bg-muted'
+                          }`}
+                        >
+                          <span className="text-xl leading-none">{tmpl.emoji}</span>
+                          <p className={`text-xs font-bold leading-tight ${isActive ? 'text-accent' : ''}`}>{tmpl.name}</p>
+                          <p className="text-[9px] opacity-70 leading-snug">
+                            {slotCount === 0 ? 'Libre' : `${slotCount} photos`}{tmpl.includeVideo ? ' + vidéo' : ''}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-2 leading-snug">{selectedBookTemplate.desc}</p>
+                </div>
+              )}
               {/* ── Draft dismiss link ── */}
               {draftWasRestored && images.length > 0 && (
                 <div className="flex items-center justify-end mb-2">
