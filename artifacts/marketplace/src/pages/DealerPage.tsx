@@ -2050,6 +2050,20 @@ export default function DealerPage() {
   })();
   const louerColCount = Number(louerColumns) || 3;
   const louerLimit = louerRows === '1' ? louerColCount : louerRows === '2' ? louerColCount * 2 : null;
+  // Rental tab H2 / title settings (fall back to global h2InlineStyle when not overridden)
+  const louerTitle       = (disp as any).louerTitle       ?? 'Véhicules à louer';
+  const louerTitleBold   = (disp as any).louerTitleBold   !== false;
+  const louerTitleCaps   = (disp as any).louerTitleCaps   === true;
+  const louerTitleItalic = (disp as any).louerTitleItalic === true;
+  const louerTitleColor  = (disp as any).louerTitleColor  || '';
+  const louerTitleAlign  = (disp as any).louerTitleAlign  || '';
+  const louerSubtitle    = (disp as any).louerSubtitle    ?? 'Tarifs à la journée — contactez-nous pour disponibilités et réservation.';
+  const louerH2Style: React.CSSProperties = {
+    ...h2InlineStyle,
+    ...(louerTitleColor  ? { color: louerTitleColor }               : {}),
+    ...(louerTitleAlign  ? { textAlign: louerTitleAlign as any }    : {}),
+    ...(louerTitleItalic ? { fontStyle: 'italic' }                  : { fontStyle: h2InlineStyle.fontStyle }),
+  };
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: t('Véhicules vérifiés'),    text: t('Tous nos véhicules sont inspectés avant mise en vente.') },
     { icon: 'CreditCard',  title: t('Financement disponible'), text: t('Des solutions adaptées à chaque budget.') },
@@ -3654,13 +3668,16 @@ export default function DealerPage() {
         {tab === 'location' && d?.hasLocation && (
           <div className="space-y-6">
             <div>
-              <h2 className="text-xl font-bold flex items-center gap-2" style={h2InlineStyle}>
+              <h2
+                className={`text-xl flex items-center gap-2 ${louerTitleBold ? 'font-bold' : 'font-semibold'} ${louerTitleCaps ? 'uppercase tracking-wide' : ''}`}
+                style={louerH2Style}
+              >
                 <KeyRound className="w-5 h-5" style={{ color: brandCta ?? undefined }} />
-                {t('Véhicules à louer')}
+                {louerTitle}
               </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                {t('Tarifs à la journée — contactez-nous pour disponibilités et réservation.')}
-              </p>
+              {louerSubtitle && (
+                <p className="text-sm text-muted-foreground mt-1">{louerSubtitle}</p>
+              )}
             </div>
             {_rentalListings.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-dashed border-border bg-muted/20">
