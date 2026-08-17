@@ -14784,7 +14784,7 @@ export default function DealerDashboardPage() {
       ALL_SECTIONS.includes(initialSection as Section) ? initialSection as Section : 'vitrine'
     )
   );
-  const [vitrinePubOpen, setVitrinePubOpen] = useState<boolean>(true);
+  const [vitrinePubOpen, setVitrinePubOpen] = useState<boolean>(false);
   // Auto-open settings group when navigating into a settings section from anywhere
   useEffect(() => {
     if (SETTINGS_SECTIONS.includes(section)) { setSettingsOpen(true); setVitrinePubOpen(true); }
@@ -15098,7 +15098,7 @@ export default function DealerDashboardPage() {
               <>
                 <p className="px-3 pt-1 pb-2 text-[10px] font-bold uppercase tracking-[0.15em] text-white/40 flex items-center gap-2"><span className="w-1 h-1 rounded-full bg-accent inline-block" />Vitrine</p>
                 <button
-                  onClick={() => setSettingsOpen(o => !o)}
+                  onClick={() => setSettingsOpen(o => { if (!o) setVitrinePubOpen(false); return !o; })}
                   className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-left w-full focus:outline-none ${
                     isSettingsActive && !settingsOpen
                       ? 'bg-gradient-to-r from-accent/90 to-accent/70 text-accent-foreground shadow-lg shadow-accent/20'
