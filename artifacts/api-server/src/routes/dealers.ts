@@ -4727,6 +4727,9 @@ function validateStockBody(res: Response, body: Record<string, unknown>, partial
     out.status = body.status;
   }
   if (body.listingId !== undefined) out.listingId = body.listingId === null ? null : (Number.isInteger(Number(body.listingId)) ? Number(body.listingId) : null);
+  if (body.branchId !== undefined) {
+    out.branchId = body.branchId === null || body.branchId === "" ? null : String(body.branchId).trim().slice(0, 80);
+  }
   if (body.features !== undefined) {
     if (body.features === null || (Array.isArray(body.features) && body.features.length === 0)) {
       out.features = null;

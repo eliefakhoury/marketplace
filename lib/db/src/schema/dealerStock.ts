@@ -48,6 +48,8 @@ export const dealerStockTable = pgTable("dealer_stock", {
   clientSettledBy: integer("client_settled_by"),
   /** JSON-encoded string[] of option keys (e.g. ["aircon","gps"]) matching VEHICLE_OPTIONS in the marketplace */
   features:  text("features"),
+  /** Branch/location id (from the dealer's branches JSON) where this vehicle is held; null = main/head office */
+  branchId:  text("branch_id"),
   /** in_stock | listed | sold */
   status:    text("status").notNull().default("in_stock"),
   listingId: integer("listing_id").references(() => listingsTable.id, { onDelete: "set null" }),

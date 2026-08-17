@@ -20,6 +20,8 @@ interface StockItem {
   expensesTotal: number; expensesCount: number;
   /** JSON-encoded string[] of vehicle option keys */
   features?: string | null;
+  /** Branch/location id where this vehicle is held; null = head office */
+  branchId?: string | null;
 }
 
 const STATUS_LABELS: Record<StockItem['status'], string> = { in_stock: 'En stock', listed: 'En annonce', sold: 'Vendu' };
@@ -29,7 +31,7 @@ const STATUS_STYLES: Record<StockItem['status'], string> = {
   sold: 'bg-gray-200 text-gray-600',
 };
 
-const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false });
+const emptyForm = () => ({ plate: '', vin: '', make: '', model: '', year: '', color: '', condition: 'used', mileage: '', price: '', dailyRate: '', note: '', ownership: 'dealer', clientName: '', clientPhone: '', commissionPercent: '', forecourtFeeWeekly: '', makeCustom: false, modelCustom: false, branchId: '' });
 
 export default function StockPanel({ dealerId }: { dealerId: number }) {
   const qc = useQueryClient();
@@ -61,6 +63,36 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
     setFeeNote('');
     setFeeMethod('cash');
   };
+
+  // ── Branch / franchise data ──────────────────────────────────────────────
+  const { data: dealerData } = useQuery<any>({
+    queryKey: ['dealer-info-stock', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}`),
+    staleTime: 60_000,
+  });
+  const branches: { id: string; name: string; city: string }[] = React.useMemo(() => {
+    try {
+      const raw = dealerData?.branches;
+      if (!raw) return [];
+      return Array.isArray(raw) ? raw : JSON.parse(raw);
+    } catch { return []; }
+  }, [dealerData]);
+  const hasBranches = branches.length > 0;
+
+  // Current staff member's assigned branch (auto-default when creating stock)
+  const { data: staffMe } = useQuery<any>({
+    queryKey: ['staff-me-stock', dealerId],
+    queryFn: () => customFetch(`/api/dealers/${dealerId}/staff/me`),
+    staleTime: 120_000,
+  });
+  const myBranchId: string | null = staffMe?.branch ?? null;
+
+  const branchLabel = (id: string | null | undefined): string => {
+    if (!id || id === '__main__') return 'Siège principal';
+    return branches.find(b => b.id === id)?.name ?? id;
+  };
+
+  const [branchFilter, setBranchFilter] = useState<string>('all');
 
   const { data: items = [], isLoading } = useQuery<StockItem[]>({
     queryKey: ['dealer-stock', dealerId, purpose],
@@ -96,10 +128,15 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
     return items.filter(i => {
       if (statusFilter !== 'all' && i.status !== statusFilter) return false;
       if (ownershipFilter !== 'all' && (i.ownership ?? 'dealer') !== ownershipFilter) return false;
+      if (branchFilter !== 'all') {
+        const ibranch = i.branchId ?? null;
+        if (branchFilter === '__main__') { if (ibranch !== null && ibranch !== '__main__') return false; }
+        else { if (ibranch !== branchFilter) return false; }
+      }
       if (!q) return true;
       return [i.plate, i.vin, i.make, i.model, i.color, i.note, i.clientName, i.clientPhone].some(v => v && v.toLowerCase().includes(q));
     });
-  }, [items, search, statusFilter, ownershipFilter]);
+  }, [items, search, statusFilter, ownershipFilter, branchFilter]);
 
   const counts = useMemo(() => ({
     total: items.length,
@@ -109,7 +146,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
     client: items.filter(i => (i.ownership ?? 'dealer') === 'client').length,
   }), [items]);
 
-  const resetForm = () => { setForm(emptyForm()); setStockFeatures([]); setEditingId(null); setShowForm(false); };
+  const resetForm = () => { setForm({ ...emptyForm(), branchId: myBranchId ?? '' }); setStockFeatures([]); setEditingId(null); setShowForm(false); };
 
   const save = async () => {
     if (!form.plate.trim() && !form.vin.trim() && !form.make.trim()) {
@@ -137,6 +174,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
         commissionPercent: form.ownership === 'client' && form.commissionPercent !== '' ? Number(form.commissionPercent) : null,
         forecourtFeeWeekly: form.ownership === 'client' && form.forecourtFeeWeekly !== '' ? Number(form.forecourtFeeWeekly) : null,
         features: stockFeatures,
+        branchId: form.branchId || null,
       });
       if (editingId != null) {
         await customFetch(`/api/dealers/${dealerId}/stock/${editingId}`, { method: 'PATCH', body });
@@ -156,12 +194,17 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
   const startEdit = (i: StockItem) => {
     setForm({
       plate: i.plate ?? '', vin: i.vin ?? '', make: i.make ?? '', model: i.model ?? '',
-      year: i.year != null ? String(i.year) : '', color: i.color ?? '', condition: i.condition ?? 'used',
+      year: i.year != null ? String(i.year) : '', color: i.color ?? '',
+      condition: String(i.condition ?? 'used'),
       mileage: i.mileage != null ? String(i.mileage) : '', price: i.price != null ? String(i.price) : '',
       dailyRate: i.dailyRate != null ? String(i.dailyRate) : '', note: i.note ?? '',
-      ownership: i.ownership ?? 'dealer', clientName: i.clientName ?? '', clientPhone: i.clientPhone ?? '', commissionPercent: i.commissionPercent != null ? String(i.commissionPercent) : '', forecourtFeeWeekly: i.forecourtFeeWeekly != null ? String(i.forecourtFeeWeekly) : '',
+      ownership: String(i.ownership ?? 'dealer'),
+      clientName: i.clientName ?? '', clientPhone: i.clientPhone ?? '',
+      commissionPercent: i.commissionPercent != null ? String(i.commissionPercent) : '',
+      forecourtFeeWeekly: i.forecourtFeeWeekly != null ? String(i.forecourtFeeWeekly) : '',
       makeCustom: !!(i.make && !MAKES.includes(i.make)),
       modelCustom: !!(i.model && i.make && MAKES.includes(i.make) && modelsForMake(i.make).length > 0 && !modelsForMake(i.make).includes(i.model)),
+      branchId: i.branchId ?? '',
     });
     try { setStockFeatures(Array.isArray((i as any).features) ? (i as any).features : JSON.parse((i as any).features || '[]')); } catch { setStockFeatures([]); }
     setEditingId(i.id);
@@ -257,6 +300,14 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
           <option value="dealer">Stock concession</option>
           <option value="client">Stock client (dépôt-vente)</option>
         </select>
+        {hasBranches && (
+          <select value={branchFilter} onChange={e => setBranchFilter(e.target.value)}
+            className="h-9 rounded-lg border border-border bg-background px-2 text-xs">
+            <option value="all">Toutes les franchises</option>
+            <option value="__main__">Siège principal</option>
+            {branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.city ? ` — ${b.city}` : ''}</option>)}
+          </select>
+        )}
         <div className="flex-1" />
         <Button size="sm" variant="outline" onClick={downloadTemplate}>
           <Download className="w-3.5 h-3.5 mr-1.5" /> Modèle Excel
@@ -270,7 +321,7 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
         <Button size="sm" variant="outline" onClick={exportCsv} disabled={filtered.length === 0}>
           <Download className="w-3.5 h-3.5 mr-1.5" /> CSV
         </Button>
-        <Button size="sm" onClick={() => { if (showForm) resetForm(); else { setForm(emptyForm()); setShowForm(true); } }}>
+        <Button size="sm" onClick={() => { if (showForm) resetForm(); else { setForm({ ...emptyForm(), branchId: myBranchId ?? '' }); setStockFeatures([]); setShowForm(true); } }}>
           <Plus className="w-4 h-4 mr-1" /> Ajouter
         </Button>
       </div>
@@ -363,6 +414,16 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
               <Input type="number" value={form.price} onChange={e => setForm(f => ({ ...f, price: e.target.value }))} placeholder="6500000" className="mt-1" />
             )}
           </div>
+          {hasBranches && (
+            <div>
+              <label className="text-[11px] font-semibold text-muted-foreground">Franchise / site</label>
+              <select value={form.branchId} onChange={e => setForm(f => ({ ...f, branchId: e.target.value }))}
+                className="mt-1 w-full h-10 rounded-lg border border-border bg-background px-2 text-sm">
+                <option value="">Siège principal</option>
+                {branches.map(b => <option key={b.id} value={b.id}>{b.name}{b.city ? ` — ${b.city}` : ''}</option>)}
+              </select>
+            </div>
+          )}
           <div>
             <label className="text-[11px] font-semibold text-muted-foreground">Propriétaire</label>
             <select value={form.ownership} onChange={e => setForm(f => ({ ...f, ownership: e.target.value }))}
@@ -469,6 +530,11 @@ export default function StockPanel({ dealerId }: { dealerId: number }) {
                       title={`Frais de parc : ${fmtXof(i.forecourtFeeWeekly)}/sem × ${i.feeWeeks ?? 0} sem = ${fmtXof(i.feeAccrued ?? 0)} dus — ${fmtXof(i.feePaid ?? 0)} payés. Cliquez pour voir ou encaisser.`}>
                       {(i.feeBalance ?? 0) > 0 ? `parc dû : ${fmtXof(i.feeBalance ?? 0)}` : 'parc à jour'}
                     </button>
+                  )}
+                  {hasBranches && i.branchId && (
+                    <span className="ml-1.5 align-middle bg-blue-100 text-blue-700 rounded-full px-2 py-0.5 text-[10px] font-medium whitespace-nowrap">
+                      {branchLabel(i.branchId)}
+                    </span>
                   )}
                   {i.vin && <span className="block text-[11px] text-muted-foreground font-mono">VIN {i.vin}</span>}
                   {i.note && <span className="block text-xs text-muted-foreground">{i.note}</span>}
