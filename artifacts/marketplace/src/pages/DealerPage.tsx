@@ -1964,7 +1964,7 @@ export default function DealerPage() {
     { id: 'annonces',  label: t('Home'),                  icon: Car,        count: liveCount },
     { id: 'vehicules', label: t('Nos véhicules'),          icon: LayoutGrid, count: liveCount > 0 ? liveCount : undefined },
     ...(d?.hasLocation
-      ? [{ id: 'location', label: t('Véhicules à louer'), icon: KeyRound,   count: _rentalListings.length > 0 ? _rentalListings.length : undefined }]
+      ? [{ id: 'location', label: louerTitle, icon: KeyRound,   count: _rentalListings.length > 0 ? _rentalListings.length : undefined }]
       : []),
     { id: 'apropos',   label: t('À propos'),              icon: Info },
     { id: 'contact',   label: t('Contact'),               icon: Phone },
@@ -2051,13 +2051,7 @@ export default function DealerPage() {
   const louerColCount = Number(louerColumns) || 3;
   const louerLimit = louerRows === '1' ? louerColCount : louerRows === '2' ? louerColCount * 2 : null;
   // Rental tab H2 / title settings (fall back to global h2InlineStyle when not overridden)
-  const louerTitle       = (disp as any).louerTitle       ?? 'Véhicules à louer';
-  const louerTitleBold   = (disp as any).louerTitleBold   !== false;
-  const louerTitleCaps   = (disp as any).louerTitleCaps   === true;
-  const louerTitleItalic = (disp as any).louerTitleItalic === true;
-  const louerTitleColor  = (disp as any).louerTitleColor  || '';
-  const louerTitleAlign  = (disp as any).louerTitleAlign  || '';
-  const louerSubtitle    = (disp as any).louerSubtitle    ?? 'Tarifs à la journée — contactez-nous pour disponibilités et réservation.';
+  const louerTitle = (disp as any).louerTitle ?? 'Véhicules à louer';
   const DEFAULT_WHY_ITEMS = [
     { icon: 'ShieldCheck', title: t('Véhicules vérifiés'),    text: t('Tous nos véhicules sont inspectés avant mise en vente.') },
     { icon: 'CreditCard',  title: t('Financement disponible'), text: t('Des solutions adaptées à chaque budget.') },
@@ -2240,13 +2234,6 @@ export default function DealerPage() {
     ...(_gh2Color ? { color: _gh2Color }                         : {}),
     ...(_gh2Size  ? { fontSize: _gh2SzM[_gh2Size] ?? undefined } : {}),
     ...(_gh2Italic ? { fontStyle: 'italic' }                     : {}),
-  };
-  // Rental tab H2 style — must live AFTER h2InlineStyle to avoid TDZ
-  const louerH2Style: React.CSSProperties = {
-    ...h2InlineStyle,
-    ...(louerTitleColor  ? { color: louerTitleColor }               : {}),
-    ...(louerTitleAlign  ? { textAlign: louerTitleAlign as any }    : {}),
-    ...(louerTitleItalic ? { fontStyle: 'italic' }                  : { fontStyle: h2InlineStyle.fontStyle }),
   };
   // bold / caps: explicit false overrides the structural default (bold + uppercase)
   const h2BoldCls = _gh2Bold === false ? 'font-normal' : 'font-bold';
@@ -3668,18 +3655,6 @@ export default function DealerPage() {
         {/* Véhicules à louer */}
         {tab === 'location' && d?.hasLocation && (
           <div className="space-y-6">
-            <div>
-              <h2
-                className={`text-xl flex items-center gap-2 ${louerTitleBold ? 'font-bold' : 'font-semibold'} ${louerTitleCaps ? 'uppercase tracking-wide' : ''}`}
-                style={louerH2Style}
-              >
-                <KeyRound className="w-5 h-5" style={{ color: brandCta ?? undefined }} />
-                {louerTitle}
-              </h2>
-              {louerSubtitle && (
-                <p className="text-sm text-muted-foreground mt-1">{louerSubtitle}</p>
-              )}
-            </div>
             {_rentalListings.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-20 rounded-2xl border border-dashed border-border bg-muted/20">
                 <KeyRound className="w-10 h-10 text-muted-foreground/40 mb-3" />

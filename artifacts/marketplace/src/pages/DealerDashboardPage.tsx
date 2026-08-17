@@ -5083,14 +5083,8 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
   const [louerRows, setLouerRows] = useState<ListingsRows>(
     ((currentDispOpts as any).louerRows ?? 'all') as ListingsRows
   );
-  // H2 / title settings for the rental tab
-  const [louerTitle,       setLouerTitle]       = useState<string> ((currentDispOpts as any).louerTitle       ?? 'Véhicules à louer');
-  const [louerTitleBold,   setLouerTitleBold]   = useState<boolean>((currentDispOpts as any).louerTitleBold   !== false);
-  const [louerTitleCaps,   setLouerTitleCaps]   = useState<boolean>((currentDispOpts as any).louerTitleCaps   === true);
-  const [louerTitleItalic, setLouerTitleItalic] = useState<boolean>((currentDispOpts as any).louerTitleItalic === true);
-  const [louerTitleColor,  setLouerTitleColor]  = useState<string> ((currentDispOpts as any).louerTitleColor  ?? '');
-  const [louerTitleAlign,  setLouerTitleAlign]  = useState<string> ((currentDispOpts as any).louerTitleAlign  ?? '');
-  const [louerSubtitle,    setLouerSubtitle]    = useState<string> ((currentDispOpts as any).louerSubtitle    ?? 'Tarifs à la journée — contactez-nous pour disponibilités et réservation.');
+  // Tab label for the rental tab (controls the nav link text on the storefront)
+  const [louerTitle, setLouerTitle] = useState<string>((currentDispOpts as any).louerTitle ?? 'Véhicules à louer');
   const saveLouerTitleField = async (field: string, value: any) => {
     try {
       const newOpts = JSON.stringify({ ...getLatestDispOpts(), [field]: value });
@@ -6529,39 +6523,13 @@ function PagesEditor({ dealerId, dealer, onNavigate, initialPage, onlyTab }: { d
                 <div className="mt-2 bg-muted/40 border border-accent/20 rounded-2xl p-4 space-y-5">
                   <p className="text-sm font-medium">Mise en page — Véhicules à louer</p>
 
-                  {/* H2 title editor */}
-                  <div className="space-y-2">
-                    <p className="text-xs text-muted-foreground">Titre de la page</p>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground w-7 shrink-0">H2</span>
-                      <button type="button" title="Gras"
-                        onClick={() => { const v = !louerTitleBold; setLouerTitleBold(v); saveLouerTitleField('louerTitleBold', v); }}
-                        className={`w-6 h-6 rounded text-xs font-bold flex items-center justify-center focus:outline-none transition-colors shrink-0 ${louerTitleBold ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>B</button>
-                      <button type="button" title="Majuscules"
-                        onClick={() => { const v = !louerTitleCaps; setLouerTitleCaps(v); saveLouerTitleField('louerTitleCaps', v); }}
-                        className={`px-1.5 h-6 rounded text-[10px] font-medium flex items-center justify-center focus:outline-none transition-colors shrink-0 ${louerTitleCaps ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>AA</button>
-                      <button type="button" title="Italique"
-                        onClick={() => { const v = !louerTitleItalic; setLouerTitleItalic(v); saveLouerTitleField('louerTitleItalic', v); }}
-                        className={`w-6 h-6 rounded text-xs italic flex items-center justify-center focus:outline-none transition-colors shrink-0 ${louerTitleItalic ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted'}`}>I</button>
-                      <label className="w-6 h-6 rounded border border-border overflow-hidden flex items-center justify-center shrink-0 cursor-pointer hover:border-accent/60 relative" title="Couleur H2">
-                        <input type="color" value={louerTitleColor || '#000000'} onChange={e => { setLouerTitleColor(e.target.value); saveLouerTitleField('louerTitleColor', e.target.value); }} className="absolute opacity-0 inset-0 w-full h-full cursor-pointer" />
-                        <div className="w-3.5 h-3.5 rounded-sm border border-border/40" style={{ background: louerTitleColor || 'transparent' }} />
-                      </label>
-                      {(['left','center','right'] as const).map(a => (
-                        <button key={a} type="button" onClick={() => { const v = louerTitleAlign === a ? '' : a; setLouerTitleAlign(v); saveLouerTitleField('louerTitleAlign', v); }}
-                          className={`w-6 h-6 rounded text-[10px] flex items-center justify-center border transition-colors focus:outline-none shrink-0 ${louerTitleAlign === a ? 'bg-accent text-accent-foreground border-accent' : 'border-border text-muted-foreground hover:bg-muted'}`}>
-                          {a === 'left' ? '←' : a === 'center' ? '↔' : '→'}
-                        </button>
-                      ))}
-                      <input type="text" value={louerTitle} onChange={e => setLouerTitle(e.target.value)}
-                        onBlur={e => saveLouerTitleField('louerTitle', e.target.value.trim() || 'Véhicules à louer')}
-                        autoCapitalize="sentences" spellCheck placeholder="Titre de l'onglet location"
-                        className="flex-1 min-w-[140px] rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40" />
-                    </div>
-                    <input type="text" value={louerSubtitle} onChange={e => setLouerSubtitle(e.target.value)}
-                      onBlur={e => saveLouerTitleField('louerSubtitle', e.target.value.trim())}
-                      autoCapitalize="sentences" spellCheck placeholder="Sous-titre (ex : Tarifs à la journée — contactez-nous pour réservation.)"
-                      className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent/40" />
+                  {/* Tab label */}
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">Étiquette du lien dans la navigation</p>
+                    <input type="text" value={louerTitle} onChange={e => setLouerTitle(e.target.value)}
+                      onBlur={e => saveLouerTitleField('louerTitle', e.target.value.trim() || 'Véhicules à louer')}
+                      autoCapitalize="sentences" spellCheck placeholder="Véhicules à louer"
+                      className="w-full rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-accent/40" />
                   </div>
 
                   {/* Columns */}
